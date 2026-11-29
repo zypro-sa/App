@@ -1,0 +1,256 @@
+/* Zypro storefront — icons, Arabic/English, footer, WhatsApp, quote page.
+   Generated data (names, descriptions, categories) is prepended as window.ZYD by build.py */
+(function () {
+  "use strict";
+  var Z = window.ZY || {}, D = window.ZYD;
+  var LS = "zy_lang";
+  var lang = (function () { try { return localStorage.getItem(LS) === "en" ? "en" : "ar"; } catch (e) { return "ar"; } })();
+  var EN = lang === "en";
+  Z.lang = lang;
+
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var t = function (ar) { return EN ? (D.ui[ar] || ar) : ar; };
+  var waUrl = function (text) { return "https://wa.me/" + Z.whatsapp + (text ? "?text=" + encodeURIComponent(text) : ""); };
+  var waText = function () { return EN ? "Hello, I would like to ask about Zypro services" : "السلام عليكم، أرغب بالاستفسار عن خدمات Zypro"; };
+  var nameOf = function (id, fallback) { id = String(id); return (EN ? D.nameEn[id] : D.nameAr[id]) || fallback; };
+
+  /* ---------- icons ---------- */
+  function svg(key, size) {
+    var p = D.icons[key] || D.icons.doc;
+    return '<svg width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  }
+  function tileFor(id, big) {
+    id = String(id);
+    var icon = D.prodIcon[id] || "doc";
+    var ag = D.agency[id];
+    var label = ag ? ag[EN ? 1 : 0] : (D.prodCat[id] ? (EN ? (D.subcats[D.prodCat[id]] || [D.prodCat[id]])[0] : D.prodCat[id]) : "");
+    return '<div class="zy-tile' + (big ? " zy-tile-lg" : "") + '"><span class="zy-tile-ic">' + svg(icon, big ? 44 : 30) + '</span>' + (label ? '<span class="zy-tile-lbl">' + esc(label) + '</span>' : "") + "</div>";
+  }
+
+  /* ---------- page transforms ---------- */
+  function productCards(root) {
+    (root || document).querySelectorAll(".product[data-product-id]").forEach(function (card) {
+      if (card.getAttribute("data-zy")) return;
+      card.setAttribute("data-zy", "1");
+      var id = card.getAttribute("data-product-id");
+      var img = card.querySelector("img");
+      if (img) { var w = document.createElement("div"); w.innerHTML = tileFor(id); img.replaceWith(w.firstChild); }
+      var h = card.querySelector("h6");
+      var nm = nameOf(id, null);
+      if (h && nm) h.textContent = nm;
+      if (nm) card.setAttribute("data-name", nm);
+    });
+  }
+  function productView() {
+    var m = location.pathname.match(/product_view\/(\d+)/);
+    if (!m) return;
+    var id = m[1];
+    var sw = document.querySelector(".swiper-slider");
+    if (sw) { sw.innerHTML = tileFor(id, true); }
+    var h = document.querySelector("#main-content h1");
+    var nm = nameOf(id, null);
+    if (h && nm) h.textContent = nm;
+    var pr = document.querySelector("#main-content .product[data-name]");
+    if (pr && nm) pr.setAttribute("data-name", nm);
+    var d = document.querySelector(".text-pre-line");
+    if (d) {
+      if (EN && D.descEn[id]) d.textContent = D.descEn[id];
+      else d.textContent = d.textContent.split("\n").filter(function (l) { return !/ريال|السعر ل|يرجى تحديد الكمية/.test(l); }).join("\n").replace(/^\s+/, "");
+    }
+    if (nm) document.title = nm + " | Zypro";
+  }
+  function categoryTiles() {
+    document.querySelectorAll('a[href*="cat_id="] img').forEach(function (img) {
+      var a = img.closest("a"); var cid = (a.getAttribute("href").match(/cat_id=(\d+)/) || [])[1];
+      var c = D.cats[cid] || ["", "grid"];
+      var w = document.createElement("div");
+      w.innerHTML = '<div class="zy-tile zy-tile-cat"><span class="zy-tile-ic">' + svg(c[1], 34) + "</span></div>";
+      img.replaceWith(w.firstChild);
+    });
+  }
+  function cartSidebar() {
+    var box = document.querySelector("#site-sidebar .cart-items");
+    if (!box) return;
+    var apply = function () {
+      box.querySelectorAll(".cart-item[data-id]").forEach(function (it) {
+        var id = it.getAttribute("data-id");
+        var n = it.querySelector(".cart-item-name"); var nm = nameOf(id, null);
+        if (n && nm && n.textContent !== nm) n.textContent = nm;
+        var img = it.querySelector("img.cart-item-image");
+        if (img && !it.querySelector(".zy-mini")) {
+          var s = document.createElement("span"); s.className = "zy-mini"; s.innerHTML = svg(D.prodIcon[id] || "doc", 22);
+          img.style.display = "none"; img.parentNode.insertBefore(s, img);
+        }
+      });
+    };
+    apply();
+    new MutationObserver(apply).observe(box, { childList: true, subtree: true });
+  }
+
+  /* ---------- translation ---------- */
+  function translateTree(root) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var n, list = [];
+    while ((n = walker.nextNode())) list.push(n);
+    list.forEach(function (node) {
+      var p = node.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return;
+      var raw = node.nodeValue, k = raw.replace(/\s+/g, " ").trim();
+      if (!k) return;
+      var v = D.ui[k] || (D.subcats[k] ? D.subcats[k][0] : null) || D.catByName[k];
+      if (v) node.nodeValue = raw.replace(raw.trim(), v);
+    });
+    root.querySelectorAll("[placeholder]").forEach(function (e) { var v = D.ui[e.getAttribute("placeholder").trim()]; if (v) e.setAttribute("placeholder", v); });
+    root.querySelectorAll("[aria-label]").forEach(function (e) { var v = D.ui[e.getAttribute("aria-label").trim()]; if (v) e.setAttribute("aria-label", v); });
+    root.querySelectorAll("img[alt]").forEach(function (e) { var v = D.ui[e.getAttribute("alt").trim()]; if (v) e.setAttribute("alt", v); });
+  }
+  function langSwitch() {
+    var u = document.querySelector(".zy-user");
+    if (!u || u.querySelector(".zy-lang")) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "zy-lang"; b.lang = EN ? "ar" : "en";
+    b.textContent = EN ? "العربية" : "English";
+    b.setAttribute("aria-label", EN ? "التبديل إلى العربية" : "Switch to English");
+    b.addEventListener("click", function () { try { localStorage.setItem(LS, EN ? "ar" : "en"); } catch (e) {} location.reload(); });
+    u.insertBefore(b, u.firstChild);
+  }
+
+  /* ---------- footer & WhatsApp ---------- */
+  function footer() {
+    if (document.querySelector(".zy-footer")) return;
+    var f = document.createElement("footer");
+    f.className = "zy-footer";
+    f.innerHTML = '<div class="zy-wrap zy-footer-grid">'
+      + '<div style="flex-basis:300px"><img src="https://app.zypro.sa/icons/zypro_wordmark.png" alt="Zypro" style="height:40px;width:auto;align-self:flex-start;filter:brightness(0) invert(1)">'
+      + '<span style="line-height:1.8">' + esc(t("Zypro لخدمات وحلول الأعمال، منشأة سعودية متخصصة في حلول متكاملة لدعم نمو الشركات وامتثالها: المعاملات الحكومية، الموارد البشرية، التأمينات، الامتثال، والاستشارات.")) + "</span></div>"
+      + "<div><strong>" + t("روابط") + '</strong><a href="/home">' + t("الرئيسية") + '</a><a href="/contents/products_list">' + t("كل الخدمات") + '</a><a href="' + Z.quotePage + '">' + t("طلب عرض سعر") + '</a><a href="/contents/process_content/contact_us">' + t("تواصل معنا") + "</a></div>"
+      + "<div><strong>" + t("تواصل معنا") + '</strong><a href="tel:920002001" dir="ltr" style="align-self:flex-start">920002001</a><a href="mailto:info@zypro.sa" dir="ltr" style="align-self:flex-start">info@zypro.sa</a>'
+      + '<a class="zy-wa-link" href="#" style="align-self:flex-start">' + t("واتساب") + "</a><span>" + esc(t("مكتب 403، برج 101 للأعمال، طريق الملك عبدالعزيز، الجبيل")) + "</span></div></div>"
+      + '<div class="zy-wrap zy-footer-copy">© ' + new Date().getFullYear() + " " + esc(t("Zypro لخدمات وحلول الأعمال. جميع الحقوق محفوظة.")) + "</div>";
+    (document.getElementById("site") || document.body).appendChild(f);
+  }
+  function whatsapp() {
+    document.querySelectorAll(".zy-wa-link").forEach(function (a) { a.href = waUrl(waText()); a.target = "_blank"; a.rel = "noopener"; });
+    if (document.querySelector(".zy-wa")) return;
+    var wa = document.createElement("a");
+    wa.className = "zy-wa"; wa.href = waUrl(waText()); wa.target = "_blank"; wa.rel = "noopener";
+    wa.setAttribute("aria-label", EN ? "Chat on WhatsApp" : "تواصل واتساب");
+    wa.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
+    document.body.appendChild(wa);
+  }
+
+  /* ---------- quote page ---------- */
+  function quoteNow() {
+    document.querySelectorAll(".zy-quote-now").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        var m = location.pathname.match(/product_view\/(\d+)/);
+        var add = document.querySelector("#main-content .add-to-cart-btn:not([disabled])");
+        if (!add || !m || (Z.cart || []).some(function (c) { return String(c.id) === m[1]; })) return;
+        e.preventDefault(); add.click();
+        setTimeout(function () { location.href = Z.quotePage; }, 900);
+      });
+    });
+  }
+  function quotePage() {
+    var main = document.getElementById("main-content");
+    if (!main) return;
+    Array.prototype.forEach.call(main.children, function (ch) { if (ch.tagName !== "SCRIPT" && ch.tagName !== "STYLE") ch.style.display = "none"; });
+    document.title = (EN ? "Request a Quote" : "طلب عرض سعر") + " | Zypro";
+    var items = (Z.cart || []).map(function (it) { return { id: it.id, name: nameOf(it.id, it.name), qty: it.quantity || it.qty || 1 }; });
+    var opened = Date.now();
+    var box = document.createElement("section");
+    box.className = "zy-wrap zy-q";
+    main.appendChild(box);
+
+    if (!items.length) {
+      box.innerHTML = '<div class="zy-card" style="align-items:center;text-align:center;padding:48px 24px">'
+        + '<h1 class="zy-h2">' + t("سلة طلب عرض السعر فارغة") + "</h1>"
+        + '<p class="zy-sub">' + t("أضف خدمة أو أكثر من صفحة الخدمات، ثم ارجع هنا لإرسال طلب عرض السعر.") + "</p>"
+        + '<a class="zy-btn zy-btn-green" href="/contents/products_list" style="margin-top:12px">' + t("تصفح الخدمات") + "</a></div>";
+      return;
+    }
+    var list = items.map(function (it, i) {
+      return '<article class="zy-card"><div style="display:flex;align-items:center;gap:12px">'
+        + '<span class="zy-mini zy-mini-lg">' + svg(D.prodIcon[String(it.id)] || "doc", 24) + "</span>"
+        + '<strong style="font-size:17px;flex:1">' + esc(it.name) + (it.qty > 1 ? " ×" + esc(it.qty) : "") + "</strong>"
+        + '<button type="button" class="zy-rm" data-i="' + i + '" aria-label="' + t("حذف الخدمة") + '" style="width:44px;height:44px;border-radius:12px;border:1px solid var(--zy-line);background:#fff;color:var(--zy-muted)"><i class="fas fa-trash-alt" aria-hidden="true"></i></button></div>'
+        + '<label class="zy-field">' + t("تفاصيل وملاحظات هذه الخدمة") + '<textarea rows="2" data-note="' + i + '" placeholder="' + t("مثال: أول تسجيل، أو لدينا حساب سابق ونحتاج تحديثه") + '"></textarea></label></article>';
+    }).join("");
+    var fld = function (label, name, extra) { return '<label class="zy-field">' + t(label) + "<input name=\"" + name + "\" " + (extra || "") + "></label>"; };
+    box.innerHTML = '<div style="margin-bottom:24px"><h1 class="zy-h2" style="font-size:32px">' + t("طلب عرض سعر") + "</h1>"
+      + '<p class="zy-sub">' + t("اكتب تفاصيل كل خدمة وبيانات التواصل، ويصلك عرض سعر واحد لكل الخدمات.") + "</p></div>"
+      + '<div class="zy-q-grid"><div class="zy-q-items"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px;font-weight:700">' + t("الخدمات المطلوبة") + ' (<span class="zy-n">' + items.length + '</span>)</h2><a href="/contents/products_list" style="font-weight:600">+ ' + t("أضف خدمة") + "</a></div>" + list + "</div>"
+      + '<form class="zy-q-side" novalidate><h2 style="margin:0;font-size:20px;font-weight:700">' + t("بيانات التواصل") + "</h2>"
+      + fld("اسم المنشأة", "company", 'autocomplete="organization"')
+      + fld("الاسم *", "name", 'required autocomplete="name"')
+      + '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">' + fld("الجوال *", "phone", 'type="tel" dir="ltr" required placeholder="05XXXXXXXX" autocomplete="tel"') + fld("المدينة", "city", 'autocomplete="address-level2"') + "</div>"
+      + fld("البريد الإلكتروني", "email", 'type="email" dir="ltr" autocomplete="email"')
+      + '<label class="zy-field">' + t("ملاحظات عامة") + '<textarea name="notes" rows="3" placeholder="' + t("أي تفاصيل تساعدنا في تجهيز العرض") + '"></textarea></label>'
+      + '<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">'
+      + '<div class="zy-err" role="alert"></div>'
+      + '<button type="submit" class="zy-btn zy-btn-green" style="font-size:18px">' + t("إرسال طلب عرض السعر") + "</button>"
+      + '<span style="font-size:13px;color:var(--zy-muted);text-align:center">' + t("لا يلزم دفع الآن. يصلك العرض للموافقة أولاً.") + "</span></form></div>";
+
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest(".zy-rm"); if (!b) return;
+      var it = items[+b.getAttribute("data-i")]; if (!it) return;
+      window.jQuery && jQuery.ajax({ url: "/carts/remove_from_cart/" + it.id, dataType: "JSON" });
+      it.removed = true; b.closest(".zy-card").remove();
+      var left = items.filter(function (x) { return !x.removed; }).length;
+      box.querySelector(".zy-n").textContent = left;
+      var tc = document.getElementById("totalCart"); if (tc) tc.textContent = left || "";
+      if (!left) location.reload();
+    });
+    var form = box.querySelector("form"), err = box.querySelector(".zy-err"), btn = form.querySelector("button[type=submit]");
+    form.addEventListener("submit", function (e) {
+      e.preventDefault(); err.textContent = "";
+      var f = form.elements, phone = f.phone.value.replace(/\D/g, "");
+      if (!f.name.value.trim()) { err.textContent = t("اكتب الاسم."); f.name.focus(); return; }
+      if (phone.length < 9) { err.textContent = t("اكتب رقم جوال صحيح."); f.phone.focus(); return; }
+      var send = items.filter(function (x) { return !x.removed; }).map(function (x) {
+        var n = box.querySelector('[data-note="' + items.indexOf(x) + '"]');
+        return { id: x.id, name: D.nameAr[String(x.id)] || x.name, qty: x.qty, note: n ? n.value : "" };
+      });
+      btn.disabled = true; btn.textContent = t("جارٍ الإرسال...");
+      fetch(Z.quoteEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        company: f.company.value, name: f.name.value, phone: f.phone.value, email: f.email.value, city: f.city.value,
+        notes: (EN ? "[English store] " : "") + f.notes.value, website: f.website.value, t: Math.round((Date.now() - opened) / 1000), items: send
+      }) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (!res.ok) throw new Error((res.j && res.j.error) || "server");
+        send.forEach(function (x) { window.jQuery && jQuery.ajax({ url: "/carts/remove_from_cart/" + x.id, dataType: "JSON" }); });
+        var tc = document.getElementById("totalCart"); if (tc) tc.textContent = "";
+        var num = res.j.number ? '<strong dir="ltr">#' + esc(res.j.number) + "</strong>" : "";
+        box.innerHTML = '<div class="zy-card" style="align-items:center;text-align:center;padding:56px 24px;max-width:640px;margin:0 auto">'
+          + '<span style="width:80px;height:80px;border-radius:26px;background:var(--zy-green);color:var(--zy-ink);display:flex;align-items:center;justify-content:center;font-size:36px"><i class="fas fa-check" aria-hidden="true"></i></span>'
+          + '<h1 class="zy-h2" style="font-size:30px">' + t("وصلنا طلبك") + "</h1>"
+          + '<p class="zy-sub" style="font-size:17px;line-height:1.8">' + (num ? t("رقم الطلب") + " " + num + ". " : "") + t("سنراجع التفاصيل ونتواصل معك بعرض السعر قريباً.") + "</p>"
+          + '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="zy-btn zy-btn-navy" href="/home">' + t("العودة للرئيسية") + '</a><a class="zy-btn zy-btn-green" target="_blank" rel="noopener" href="' + waUrl((EN ? "Hello, I submitted a quote request" : "السلام عليكم، أرسلت طلب عرض سعر") + (res.j.number ? " #" + res.j.number : "")) + '">' + t("تابع عبر واتساب") + "</a></div></div>";
+        window.scrollTo(0, 0);
+      }).catch(function (x) {
+        btn.disabled = false; btn.textContent = t("إرسال طلب عرض السعر");
+        err.textContent = x.message === "rate_limited" ? t("أرسلت عدة طلبات خلال وقت قصير. حاول لاحقاً أو تواصل معنا عبر واتساب.") : t("تعذر إرسال الطلب. حاول مرة أخرى أو تواصل معنا عبر واتساب.");
+      });
+    });
+  }
+
+  /* ---------- run ---------- */
+  function run() {
+    try {
+      var cb = document.getElementById("checkout-btn");
+      if (cb) { cb.setAttribute("href", Z.quotePage); var sp = cb.querySelector("span"); if (sp) sp.textContent = t("طلب عرض السعر"); }
+      document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });
+      productCards(); productView(); categoryTiles(); cartSidebar();
+      footer(); whatsapp(); quoteNow(); langSwitch();
+      if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
+      if (EN) {
+        document.documentElement.lang = "en"; document.documentElement.dir = "ltr";
+        document.body.classList.remove("rtl"); document.body.classList.add("zy-en");
+        translateTree(document.body);
+        if (/home/.test(location.pathname) || location.pathname === "/") document.title = "Zypro | Business Services & Solutions";
+        var es = document.querySelector(".empty-cart-text"); if (es) es.textContent = "Your basket is empty";
+      }
+    } finally {
+      document.documentElement.classList.remove("zy-pending");
+    }
+  }
+  if (document.readyState !== "loading") run(); else document.addEventListener("DOMContentLoaded", run);
+})();
