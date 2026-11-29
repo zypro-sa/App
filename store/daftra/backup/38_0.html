@@ -1,0 +1,119 @@
+        <form action="{{url}}" method="{{method}}" data-app-form="shop">
+    <div class="pt-10">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-12">
+                    <div class="d-flex align-items-center mb-5">
+                        <i class="mdi mdi-script-text-key text-primary mr-2 fs-22"></i>
+                        <h4 class="text-capitalize text-primary fs-26 font-weight-extrabold mb-0">تفاصيل أمر الحجز</h4>
+                    </div>
+                </div>
+                {{# day}}
+                <div class="col-lg-8">
+                    <div class="mb-4">
+                        <label class="form-label" for="start_end_date"></label> تاريخ بداية ونهاية أمر الحجز<span
+                                class="text-danger">*</span></label>
+                        <div class="l-input-w-icon-box l-input-w-icon-box--align-end">
+                            <input name="start_end_date" id="start_end_date" type="text"
+                                class="l-input ui-input bg-white" placeholder="أختر التاريخ" required=""
+                                data-date-range-input="res_order_start_end" value=""
+                                data-app-form-validate="required" />
+                            <i
+                                class="mdi mdi-calendar-today l-icon l-icon--size-24 u-text-color-default ui-icon ui-icon--size-24 ui-input-icon"></i>
+                        </div>
+                    </div>
+                </div>
+
+                {{/ day}}
+
+
+                {{# hours}}
+
+                <div class="col-lg-6">
+                    <div class="mb-4">
+                        <label class="form-label" for="start_date">تاريخ و وقت بداية أمر الحجز <span
+                                class="text-danger">*</span></label>
+                        <div class="row row-spacing-5">
+                            <div class="col-lg-8 col-6">
+                                <div class="l-input-w-icon-box l-input-w-icon-box--align-end">
+                                    <input name="start_date" id="start_date" type="text"
+                                        class="l-input ui-input bg-white" placeholder="أختر التاريخ" required=""
+                                        data-date-range-input="res_order" value="" data-app-form-validate="required" />
+                                    <i
+                                        class="mdi mdi-calendar-today l-icon l-icon--size-24 u-text-color-default ui-icon ui-icon--size-24 ui-input-icon"></i>
+                                </div>
+                            </div>
+                            <div class="col-lg-4 col-6">
+                                <div class="l-input-w-icon-box l-input-w-icon-box--align-end">
+                                    <select name="start_time" id="start_time" class="l-input ui-input"
+                                        placeholder="أختر الوقت" required="" data-app-form-select="true"
+                                        data-app-form-validate="required">
+                                        <option></option>
+                                        {{#data}}
+                                        <option value="{{time}}">{{time}}</option>
+                                        {{/data}}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="col-lg-6">
+                    <div class="mb-4">
+                        <label class="form-label" for="start_date">تاريخ و ووقت نهاية أمر الحجز <span
+                                class="text-danger">*</span></label>
+                        <div class="row row-spacing-5">
+                            <div class="col-lg-8 col-6">
+                                <div class="l-input-w-icon-box l-input-w-icon-box--align-end">
+                                    <input name="end_date" id="end_date" type="text" class="l-input ui-input bg-white"
+                                        placeholder="أختر التاريخ" required="" data-date-range-input-end="res_order"
+                                        value="" data-app-form-validate="required" />
+                                    <i
+                                        class="mdi mdi-calendar-today l-icon l-icon--size-24 u-text-color-default ui-icon ui-icon--size-24 ui-input-icon"></i>
+                                </div>
+                            </div>
+                            <div class="col-lg-4 col-6">
+                                <div class="l-input-w-icon-box l-input-w-icon-box--align-end">
+                                    <select name="end_time" id="end_time" class="l-input ui-input"
+                                        placeholder="أختر الوقت" required="" data-app-form-select="true"
+                                        data-app-form-validate="required">
+                                        <option></option>
+                                        {{#data}}
+                                        <option value="{{time}}">{{time}}</option>
+                                        {{/data}}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {{/ hours}}
+
+                {{#rental_types}}
+                <input type="hidden" name="rental_types[]" value="{{rental_types}}">
+                {{/rental_types}}
+            </div>
+
+            <div class="l-flex-row">
+                {{{additional_fields}}}
+            </div>
+
+            <div class="row">
+                <div class="col-lg-6"></div>
+                <div class="col-lg-6 pt-6">
+                    <button type="submit"
+                        class="btn btn-primary d-flex align-items-center justify-content-between btn-block px-4 py-3 fs-16 font-weight-medium btn-lg">
+                        <span>بحث عن الوحدات المتاحة</span>
+                        <span class="fas fa-arrow-right"></span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</form>
+    

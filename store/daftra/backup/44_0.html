@@ -1,0 +1,79 @@
+        <div class="mb-3">
+  <a href="javascript:history.back()" class="btn btn-outline-secondary">
+    ← الرجوع إلى القائمة السابقة
+  </a>
+</div>
+<main id="main-content">
+    <div class="pt-8">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-6">
+                    <div class="swiper-slider">
+                        <div class="swiper-container product-swiper swiper-container-initialized swiper-container-horizontal" style="cursor: grab;">
+                            <div class="swiper-wrapper" style="transform: translate3d(0px, 0px, 0px); transition-duration: 0ms;">
+
+                                {{^product_images_count}}
+                                <div class="swiper-slide swiper-slide-active" style="width: 540px;">
+                                    <a class="position-relative d-block w-100" href="#" disabled="true">
+                                        <img src="https://cdn.daftra.com/templates/shop_1/img/product_img.svg" alt="{{ product.name }}" class="img-fluid w-100 mx-auto img-cover product-img-lg ">
+                                    </a>
+                                    <div class="caption text-center">
+                                        <h4>بدون صورة</h4>
+                                    </div>
+                                </div>
+                                {{/product_images_count}}
+
+                                {{#product_images_count}}
+                                    {{#product_images}}
+                                    <div class="swiper-slide swiper-slide-active" style="width: 540px;">
+                                        <a class="position-relative d-block w-100" href="{{.}}" data-fancybox="images">
+                                            <img src="{{.}}" alt="{{ product.name }}" class="img-fluid w-100 mx-auto img-cover product-img-lg ">
+                                        </a>
+                                    </div>
+                                    {{/product_images}}
+                                {{/product_images_count}}
+
+                            </div>
+                        <span class="swiper-notification" aria-live="assertive" aria-atomic="true"></span></div>
+                        {{#product_images_count}}
+                        <span class="swiper-button-prev-icon swiper-button-disabled" tabindex="0" role="button" aria-label="Previous slide" aria-disabled="true"><i class="fas fa-arrow-left w-38px w-lg-42px h-38px h-lg-42px d-inline-flex align-items-center justify-content-center bg-primary bg-hover-primary-2 text-white"></i></span>
+                        <span class="swiper-button-next-icon" tabindex="0" role="button" aria-label="Next slide" aria-disabled="false"><i class="fas fa-arrow-right w-38px w-lg-42px h-38px h-lg-42px d-inline-flex align-items-center justify-content-center bg-primary bg-hover-primary-2 text-white"></i></span>
+                        {{/product_images_count}}
+                    </div>
+                </div>
+                <div class="col-lg-6 pt-4 pt-lg-0">
+                    <h6 class="fs-40 text-dark font-weight-extrabold mb-3">{{ product.name }}</h6>
+                                     <p class="fs-16 font-weight-medium text-body text-pre-line">{{ product.description }}</p>
+                    <div class="mt-10 fs-16 text-dark font-weight-medium mb-8">
+                        <!--
+                                Custom Fields Will Go Here
+                                <p><span class="text-body">Color: </span>Red</p>
+                        -->
+                    </div>
+                    <div class="d-flex align-items-start align-items-lg-center justify-content-between flex-column flex-lg-row">
+                        <div>
+
+                            <span class="fs-32 text-black font-weight-bold price">{{ product.final_price_formatted }}</span>
+                            {{#product.has_discount}}
+                            <del class="text-danger d-block"><span class="text-alto fs-14 mr-2 font-weight-extrabold">{{ product.unit_price_formatted }}</span></del>
+                            {{/product.has_discount}}
+                        </div>
+                        <div class="product d-flex align-items-center" data-image="{{ product_images.0 }}" data-price="{{ product.final_price_number }}" data-name="{{ product.name }}">
+                            <div class="input-group col cart-item-count px-0 px-lg-3 mr-2 mr-lg-0">
+                                <div class="input-group-prepend">
+                                    <button type="button" class="far fa-minus d-inline-flex align-items-center justify-content-center fs-13 w-38px w-lg-42px h-38px h-lg-42px btn p-0 btn-placeholder d-inline-block minus"></button>
+                                </div>
+                                <input type="text" class="form-control border-placeholder text-center w-38px w-lg-42px h-38px h-lg-42px p-0 qty" value="1" max="999" min="1" step="1">
+                                <div class="input-group-append">
+                                    <button type="button" class="far fa-plus d-inline-flex align-items-center justify-content-center fs-13 w-38px w-lg-42px h-38px h-lg-42px btn p-0 btn-placeholder d-inline-block plus"></button>
+                                </div>
+                            </div>
+                            <button class="add-to-cart-btn btn btn-sm btn-primary text-uppercase font-weight-medium fs-16"><i class="fal fa-cart-plus mr-2"></i>اطلب الخدمة</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+    

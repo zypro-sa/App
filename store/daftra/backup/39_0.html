@@ -1,0 +1,141 @@
+        <div class="pt-10">
+    <div class="container">
+        {{#unitsCount}}
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="d-flex flex-lg-row flex-column align-items-lg-center mb-5 justify-content-between">
+                    <div>
+                        <h4 class="text-capitalize text-primary fs-26 font-weight-extrabold mb-0">{{ unitsCount }} وحدة متاحة</h4>
+                        <div class="mt-4 text-body fs-16">
+                            <p class="d-flex align-items-center justify-content-between mb-0">
+                            <span class="d-inline-flex align-items-center">
+                                <i class="mdi mdi-calendar-start fs-22 mr-1"></i>
+                                <span class="mr-3">تاريخ البدء</span>
+                                <span class="text-primary">{{start_date}}</span>
+                            </span>
+                                <span class="ml-3">
+                                <span class="mr-1">الوقت</span>
+                                <span class="text-primary">{{start_time}}</span>
+                            </span>
+                            </p>
+                            <p class="d-flex align-items-center justify-content-between mb-0">
+                            <span class="d-inline-flex align-items-center">
+                                <i class="mdi mdi-calendar-end fs-22 mr-1"></i>
+                                <span class="mr-3">تاريخ الانتهاء</span>
+                                <span class="text-primary">{{end_date}}</span>
+                            </span>
+                                <span>
+                                <span class="mr-1">الوقت</span>
+                                <span class="text-primary">{{end_time}}</span>
+                            </span>
+                            </p>
+                        </div>
+                    </div>
+                    <a href="#" onclick="window.history.back()"
+                       class="btn mt-4 mt-lg-0 ml-lg-2 p-0 font-weight-normal d-inline-flex align-items-center fs-16 text-hover-primary"><i
+                        class="fas fa-arrow-circle-left mr-1 fs-14"></i>عودة</a>
+                </div>
+            </div>
+            {{#unitTypes.data}}
+            <div class="col-lg-12">
+                <div class="text-body py-4 border-bottom border-bottom-primary">
+                    <div class="row">
+                        <div class="col-lg-4">
+                            <a class="product-adaptive-img-wrapper product-adaptive-img-wrapper--sm">
+                                <img src="{{image}}" alt="{{name}}" class="product-adaptive-img">
+                                <div class="slide-count slide-count-style-2">
+                                    <p>
+                                        <span class="d-flex align-items-center lh-1"><i class="mdi mdi-camera mr-1"></i>{{imageCount}}</span>
+                                    </p>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-lg-4">
+                            <h6 class="fs-30 font-weight-semibold mb-0">{{name}}</h6>
+                            <p class="d-flex align-items-center font-weight-medium mb-0">
+                                {{#available}}
+                                <i class="mdi mdi-check-circle text-success fs-20 mr-1"></i><span>متاح</span>
+                                {{/available}}
+
+                                {{^available}}
+                                <i class="mdi mdi-alert text-danger fs-20 mr-1"></i> <span>محجوز بالكامل</span>
+                                {{/available}}
+                            </p>
+                            <p class="mb-0 fs-16 mt-4">
+                                {{description}}
+                            </p>
+                        </div>
+                        <div class="col-lg-1"></div>
+                        <div class="col-lg-3">
+                            <p class="mb-0">{{diff}}</p>
+                            <p class="mb-0 text-dark fs-22 font-weight-bold">{{price}}</p>
+                            <p class="mb-0"> متضمن الضريبة</p>
+                            <a href="{{link}}"
+                               class="py-3 mt-2 d-flex align-items-center justify-content-between d-block w-100 btn btn-sm btn-primary font-weight-semibold fs-18 {{^reservable}} disabled {{/reservable}}"  {{^reservable}} disabled {{/reservable}}>
+                            {{#available}}
+                            حجز
+                            <i class="mdi mdi-arrow-right fs-24 ml-2"></i>
+                            {{/available}}
+
+                            {{^available}}
+                            غير متاح
+                            {{/available}}
+                            </a>
+                            {{^aboveMinHours}}
+                            <span class="text-danger">* {{minimum_hours}} الحد الأدني للساعات</span>
+                            {{/aboveMinHours}}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{/unitTypes.data}}
+            <div class="col-lg-12">
+                <div class="text-center pt-8">
+                    <nav class="d-inline-flex mb-0 align-items-center">
+                        <span class="text-primary fs-16 mr-2 font-weight-medium d-none d-lg-inline-block">
+                            صفحة:
+                        </span>
+                        <ul class="pagination mb-0">
+                            {{#pages}}
+                            <li class="page-item {{#active}} active {{/active}}">
+                                {{^active}}
+                                <a class="page-link"
+                                   href="{{pageLink}}">
+                                    {{page}} </a>
+                                {{/active}}
+                                {{#active}}
+                                    <a class="page-link">
+                                        {{page}} </a>
+                                {{/active}}
+                            </li>
+                            {{/pages}}
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+        {{/unitsCount}}
+        {{^unitsCount}}
+
+
+        <div class="row">
+            <div class="col-xl-3 col-lg-2"></div>
+            <div class="col-xl-6 col-lg-8">
+                <div class="text-center pt-18">
+                    <div class="text-danger mb-4">
+                        <i class="far fa-times-circle fs-73 mb-3"></i>
+                        <h2 class="fs-30 fs-lg-40 font-weight-extrabold">لا يوجد وحدات متاحة لنوع الوحدة المحددة!</h2>
+                    </div>
+                    <p class="fs-16 fs-lg-22 font-weight-semibold text-dark mb-15"></p>
+                    <a href="/home" class="btn btn-link fs-16 font-weight-semibold text-dark text-hover-primary"><i class="fas fa-home fs-20 mr-2"></i><span>عودة للرئيسية</span></a>
+                </div>
+            </div>
+            <div class="col-xl-3 col-lg-2"></div>
+        </div>
+
+
+        {{/unitsCount}}
+    </div>
+</div>
+
+    

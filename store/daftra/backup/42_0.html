@@ -1,0 +1,179 @@
+        {{#Category.name}}
+<div id="home-slider-section" class="pt-lg-7">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-12 px-0 px-lg-3">
+
+                {{#Category.image_full_path}}
+                <div class="py-22 px-14 bg-placeholder text-center text-lg-left">
+                    <h1 class="text-dark fs-30 fs-lg-40">{{Category.name}}</h1>
+                  <div class="mt-3 mb-4 text-center text-lg-left">
+  <button onclick="window.history.back()" class="btn btn-outline-secondary">
+    ← الرجوع إلى الصفحة السابقة
+  </button>
+</div>
+                  {{#Category.description}}
+<p class="text-muted fs-16 mt-3">{{Category.description}}</p>
+{{/Category.description}}
+                </div>
+                {{/Category.image_full_path}}
+                {{^Category.image_full_path}}
+                <div class="py-22 px-14 bg-placeholder text-center text-lg-left">
+                    <h1 class="text-dark fs-30 fs-lg-40">{{Category.name}}</h1>
+                </div>
+                {{/Category.image_full_path}}
+            </div>
+        </div>
+    </div>
+    {{#categories_count}}
+    <div id="home-categories-section" class="py-7">
+        <div class="container">
+            <div class="row">
+                {{#categories}}
+                <div class="col-lg-2 col-sm-4 col-6">
+                    <a href="/contents/products_list?cat_id={{id}}" class="text-decoration-none text-black text-hover-primary">
+                        <div class="text-center mb-6 mb-lg-0">
+                            {{#image_full_path}}
+                            <img src="{{image_full_path}}" width="168" height="125" alt="Sandwiches" class="img-fluid w-100 h-125px mx-auto img-cover mb-3 category-img-sm">
+                            {{/image_full_path}}
+                            {{^image_full_path}}
+                            <img src="https://cdn.daftra.com/templates/shop_1/img/category_thumb.svg" width="168" height="125" alt="Sandwiches" class="img-fluid h-125px w-100 mx-auto img-cover mb-3 category-img-sm">
+                            {{/image_full_path}}
+                            <h6 class="fs-16 font-weight-bold mb-2">{{name}}</h6>
+                        </div>
+                    </a>
+                </div>
+                {{/categories}}
+            </div>
+        </div>
+    </div>
+    {{/categories_count}}
+</div>
+{{/Category.name}}
+{{#query}}
+<div id="home-slider-section" class="pt-lg-7">
+    <div class="container">
+        <div class="row">
+            <div class="py-22 px-14  text-center">
+                <h1 class="text-dark fs-30 fs-lg-40">{{query}}</h1>
+            </div>
+        </div>
+    </div>
+</div>
+{{/query}}
+<div id="products-section" class="pb-4">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="pt-8">
+                    <div class="row">
+                        <div class="col col-lg-8">
+                            <div class="text-left">
+                                <div class="d-inline-flex flex-column flex-lg-row align-items-lg-center text-left w-100">
+                                    <span class="fs-16 d-block d-lg-inline-block font-weight-medium text-primary mr-2">
+                                         ترتيب حسب:
+                                    </span>
+                                    <div class="sort-filter">
+                                        <select class="form-control mr-1 d-inline-block w-auto">
+                                            {{#sortFields}}
+                                            <option value="{{field_name}}">{{title}}</option>
+                                            {{/sortFields}}
+                                        </select>
+                                        <button type="button" class="fas fa-arrow-down d-inline-flex align-items-center justify-content-center  w-38px h-38px btn p-0 btn-placeholder d-inline-block sort-dir-desc" data-toggle="tooltip" data-placement="bottom" title="DESC"></button>
+                                        <button type="button" class="fas fa-arrow-up d-inline-flex align-items-center justify-content-center w-38px h-38px btn p-0 btn-placeholder d-inline-block sort-dir-asc" data-toggle="tooltip" data-placement="bottom" title="ASC"></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col flex-grow-0 col-lg-4">
+                            <div class="text-right">
+                                <div class="d-inline-flex flex-column flex-lg-row align-items-lg-center text-left">
+                                    <span class="fs-16 d-block d-lg-inline-block font-weight-medium text-primary mr-2">
+                                        ظهور:
+                                    </span>
+                                    <select id="" class="form-control show-limit">
+                                        {{#limits}}
+                                        <option value="{{text}}" {{#active}} selected="selected"> {{/active}} >{{text}}</option>
+                                        {{/limits}}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-12 px-0 px-lg-3">
+                <div class="pt-8"></div>
+                <div class="border-top border-placeholder pb-8"></div>
+            </div>
+        </div>
+        <div class="row">
+            {{#products}}
+
+            <div class="col-lg-3 col-sm-6 py-2">
+                <div class="align-items-start d-flex flex-column h-100 mb-6 mb-lg-0 product px-5 px-lg-0 pb-4" data-product-id="{{id}}" data-image="{{file_full_path}}" data-price="{{final_price_number}}" data-name="{{name}}" data-brand="{{brand}}" data-category="{{category}}" data-stock-balance="{{stock_balance}}">
+                    <a href="/contents/product_view/{{id}}" class="text-decoration-none text-primary text-hover-black">
+                        <img src="{{file_full_path}}"  alt="" class="product-img-sm img-fluid h-180px w-100  mx-auto img-cover mb-3">
+                        <h6 class="fs-16 font-weight-bold mb-2">{{ name }}</h6>
+                    </a>
+               <!--     <p class="fs-16 fs-md-14 fs-xl-16 font-weight-medium text-body mb-3 " > {{description}} </p> -->
+                    <div class="mb-3 font-weight-bold mt-auto">
+
+                        {{#discount}}
+                        <span class="text-black fs-16">{{final_price}}</span>
+                        <del class="text-danger"><span class="text-alto font-weight-extrabold fs-14 mr-2">{{unit_price}}</span></del>
+
+                        {{/discount}}
+
+                        {{^discount}}
+                        <span class="text-black fs-16">{{final_price}}</span>
+                        {{/discount}}
+
+                    </div>
+                    <button data-name="sallamon" class="add-to-cart-btn btn btn-sm btn-primary text-uppercase font-weight-medium fs-16"><i class="fal fa-cart-plus mr-2"></i>اطلب الخدمة</button>
+                </div>
+            </div>
+            {{/products}}
+
+            {{^products_count}}
+            <p>لا يوجد منتجات</p>
+            {{/products_count}}
+        </div>
+        {{#products_count}}
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="text-center pt-8">
+                    <nav class="d-inline-flex mb-0 align-items-center">
+                        <span class="text-primary fs-16 mr-2 font-weight-medium d-none d-lg-inline-block">
+                            صفحة:
+                        </span>
+                        <ul class="pagination mb-0">
+
+                            {{#prevPage}}
+                            <li class="page-item"><a class="page-link bg-placeholder bg-hover-primary" href="{{prevPageLink}}"><i class="fa fas fa-arrow-left"></i></a></li>
+                            {{/prevPage}}
+
+                            {{#pages}}
+                            {{#active}}
+                            <li class="page-item active"> <a class="page-link" href="{{link}}" >  {{page}} </a></li>
+                            {{/active}}
+
+                            {{^active}}
+                            <li class="page-item" > <a class="page-link" href="{{link}}" >  {{page}} </a></li>
+                            {{/active}}
+                            {{/pages}}
+
+                            {{#nextPage}}
+                            <li class="page-item"><a class="page-link bg-placeholder bg-hover-primary" href="{{nextPageLink}}"><i class="fas fa-arrow-right"></i></a></li>
+                            {{/nextPage}}
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+        {{/products_count}}
+    </div>
+</div>
+    
