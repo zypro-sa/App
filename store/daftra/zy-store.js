@@ -239,6 +239,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
       var cb = document.getElementById("checkout-btn");
       if (cb) { cb.setAttribute("href", Z.quotePage); var sp = cb.querySelector("span"); if (sp) sp.textContent = t("طلب عرض السعر"); }
       document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });
+      document.querySelectorAll(".sort-filter select").forEach(function (sel) { if (!sel.options.length) { var c = sel.closest(".col") || sel.closest(".sort-filter"); if (c) c.style.visibility = "hidden"; } });
       productCards(); productView(); categoryTiles(); cartSidebar();
       footer(); whatsapp(); quoteNow(); langSwitch();
       if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
