@@ -246,6 +246,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
         document.documentElement.lang = "en"; document.documentElement.dir = "ltr";
         document.body.classList.remove("rtl"); document.body.classList.add("zy-en");
         translateTree(document.body);
+        document.querySelectorAll(".zy-user span").forEach(function (sp) { sp.textContent = sp.textContent.replace(/^\s*مرحباً/, "Welcome,"); });
         if (/home/.test(location.pathname) || location.pathname === "/") document.title = "Zypro | Business Services & Solutions";
         var es = document.querySelector(".empty-cart-text"); if (es) es.textContent = "Your basket is empty";
       }
