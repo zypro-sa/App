@@ -1,0 +1,40 @@
+        {{#itemsCount}}
+<div id="home-featured-products-section" class="pb-4">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-12 px-0 px-lg-3">
+                <div class="border-top border-placeholder pb-8"></div>
+            </div>
+            <div class="col-lg-12 text-center">
+                <h2 class="font-weight-extrabold fs-20 fs-lg-26 mb-5 text-dark">منتجات مميزة</h2>
+            </div>
+        </div>
+        <div class="row">
+            {{#items}}
+            <div class="col-lg-3 col-sm-6 py-2">
+                <div class="align-items-start d-flex flex-column h-100 mb-6 mb-lg-0 product px-5 px-lg-0 pb-4" data-product-id="{{id}}" data-image="{{file_full_path}}" data-price="{{final_price_number}}" data-name="{{name}}" data-brand="{{brand}}" data-category="{{category}}" data-stock-balance="{{stock_balance}}">
+                    <a href="/contents/product_view/{{id}}" class="text-decoration-none text-primary text-hover-black">
+                        <img src="{{file_full_path}}" width="150" height="150" alt="" class="product-img-sm img-fluid w-100 h-180px mx-auto img-cover mb-3">
+                        <h6 class="fs-16 font-weight-bold mb-2">{{ name }}</h6>
+                    </a>
+                  <!--  <p class="fs-16 fs-md-14 fs-xl-16 font-weight-medium text-body mb-3"> {{description}} </p> -->
+                    <div class="mb-3 font-weight-bold mt-auto">
+
+                        {{#discount}}
+                        <span class="text-black fs-16">{{final_price}}</span>
+                        <del class="text-danger"><span class="text-alto fs-14 mr-2">{{unit_price}}</span></del>
+                        {{/discount}}
+
+                        {{^discount}}
+                        <span class="text-black fs-16">{{final_price}}</span>
+                        {{/discount}}
+
+                    </div>
+                    {{#sf_show_stock_indicator}}<div class="sf-stock-indicator mb-3"><span style="display:inline-flex;align-items:center;padding:6px 14px;border-radius:9999px;font-size:14px;font-weight:500;background-color:{{#sf_in_stock}}rgb(231, 245, 238){{/sf_in_stock}}{{#sf_low_stock}}rgb(253, 241, 232){{/sf_low_stock}}{{#sf_out_of_stock}}rgb(253, 236, 234){{/sf_out_of_stock}};color:{{#sf_in_stock}}#079455{{/sf_in_stock}}{{#sf_low_stock}}#E86A17{{/sf_low_stock}}{{#sf_out_of_stock}}#C62828{{/sf_out_of_stock}};"><i class="fa {{#sf_in_stock}}fa-check-circle{{/sf_in_stock}}{{#sf_low_stock}}fa-exclamation-triangle{{/sf_low_stock}}{{#sf_out_of_stock}}fa-times-circle{{/sf_out_of_stock}}" style="margin-inline-end:6px;"></i>{{sf_stock_label}}</span></div>{{/sf_show_stock_indicator}}<button {{^sf_can_add_to_cart}}disabled{{/sf_can_add_to_cart}} data-name="{{name}}" class="add-to-cart-btn btn btn-sm btn-primary text-uppercase font-weight-medium fs-16"><i class="fal fa-cart-plus mr-2"></i>اطلب الخدمة</button>
+                </div>
+            </div>
+            {{/items}}
+    </div>
+</div>
+{{/itemsCount}}
+    
