@@ -52,6 +52,8 @@ a{color:var(--zy-green-text)}a:hover{color:#075C41}
 .zy-menu-toggle{display:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--zy-line);background:#fff}
 @media (max-width:991px){.zy-menu-toggle{display:inline-flex;align-items:center;justify-content:center}.zy-nav{order:9;flex-basis:100%}.zy-nav.collapse:not(.show){display:none}.zy-nav>ul{flex-direction:column}.zy-nav .dropdown-menu{position:static}.zy-search{order:8;flex:1 1 100%}.zy-bar{gap:10px}.zy-quote-label{display:none}.zy-user .zy-register{display:none}}
 /* sidebar cart → quote basket */
+#site-sidebar{z-index:1060!important}body.sidebar-active .zy-wa{display:none}
+#totalCart.zy-count{position:static!important;transform:none!important;top:auto!important;right:auto!important;left:auto!important;margin:0!important}
 #site-sidebar .cart-item-price,#site-sidebar .cart-subtotal,#site-sidebar .cart-item-count{display:none!important}
 #site-sidebar .side-sidebar-header .cart-toggle-btn{font-size:0!important}
 #site-sidebar .side-sidebar-header .cart-toggle-btn::after{content:"سلة طلب عرض السعر";font-size:17px;font-weight:700}
@@ -133,7 +135,7 @@ a{color:var(--zy-green-text)}a:hover{color:#075C41}
                     {{/is_logged_in}}
                 </div>
                 <button class="zy-menu-toggle" type="button" data-toggle="collapse" data-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="القائمة">
-                    <i class="far fa-bars fs-20" aria-hidden="true"></i>
+                    <i class="fas fa-bars" style="font-size:18px" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
