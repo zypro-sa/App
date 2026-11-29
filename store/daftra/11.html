@@ -1,0 +1,31 @@
+        
+{{#count}}
+<div id="home-categories-section" class="py-10">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-12">
+                <h2 class="zy-h2 mb-5">تصفح حسب الفئة</h2>
+            </div>
+        </div>
+        <div class="row">
+            {{#items}}
+            <div class="col-lg-2 col-sm-4 col-6 mb-4">
+                <a href="/contents/products_list?cat_id={{id}}" class="text-decoration-none text-black text-hover-primary">
+                    <div class="text-center zy-cat">
+                        {{#image_full_path}}
+                        <img src="{{image_full_path}}" width="168" height="125" alt="{{name}}" class="img-fluid w-100 h-125px rounded-lg mx-auto img-cover mb-3 category-img-sm">
+                        {{/image_full_path}}
+                        {{^image_full_path}}
+                        <img src="https://cdn.daftra.com/templates/shop_1/img/category_thumb.svg" width="168" height="125" alt="{{name}}" class="img-fluid h-125px rounded-lg w-100 mx-auto img-cover mb-3 category-img-sm">
+                        {{/image_full_path}}
+                        <h6 class="fs-16 font-weight-bold mb-0">{{name}}</h6>
+                    </div>
+                </a>
+            </div>
+            {{/items}}
+        </div>
+    </div>
+</div>
+{{/count}}
+
+    

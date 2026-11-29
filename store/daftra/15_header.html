@@ -46,6 +46,8 @@ a{color:var(--zy-green-text)}a:hover{color:#075C41}
 .zy-count:empty::before{content:"0"}
 .zy-user{display:flex;align-items:center;gap:8px}
 .zy-user a{color:var(--zy-navy);font-weight:500;padding:10px 6px}
+@media (min-width:992px){.zy-nav.collapse{display:block!important}}
+.zy-cat img{border-radius:16px}.zy-cat h6{margin-top:10px}
 .zy-menu-toggle{display:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--zy-line);background:#fff}
 @media (max-width:991px){.zy-menu-toggle{display:inline-flex;align-items:center;justify-content:center}.zy-nav{order:9;flex-basis:100%}.zy-nav.collapse:not(.show){display:none}.zy-nav ul{flex-direction:column}.zy-search{order:8;flex:1 1 100%}.zy-bar{gap:10px}.zy-quote-label{display:none}.zy-user .zy-register{display:none}}
 /* sidebar cart → quote basket */
@@ -432,6 +434,15 @@ window.ZY = {
     // إخفاء الأسعار المتبقية في القوائم
     document.querySelectorAll(".product .zy-hide-price, .product-price").forEach(function(e){ e.style.display = "none"; });
 
+    // «اطلب عرض سعر الآن» في صفحة الخدمة: يضيفها للسلة ثم يفتح صفحة الطلب
+    document.querySelectorAll(".zy-quote-now").forEach(function(a){
+      a.addEventListener("click", function(e){
+        var add = document.querySelector("#main-content .add-to-cart-btn:not([disabled])");
+        if (!add || (Z.cart || []).length) return;
+        e.preventDefault(); add.click();
+        setTimeout(function(){ location.href = Z.quotePage; }, 900);
+      });
+    });
     if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
   });
 
