@@ -34,7 +34,8 @@ a{color:var(--zy-green-text)}a:hover{color:#075C41}
 .zy-bar{display:flex;align-items:center;gap:18px;min-height:72px;flex-wrap:wrap;padding-block:10px}
 .zy-logo img{height:40px;width:auto;display:block}
 .zy-nav{flex:1 1 auto}
-.zy-nav ul{display:flex;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
+.zy-nav>ul{display:flex;flex-direction:row;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
+.zy-nav .dropdown-menu{position:absolute}
 .zy-nav a.nav-link{padding:10px 12px;border-radius:10px;color:var(--zy-navy);font-weight:500;font-size:15px}
 .zy-nav a.nav-link:hover{background:var(--zy-mint);color:var(--zy-green-text)}
 .zy-nav .dropdown-menu{border-radius:14px;border-color:var(--zy-line);box-shadow:0 12px 32px rgba(20,24,33,.1)}
@@ -49,7 +50,7 @@ a{color:var(--zy-green-text)}a:hover{color:#075C41}
 @media (min-width:992px){.zy-nav.collapse{display:block!important}}
 .zy-cat img{border-radius:16px}.zy-cat h6{margin-top:10px}
 .zy-menu-toggle{display:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--zy-line);background:#fff}
-@media (max-width:991px){.zy-menu-toggle{display:inline-flex;align-items:center;justify-content:center}.zy-nav{order:9;flex-basis:100%}.zy-nav.collapse:not(.show){display:none}.zy-nav ul{flex-direction:column}.zy-search{order:8;flex:1 1 100%}.zy-bar{gap:10px}.zy-quote-label{display:none}.zy-user .zy-register{display:none}}
+@media (max-width:991px){.zy-menu-toggle{display:inline-flex;align-items:center;justify-content:center}.zy-nav{order:9;flex-basis:100%}.zy-nav.collapse:not(.show){display:none}.zy-nav>ul{flex-direction:column}.zy-nav .dropdown-menu{position:static}.zy-search{order:8;flex:1 1 100%}.zy-bar{gap:10px}.zy-quote-label{display:none}.zy-user .zy-register{display:none}}
 /* sidebar cart → quote basket */
 #site-sidebar .cart-item-price,#site-sidebar .cart-subtotal,#site-sidebar .cart-item-count{display:none!important}
 #site-sidebar .side-sidebar-header .cart-toggle-btn{font-size:0!important}
@@ -125,7 +126,7 @@ a{color:var(--zy-green-text)}a:hover{color:#075C41}
                 </button>
                 <div class="zy-user">
                     {{#is_logged_in}}
-                    <span class="d-none d-lg-inline">مرحباً {{ logged_name }}</span>
+                    <span class="d-none d-xl-inline" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">مرحباً {{ logged_name }}</span>
                     <a href="/contents/logout">خروج</a>
                     {{/is_logged_in}}
                     {{^is_logged_in}}
