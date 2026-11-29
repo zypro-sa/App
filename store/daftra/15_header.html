@@ -438,7 +438,8 @@ window.ZY = {
     document.querySelectorAll(".zy-quote-now").forEach(function(a){
       a.addEventListener("click", function(e){
         var add = document.querySelector("#main-content .add-to-cart-btn:not([disabled])");
-        if (!add || (Z.cart || []).length) return;
+        var nm = (document.querySelector("#main-content h1") || {}).textContent || ""; nm = nm.trim();
+        if (!add || (Z.cart || []).some(function(c){ return String(c.name).trim() === nm; })) return;
         e.preventDefault(); add.click();
         setTimeout(function(){ location.href = Z.quotePage; }, 900);
       });
