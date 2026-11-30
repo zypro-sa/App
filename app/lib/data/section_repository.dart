@@ -519,6 +519,11 @@ class SectionRepository {
   Future<void> updateRequest(String id, Map<String, dynamic> changes) =>
       _db.from('requests').update(changes).eq('id', id);
 
+  Future<List<RequestQuote>> requestQuotes(String requestId) async {
+    final rows = await _db.rpc('request_quotes', params: {'p_request': requestId}) as List;
+    return rows.map((r) => RequestQuote.fromMap(Map<String, dynamic>.from(r as Map))).toList();
+  }
+
   Future<List<Invoice>> requestInvoices(String requestId) async {
     final rows = await _db
         .from('invoices')
@@ -877,6 +882,9 @@ final notifyPrefsProvider =
     FutureProvider<Map<String, dynamic>>((ref) => ref.watch(sectionRepoProvider).notifyPrefs());
 final myDeviceCountProvider = FutureProvider<int>((ref) => ref.watch(sectionRepoProvider).myDeviceCount());
 
+final requestQuotesProvider = FutureProvider.family<List<RequestQuote>, String>(
+  (ref, id) => ref.watch(sectionRepoProvider).requestQuotes(id),
+);
 final requestInvoicesProvider = FutureProvider.family<List<Invoice>, String>(
   (ref, id) => ref.watch(sectionRepoProvider).requestInvoices(id),
 );
@@ -915,5 +923,6 @@ void refreshSections(WidgetRef ref) {
   ref.invalidate(requestDetailProvider);
   ref.invalidate(clientRequestsProvider);
   ref.invalidate(requestInvoicesProvider);
+  ref.invalidate(requestQuotesProvider);
   ref.invalidate(notificationsProvider);
 }

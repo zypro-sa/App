@@ -278,6 +278,7 @@ class _Body extends ConsumerWidget {
             ),
           ),
         ],
+        _LinkedQuotes(requestId: r.id),
         _LinkedInvoices(requestId: r.id, open: r.status.isOpen),
         RequestFollowupsCard(requestId: r.id),
         const SizedBox(height: 18),
@@ -402,6 +403,51 @@ class _Steps extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// عروض الأسعار المرتبطة بالطلب (تأتي من دفترة بالمزامنة)
+class _LinkedQuotes extends ConsumerWidget {
+  const _LinkedQuotes({required this.requestId});
+  final String requestId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(requestQuotesProvider(requestId)).valueOrNull ?? const <RequestQuote>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    final canFinance = ref.watch(profileProvider).valueOrNull?.can(Permissions.financeManage) ?? false;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: CardBox(
+        radius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('عرض السعر'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
+            const SizedBox(height: 6),
+            for (final q in list)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        [q.number, if (canFinance) moneyShort(q.amount), if (q.sentAt != null) relativeDay(q.sentAt!)].join(' · '),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    switch (q.status) {
+                      QuoteStatus.accepted => Pill.done(q.status.label),
+                      QuoteStatus.rejected || QuoteStatus.expired => Pill.neutral(q.status.label),
+                      _ => Pill.waiting(tr('بانتظار رد العميل')),
+                    },
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
