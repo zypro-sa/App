@@ -188,15 +188,32 @@ async function sync(db: SupabaseClient, dry: boolean) {
   const lClients = await all(db, "clients", "id, name, custom, daftra_id");
   const clientByDaftra = new Map<string, string>();
   for (const c of lClients) if (c.daftra_id) clientByDaftra.set(String(c.daftra_id), c.id);
+  // جهات اتصال العملاء غير المربوطين بدفترة (لمطابقة عميل المتجر بالجوال أو البريد)
+  const tail9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
+  const unlinkedIds = new Set(lClients.filter((c) => !c.daftra_id).map((c) => c.id));
+  const byPhone = new Map<string, string>(), byEmail = new Map<string, string>();
+  if (unlinkedIds.size > 0) {
+    const contacts = await all(db, "contacts", "client_id, phone, email, deleted_at");
+    for (const ct of contacts) {
+      if (ct.deleted_at || !unlinkedIds.has(ct.client_id)) continue;
+      const t9 = tail9(ct.phone);
+      if (t9.length === 9 && !byPhone.has(t9)) byPhone.set(t9, ct.client_id);
+      const em = String(ct.email ?? "").trim().toLowerCase();
+      if (em && !byEmail.has(em)) byEmail.set(em, ct.client_id);
+    }
+  }
   for (const dc of dClients) {
     const did = String(dc.id);
     if (clientByDaftra.has(did)) continue;
     const no = String(dc.client_number ?? "").trim();
     const name = String(dc.business_name ?? "").trim() ||
       `${dc.first_name ?? ""} ${dc.last_name ?? ""}`.trim() || `Client ${no || did}`;
+    const phoneHit = [dc.phone1, dc.phone2, dc.mobile].map(tail9).find((t) => t.length === 9 && byPhone.has(t));
+    const emailHit = String(dc.email ?? "").trim().toLowerCase();
+    const viaContact = (phoneHit && byPhone.get(phoneHit)) || (emailHit && byEmail.get(emailHit)) || null;
     const match = lClients.find((c) =>
       !c.daftra_id && ((no && c.custom?.daftra_client_no === no) ||
-        String(c.name).trim().toLowerCase() === name.toLowerCase()));
+        String(c.name).trim().toLowerCase() === name.toLowerCase() || c.id === viaContact));
     if (match) {
       match.daftra_id = dc.id;
       clientByDaftra.set(did, match.id);
@@ -419,6 +436,16 @@ async function sync(db: SupabaseClient, dry: boolean) {
             .select("id").single();
           if (error) throw new Error(`عرض ${number}: ${error.message}`);
           quoteId = data.id;
+        }
+      }
+      // عرض بانتظار الرد → يرتبط بطلبه (رقم الطلب في ملاحظات العرض، أو أحدث طلب مفتوح للعميل)
+      if (!dry && status === "sent") {
+        const hint = /(?:طلب|request|#)\s*#?\s*(\d{3,7})/i.exec(String(de.notes ?? ""))?.[1];
+        const { data: lk, error: lkErr } = await db.rpc("link_quote_request", { p_quote: quoteId, p_hint: hint ? Number(hint) : null });
+        if (lkErr) r.warnings.push(`ربط ${number} بطلب: ${lkErr.message}`);
+        else if (lk && (lk as Record<string, unknown>).linked) {
+          r.quotes.linked++;
+          r.details.push(`ربط ${number} ← الطلب #${(lk as Record<string, unknown>).number}`);
         }
       }
       const invLocal = srcInv ? invByDaftra.get(String(srcInv.id)) : undefined;

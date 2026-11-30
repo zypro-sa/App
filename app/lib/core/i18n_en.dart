@@ -1405,4 +1405,6 @@ const Map<String, String> enStrings = {
   'المتابعة التالية': 'Next follow-up',
   'أُغلقت تلقائيًا بإغلاق الطلب': 'Closed automatically when the request was closed',
   'أُغلقت تلقائيًا بإلغاء الطلب': 'Closed automatically when the request was cancelled',
+  'عرض السعر': 'Quote',
+  'بانتظار رد العميل': 'Awaiting client reply',
 };
