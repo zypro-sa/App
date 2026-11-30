@@ -240,9 +240,12 @@
     });
   }
 
+  window.ZYX = { EN: EN, t: t, esc: esc, svg: svg, isPlaceholder: isPlaceholder, tileFor: tileFor, nameOf: nameOf };
+
   /* ---------- run ---------- */
   function run() {
     try {
+      if (/^\/(home)?$/.test(location.pathname)) document.body.classList.add("zy-home");
       var cb = document.getElementById("checkout-btn");
       if (cb) { cb.setAttribute("href", Z.quotePage); var sp = cb.querySelector("span"); if (sp) sp.textContent = t("طلب عرض السعر"); }
       document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });

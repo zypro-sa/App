@@ -1,6 +1,7 @@
 import json, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from names import NAMES_EN, NAMES_AR, SUBCATS, CATS, ICON_OVERRIDE, AGENCY
+from taxonomy import TAX
 import desc1, desc2, desc3
 
 HERE = os.path.dirname(__file__)
@@ -61,7 +62,15 @@ cat_by_name = {"البـاقـات": "Packages", "الباقات": "Packages", "
 
 UI = {
  # header & nav
- "طلب عرض السعر": "Request a Quote", "دخول": "Log in", "خروج": "Log out", "ابحث عن خدمة": "Search services",
+ "طلب عرض السعر": "Request a Quote",
+ "عرض الكل": "View all", "ابحث…": "Search…", "لا توجد نتائج": "No results",
+ "الخدمات العامة: اختر خدمتك": "General services: find your service",
+ "حدّد الجهة ثم التصنيف ثم الخدمة، أو ابحث مباشرة. يمكنك إضافة أكثر من خدمة ومن أكثر من جهة.": "Choose the government entity, then the category and the service — or search directly. You can add several services from several entities.",
+ "ابحث باسم الخدمة، مثل: تجديد الإقامة": "Search by service name, e.g. Iqama renewal", "ابحث باسم الخدمة": "Search by service name",
+ "أضف الخدمة": "Add service", "الخدمات المختارة": "Selected services", "أضف المختارة لسلة الطلب": "Add selected to basket",
+ "اطلب عرض السعر": "Request a quote", "الجهة": "Government entity", "اختر الجهة": "Choose entity",
+ "التصنيف الرئيسي": "Main category", "اختر التصنيف": "Choose category", "التصنيف الفرعي": "Sub-category",
+ "اختر التصنيف الفرعي": "Choose sub-category", "الخدمة المطلوبة": "Service", "اختر الخدمة": "Choose service", "إضافة": "Add", "دخول": "Log in", "خروج": "Log out", "ابحث عن خدمة": "Search services",
  "لوحة التحكم": "Dashboard", "سلة طلب عرض السعر": "Quote basket", "القائمة الرئيسية": "Main menu", "القائمة": "Menu",
  "مرحباً": "Welcome",
  # hero
@@ -127,9 +136,14 @@ data = {
  "prodIcon": prod_icon, "prodCat": prod_cat,
  "agency": {str(k): list(v) for k, v in AGENCY.items()},
  "ui": UI,
+ "tax": [[a[0], a[1], a[2], [[m[0], m[1], [[x[0], x[1], x[2]] for x in m[2]]] for m in a[3]]] for a in TAX],
+ "nameBase": {str(p[0]): p[1] for p in products},
 }
+_tax_ids = [i for a in TAX for m in a[3] for x in m[2] for i in x[2]]
+assert len(_tax_ids) == len(set(_tax_ids)), "duplicate id in taxonomy"
+for i in _tax_ids: assert any(p[0] == i for p in products), i
 for k in data["prodIcon"].values(): assert k in ICONS, k
-core = open(os.path.join(HERE, "zy-core.js")).read()
+core = open(os.path.join(HERE, "zy-core.js")).read() + "\n" + open(os.path.join(HERE, "zy-home.js")).read()
 out = "window.ZYD=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" + core
 dst = sys.argv[1]
 open(dst, "w").write(out)
