@@ -152,8 +152,11 @@
         var m = location.pathname.match(/product_view\/(\d+)/);
         var add = document.querySelector("#main-content .add-to-cart-btn:not([disabled])");
         if (!add || !m || (Z.cart || []).some(function (c) { return String(c.id) === m[1]; })) return;
-        e.preventDefault(); add.click();
-        setTimeout(function () { location.href = Z.quotePage; }, 900);
+        e.preventDefault();
+        var go = function () { location.href = Z.quotePage; };
+        if (window.jQuery) { jQuery(document).one("ajaxComplete", function () { setTimeout(go, 150); }); setTimeout(go, 5000); }
+        else setTimeout(go, 1500);
+        add.click();
       });
     });
   }

@@ -212,19 +212,20 @@
 
     /* add picked services to the Daftra cart (uses the store's own add-to-cart handler) */
     function pushToCart(done) {
-      var queue = picked.slice();
       var inCart = (Z.cart || []).map(function (c) { return String(c.id); });
+      var queue = picked.filter(function (id) { return inCart.indexOf(id) === -1; });
+      picked = []; renderPicked();
       var host = document.createElement("div"); host.style.display = "none"; document.body.appendChild(host);
-      queue.forEach(function (id) {
-        if (inCart.indexOf(id) !== -1) return;
+      var next = function () {
+        if (!queue.length) { host.remove(); setTimeout(done || function () {}, 400); return; }
+        var id = queue.shift();
         host.innerHTML = '<div class="product" data-product-id="' + id + '" data-image="" data-price="0" data-name="' + esc(nm(id)) + '"><button type="button" class="add-to-cart-btn"></button></div>';
         var b = host.querySelector(".add-to-cart-btn");
         if (window.jQuery) jQuery(b).trigger("click"); else b.click();
         (Z.cart = Z.cart || []).push({ id: id, name: nm(id), quantity: 1, image: "" });
-      });
-      host.remove();
-      picked = []; renderPicked();
-      setTimeout(done || function () {}, 700);
+        setTimeout(next, 900);   // one request at a time: Daftra rejects parallel cart updates
+      };
+      next();
     }
     box.querySelector(".zy-f-cart").addEventListener("click", function () { pushToCart(); });
     box.querySelector(".zy-f-quote").addEventListener("click", function () { pushToCart(function () { location.href = Z.quotePage; }); });
