@@ -301,6 +301,17 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
   function skeleton(n) { var s = ""; for (var i = 0; i < n; i++) s += '<div class="zy-cardx zy-skel"><span></span><span></span><span></span></div>'; return s; }
 
   function fetchCat(cat, limit) {
+    var key = "zy_cat_" + cat + "_" + (limit || 4);
+    try {
+      var c = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (c && Date.now() - c.t < 45 * 60 * 1000) return Promise.resolve(c.list);
+    } catch (e) {}
+    return fetchCatNet(cat, limit).then(function (list) {
+      try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), list: list })); } catch (e) {}
+      return list;
+    });
+  }
+  function fetchCatNet(cat, limit) {
     return fetch("/contents/products_list?cat_id=" + cat + "&limit=" + (limit || 4), { credentials: "same-origin" })
       .then(function (r) { return r.text(); })
       .then(function (h) {
@@ -332,11 +343,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
         g.innerHTML = list.map(cardHTML).join("");
       }).catch(function () { sec.remove(); });
     };
-    var secs = mount.querySelectorAll(".zy-row");
-    if ("IntersectionObserver" in window) {
-      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { load(e.target); io.unobserve(e.target); } }); }, { rootMargin: "400px" });
-      secs.forEach(function (s) { io.observe(s); });
-    } else secs.forEach(load);
+    mount.querySelectorAll(".zy-row").forEach(load);
   }
 
   /* ---------- searchable dropdown ---------- */
