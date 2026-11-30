@@ -12,6 +12,7 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
+import 'refer_followup_sheet.dart';
 
 /// تفاصيل الطلب: البيانات، شروط الدفع، والخطوات (تمت / لم تتم)
 class RequestDetailScreen extends ConsumerWidget {
@@ -46,7 +47,9 @@ class RequestDetailScreen extends ConsumerWidget {
             PopupMenuButton<String>(
               tooltip: tr('خيارات'),
               onSelected: (v) async {
-                if (v == 'rename') {
+                if (v == 'followup') {
+                  await showReferFollowupSheet(context, d);
+                } else if (v == 'rename') {
                   final t = await promptText(context, tr('عنوان الطلب'), initial: d.item.title);
                   if (t != null) await update({'title': t});
                 } else if (v == 'delete') {
@@ -66,6 +69,7 @@ class RequestDetailScreen extends ConsumerWidget {
               },
               itemBuilder: (_) => [
                 if (canEdit) ...[
+                  PopupMenuItem(value: 'followup', child: Text(tr('إحالة إلى متابعة'))),
                   PopupMenuItem(value: 'rename', child: Text(tr('تعديل العنوان'))),
                   const PopupMenuDivider(),
                   for (final s in RequestStatus.values)
@@ -275,6 +279,7 @@ class _Body extends ConsumerWidget {
           ),
         ],
         _LinkedInvoices(requestId: r.id, open: r.status.isOpen),
+        RequestFollowupsCard(requestId: r.id),
         const SizedBox(height: 18),
         _Steps(d: d, canEdit: canEdit),
       ],

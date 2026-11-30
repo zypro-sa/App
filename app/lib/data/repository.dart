@@ -446,6 +446,29 @@ class Repository {
         if (counterpart != null && counterpart.isNotEmpty) 'counterpart': counterpart,
       });
 
+  /// إحالة طلب إلى متابعة لدى المسؤول عنه (أو شخص محدد)
+  Future<void> referRequestFollowup({
+    required String requestId,
+    required String title,
+    required DateTime dueAt,
+    required FollowupDirection direction,
+    String? counterpart,
+    String? ownerId,
+  }) =>
+      _db.rpc('refer_request_followup', params: {
+        'p_request': requestId,
+        'p_title': title,
+        'p_due': _iso(dueAt),
+        'p_direction': direction.db,
+        'p_counterpart': counterpart,
+        'p_owner': ownerId,
+      });
+
+  Future<List<RequestFollowup>> requestFollowups(String requestId) async {
+    final rows = await _db.rpc('request_followups', params: {'p_request': requestId}) as List;
+    return rows.map((r) => RequestFollowup.fromMap(Map<String, dynamic>.from(r as Map))).toList();
+  }
+
   // ---------------- الملاحظات ----------------
   Future<void> createNote(String content) =>
       _db.from('notes').insert({'content': content});
@@ -617,6 +640,10 @@ final clientDetailProvider = FutureProvider.family<ClientDetail, String>(
   (ref, id) => ref.watch(repositoryProvider).clientDetail(id),
 );
 
+final requestFollowupsProvider = FutureProvider.family<List<RequestFollowup>, String>(
+  (ref, id) => ref.watch(repositoryProvider).requestFollowups(id),
+);
+
 final teamProvider = FutureProvider<List<Profile>>(
   (ref) => ref.watch(repositoryProvider).team(),
 );
@@ -630,6 +657,7 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(doneTasksProvider);
   ref.invalidate(meetingsProvider);
   ref.invalidate(followupsProvider);
+  ref.invalidate(requestFollowupsProvider);
   ref.invalidate(clientsProvider);
   ref.invalidate(clientDetailProvider);
 }
