@@ -171,7 +171,7 @@ class _ReferFollowupSheetState extends ConsumerState<_ReferFollowupSheet> {
   }
 }
 
-/// المتابعات المفتوحة على الطلب (داخل شاشة الطلب)
+/// متابعات الطلب: المفتوحة ثم المنجزة بنتائجها (داخل شاشة الطلب)
 class RequestFollowupsCard extends ConsumerWidget {
   const RequestFollowupsCard({super.key, required this.requestId});
   final String requestId;
@@ -180,6 +180,8 @@ class RequestFollowupsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(requestFollowupsProvider(requestId)).valueOrNull ?? const <RequestFollowup>[];
     if (list.isEmpty) return const SizedBox.shrink();
+    final open = list.where((f) => !f.isDone).toList();
+    final done = list.where((f) => f.isDone).toList();
     final today = dateOnly(DateTime.now());
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -188,9 +190,9 @@ class RequestFollowupsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr('المتابعات المفتوحة'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
+            Text(tr('المتابعات'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
             const SizedBox(height: 6),
-            for (final f in list)
+            for (final f in open)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -205,13 +207,38 @@ class RequestFollowupsCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (!dateOnly(f.dueAt).isAfter(today))
-                      Pill.urgent(relativeDay(f.dueAt))
-                    else
-                      Pill.neutral(relativeDay(f.dueAt)),
+                    if (!dateOnly(f.dueAt).isAfter(today)) Pill.urgent(relativeDay(f.dueAt)) else Pill.neutral(relativeDay(f.dueAt)),
                   ],
                 ),
               ),
+            if (done.isNotEmpty) ...[
+              if (open.isNotEmpty) const Divider(height: 20),
+              for (final f in done)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.check_circle, size: 18, color: AppColors.accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(f.title, style: TextStyle(fontSize: 13, color: AppColors.subtle)),
+                            if (f.outcome != null && f.outcome!.isNotEmpty)
+                              Text(tr(f.outcome!), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            Text(
+                              '${f.ownerName}${f.completedAt != null ? ' · ${relativeDay(f.completedAt!)}' : ''}',
+                              style: TextStyle(fontSize: 11, color: AppColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ],
         ),
       ),
