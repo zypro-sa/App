@@ -188,13 +188,13 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
     box.innerHTML = '<div style="margin-bottom:24px"><h1 class="zy-h2" style="font-size:32px">' + t("طلب عرض سعر") + "</h1>"
       + '<p class="zy-sub">' + t("اكتب تفاصيل كل خدمة وبيانات التواصل، ويصلك عرض سعر واحد لكل الخدمات.") + "</p></div>"
       + '<div class="zy-q-grid"><div class="zy-q-items"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px;font-weight:700">' + t("الخدمات المطلوبة") + ' (<span class="zy-n">' + items.length + '</span>)</h2><a href="/contents/products_list" style="font-weight:600">+ ' + t("أضف خدمة") + "</a></div>" + list + "</div>"
-      + '<form class="zy-q-side" novalidate><div class="zy-q-head"><h2>' + t("بيانات التواصل") + '</h2><span>' + t("نتواصل معك بعرض السعر على الجوال والبريد") + '</span></div><div class="zy-q-body">'
+      + '<form class="zy-q-side" novalidate style="position:relative"><div class="zy-q-head"><h2>' + t("بيانات التواصل") + '</h2><span>' + t("نتواصل معك بعرض السعر على الجوال والبريد") + '</span></div><div class="zy-q-body">'
       + fld("اسم المنشأة", "company", 'autocomplete="organization"')
       + fld("الاسم *", "name", 'required autocomplete="name"')
       + '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">' + fld("الجوال *", "phone", 'type="tel" dir="ltr" required placeholder="05XXXXXXXX" autocomplete="tel"') + fld("المدينة", "city", 'autocomplete="address-level2"') + "</div>"
       + fld("البريد الإلكتروني", "email", 'type="email" dir="ltr" autocomplete="email"')
       + '<label class="zy-field">' + t("ملاحظات عامة") + '<textarea name="notes" rows="3" placeholder="' + t("أي تفاصيل تساعدنا في تجهيز العرض") + '"></textarea></label>'
-      + '<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">'
+      + '<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;top:0;inset-inline-start:0;width:1px;height:1px;padding:0;border:0;opacity:0;overflow:hidden;clip:rect(0 0 0 0);pointer-events:none">'
       + '<div class="zy-err" role="alert"></div>'
       + '<button type="submit" class="zy-btn zy-btn-green" style="font-size:18px">' + t("إرسال طلب عرض السعر") + "</button>"
       + '<span style="font-size:13px;color:var(--zy-muted);text-align:center">' + t("لا يلزم دفع الآن. يصلك العرض للموافقة أولاً.") + "</span></div></form></div>";
