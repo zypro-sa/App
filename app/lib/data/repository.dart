@@ -423,6 +423,22 @@ class Repository {
   Future<void> completeFollowup(String id) =>
       _db.from('followups').update({'status': 'done'}).eq('id', id);
 
+  /// إنهاء متابعة بنتيجة، واختياريًا إنشاء المتابعة التالية
+  Future<void> finishFollowup(
+    String id, {
+    String? outcome,
+    String? nextTitle,
+    DateTime? nextDue,
+    FollowupDirection? nextDirection,
+  }) =>
+      _db.rpc('complete_followup', params: {
+        'p_id': id,
+        'p_outcome': outcome,
+        'p_next_title': nextTitle,
+        'p_next_due': nextDue == null ? null : _iso(nextDue),
+        'p_next_direction': nextDirection?.db,
+      });
+
   Future<void> snoozeFollowup(String id, Duration by) => _db.from('followups').update({
         'due_at': _iso(DateTime.now().add(by)),
       }).eq('id', id);

@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../widgets/common.dart';
 import '../../core/i18n.dart';
+import 'complete_followup_sheet.dart';
 
 /// ٦ · المتابعات
 class FollowupsScreen extends ConsumerStatefulWidget {
@@ -48,11 +49,11 @@ class _FollowupsScreenState extends ConsumerState<FollowupsScreen> {
               segments: [
                 ButtonSegment(
                   value: FollowupDirection.promised,
-                  label: Text(tr('وعدتُ بها{0}', [promised != null ? ' $promised' : ''])),
+                  label: Text(tr('مطلوب منّا{0}', [promised != null ? ' $promised' : ''])),
                 ),
                 ButtonSegment(
                   value: FollowupDirection.waiting,
-                  label: Text(tr('أنتظرها{0}', [waiting != null ? ' $waiting' : ''])),
+                  label: Text(tr('ننتظره من غيرنا{0}', [waiting != null ? ' $waiting' : ''])),
                 ),
               ],
               selected: {_direction},
@@ -147,7 +148,7 @@ class _FollowupCard extends ConsumerWidget {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                  onPressed: () => _run(context, ref, () => repo.completeFollowup(f.id), tr('تمت المتابعة')),
+                  onPressed: () => showCompleteFollowupSheet(context, f),
                   child: Text(tr('تم')),
                 ),
               ),

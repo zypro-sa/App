@@ -82,8 +82,8 @@ enum MeetingStatus {
 }
 
 enum FollowupDirection {
-  promised('promised', 'وعدتُ بها'),
-  waiting('waiting', 'أنتظرها');
+  promised('promised', 'مطلوب منّا'),
+  waiting('waiting', 'ننتظره من غيرنا');
 
   const FollowupDirection(this.db, this.labelAr);
   final String db;
@@ -379,18 +379,32 @@ class FollowUp {
 
 /// متابعة مفتوحة مرتبطة بطلب (تُعرض في شاشة الطلب)
 class RequestFollowup {
-  RequestFollowup({required this.id, required this.title, required this.dueAt, required this.ownerName});
+  RequestFollowup({
+    required this.id,
+    required this.title,
+    required this.dueAt,
+    required this.ownerName,
+    this.isDone = false,
+    this.outcome,
+    this.completedAt,
+  });
 
   final String id;
   final String title;
   final DateTime dueAt;
   final String ownerName;
+  final bool isDone;
+  final String? outcome;
+  final DateTime? completedAt;
 
   factory RequestFollowup.fromMap(Map<String, dynamic> m) => RequestFollowup(
         id: m['id'] as String,
         title: m['title'] as String,
         dueAt: _date(m['due_at'])!,
         ownerName: (m['owner_name'] as String?) ?? '',
+        isDone: m['status'] == 'done',
+        outcome: m['outcome'] as String?,
+        completedAt: _date(m['completed_at']),
       );
 }
 
