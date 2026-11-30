@@ -352,6 +352,8 @@ class FollowUp {
     required this.dueAt,
     this.counterpart,
     this.isAuto = false,
+    this.relatedType,
+    this.relatedId,
   });
 
   final String id;
@@ -360,6 +362,8 @@ class FollowUp {
   final DateTime dueAt;
   final String? counterpart;
   final bool isAuto;
+  final String? relatedType;
+  final String? relatedId;
 
   factory FollowUp.fromMap(Map<String, dynamic> m) => FollowUp(
         id: m['id'] as String,
@@ -368,6 +372,25 @@ class FollowUp {
         dueAt: _date(m['due_at'])!,
         counterpart: m['counterpart'] as String?,
         isAuto: m['source'] == 'auto',
+        relatedType: m['related_type'] as String?,
+        relatedId: m['related_id'] as String?,
+      );
+}
+
+/// متابعة مفتوحة مرتبطة بطلب (تُعرض في شاشة الطلب)
+class RequestFollowup {
+  RequestFollowup({required this.id, required this.title, required this.dueAt, required this.ownerName});
+
+  final String id;
+  final String title;
+  final DateTime dueAt;
+  final String ownerName;
+
+  factory RequestFollowup.fromMap(Map<String, dynamic> m) => RequestFollowup(
+        id: m['id'] as String,
+        title: m['title'] as String,
+        dueAt: _date(m['due_at'])!,
+        ownerName: (m['owner_name'] as String?) ?? '',
       );
 }
 
