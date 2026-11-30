@@ -28,7 +28,9 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
     return '<div class="zy-tile' + (big ? " zy-tile-lg" : "") + '"><span class="zy-tile-ic">' + svg(icon, big ? 44 : 30) + '</span>' + (label ? '<span class="zy-tile-lbl">' + esc(label) + '</span>' : "") + "</div>";
   }
 
-  function isPlaceholder(src) { return !src || /product_img\.svg|no[-_]?image|placeholder/i.test(src); }
+  /* services whose Daftra image is a coloured Zypro tile (not a government logo) */
+  var ZY_TILE = { 15: 1, 16: 1, 17: 1, 18: 1, 19: 1, 20: 1, 21: 1, 22: 1, 23: 1, 24: 1, 193: 1, 194: 1, 195: 1, 196: 1, 197: 1, 198: 1, 199: 1, 200: 1, 201: 1, 202: 1, 203: 1, 204: 1 };
+  function isPlaceholder(src, id) { return !src || (id && ZY_TILE[id]) || /product_img\.svg|no[-_]?image|placeholder/i.test(src); }
 
   /* ---------- page transforms ---------- */
   function productCards(root) {
@@ -37,7 +39,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
       card.setAttribute("data-zy", "1");
       var id = card.getAttribute("data-product-id");
       var img = card.querySelector("img");
-      if (img && isPlaceholder(img.getAttribute("src"))) { var w = document.createElement("div"); w.innerHTML = tileFor(id); img.replaceWith(w.firstChild); }
+      if (img && isPlaceholder(img.getAttribute("src"), id)) { var w = document.createElement("div"); w.innerHTML = tileFor(id); img.replaceWith(w.firstChild); }
       else if (img) { img.classList.add("zy-logo-img"); img.setAttribute("alt", nameOf(id, card.getAttribute("data-name") || "")); }
       var h = card.querySelector("h6");
       var nm = nameOf(id, null);
@@ -51,7 +53,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
     var id = m[1];
     var sw = document.querySelector(".swiper-slider");
     var mainImg = sw && sw.querySelector("img");
-    if (sw && (!mainImg || isPlaceholder(mainImg.getAttribute("src")))) { sw.innerHTML = tileFor(id, true); }
+    if (sw && (!mainImg || isPlaceholder(mainImg.getAttribute("src"), id))) { sw.innerHTML = tileFor(id, true); }
     else if (sw) { sw.classList.add("zy-logo-frame"); }
     var h = document.querySelector("#main-content h1");
     var nm = nameOf(id, null);
@@ -83,7 +85,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
         var n = it.querySelector(".cart-item-name"); var nm = nameOf(id, null);
         if (n && nm && n.textContent !== nm) n.textContent = nm;
         var img = it.querySelector("img.cart-item-image");
-        if (img && isPlaceholder(img.getAttribute("src")) && !it.querySelector(".zy-mini")) {
+        if (img && isPlaceholder(img.getAttribute("src"), id) && !it.querySelector(".zy-mini")) {
           var s = document.createElement("span"); s.className = "zy-mini"; s.innerHTML = svg(D.prodIcon[id] || "doc", 22);
           img.style.display = "none"; img.parentNode.insertBefore(s, img);
         }
@@ -177,7 +179,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
     }
     var list = items.map(function (it, i) {
       return '<article class="zy-card"><div style="display:flex;align-items:center;gap:12px">'
-        + (isPlaceholder(it.image) ? '<span class="zy-mini zy-mini-lg">' + svg(D.prodIcon[String(it.id)] || "doc", 24) + "</span>" : '<img class="zy-q-logo" src="' + esc(it.image) + '" alt="">')
+        + (isPlaceholder(it.image, it.id) ? '<span class="zy-mini zy-mini-lg">' + svg(D.prodIcon[String(it.id)] || "doc", 24) + "</span>" : '<img class="zy-q-logo" src="' + esc(it.image) + '" alt="">')
         + '<strong style="font-size:17px;flex:1">' + esc(it.name) + (it.qty > 1 ? " ×" + esc(it.qty) : "") + "</strong>"
         + '<button type="button" class="zy-rm" data-i="' + i + '" aria-label="' + t("حذف الخدمة") + '" style="width:44px;height:44px;border-radius:12px;border:1px solid var(--zy-line);background:#fff;color:var(--zy-muted)"><i class="fas fa-trash-alt" aria-hidden="true"></i></button></div>'
         + '<label class="zy-field">' + t("تفاصيل وملاحظات هذه الخدمة") + '<textarea rows="2" data-note="' + i + '" placeholder="' + t("مثال: أول تسجيل، أو لدينا حساب سابق ونحتاج تحديثه") + '"></textarea></label></article>';
