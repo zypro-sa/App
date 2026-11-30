@@ -57,7 +57,8 @@ async function daftra(method: string, path: string, body?: unknown): Promise<any
   let json: any = null;
   try { json = JSON.parse(text); } catch { /* not json */ }
   if (!res.ok || (json && json.result && json.result !== "successful")) {
-    throw new Error(`دفترة ${path}: ${res.status} ${(json?.message ?? text).toString().slice(0, 200)}`);
+    const detail = json ? JSON.stringify(json.validation_errors ?? json.errors ?? json.message ?? json) : text;
+    throw new Error(`دفترة ${path}: ${res.status} ${detail.slice(0, 400)}`);
   }
   return json;
 }
@@ -83,7 +84,7 @@ async function pushToDaftra(
       const phone = p.phone.replace(/\D/g, "");
       const c = await daftra("POST", "clients", {
         Client: {
-          type: 3,
+          type: 2,
           business_name: (p.company || p.name).slice(0, 200),
           first_name: p.name.slice(0, 100),
           phone1: phone,
@@ -111,22 +112,37 @@ async function pushToDaftra(
     const notes = `طلب #${req.number} من المتجر الإلكتروني` +
       (p.notes ? `\nملاحظات العميل: ${p.notes}` : "") +
       `\nالتواصل: ${p.name} · ${p.phone}${p.email ? " · " + p.email : ""}`;
-    const est = await daftra("POST", "estimates", {
-      Invoice: {
-        client_id: daftraClient,
-        date: new Date().toISOString().slice(0, 10),
-        currency_code: "SAR",
-        draft: true,
-        notes,
-      },
-      InvoiceItem: p.items.map((it, i) => ({
-        ...( /^\d+$/.test(it.id) ? { product_id: Number(it.id) } : {}),
-        item: it.name,
-        description: it.note || undefined,
-        unit_price: prices[i],
-        quantity: it.qty || 1,
-      })),
-    });
+    const today = new Date();
+    const iso = today.toISOString().slice(0, 10);
+    const dmy = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    const fullItems = p.items.map((it, i) => ({
+      ...(/^\d+$/.test(it.id) ? { product_id: Number(it.id) } : {}),
+      item: it.name,
+      description: it.note || "",
+      unit_price: prices[i],
+      quantity: it.qty || 1,
+    }));
+    const plainItems = p.items.map((it, i) => ({
+      item: it.name + (it.note ? ` — ${it.note}` : ""),
+      unit_price: prices[i],
+      quantity: it.qty || 1,
+    }));
+    const head = (date: string) => ({ client_id: daftraClient, date, currency_code: "SAR", store_id: 0, draft: 1, notes });
+    // نجرّب صيغًا متدرجة؛ دفترة لا توضح سبب الرفض دائمًا
+    const variants: unknown[] = [
+      { Invoice: head(iso), InvoiceItem: fullItems },
+      { Invoice: head(iso), InvoiceItem: plainItems },
+      { Invoice: head(dmy), InvoiceItem: plainItems },
+      { Estimate: head(iso), InvoiceItem: plainItems },
+    ];
+    // deno-lint-ignore no-explicit-any
+    let est: any = null;
+    const errors: string[] = [];
+    for (const body of variants) {
+      try { est = await daftra("POST", "estimates", body); break; }
+      catch (e) { errors.push(String((e as Error).message ?? e)); }
+    }
+    if (!est) throw new Error(errors.join(" | "));
     const estId = Number(est?.id);
     let estNo: string | null = null;
     try {
@@ -140,7 +156,7 @@ async function pushToDaftra(
     }).eq("id", requestId);
   } catch (e) {
     await db.from("requests").update({
-      custom: { ...custom, daftra_error: String((e as Error).message ?? e).slice(0, 300) },
+      custom: { ...custom, daftra_error: String((e as Error).message ?? e).slice(0, 1500) },
     }).eq("id", requestId);
   }
 }
