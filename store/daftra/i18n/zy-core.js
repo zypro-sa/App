@@ -27,6 +27,8 @@
     return '<div class="zy-tile' + (big ? " zy-tile-lg" : "") + '"><span class="zy-tile-ic">' + svg(icon, big ? 44 : 30) + '</span>' + (label ? '<span class="zy-tile-lbl">' + esc(label) + '</span>' : "") + "</div>";
   }
 
+  function isPlaceholder(src) { return !src || /product_img\.svg|no[-_]?image|placeholder/i.test(src); }
+
   /* ---------- page transforms ---------- */
   function productCards(root) {
     (root || document).querySelectorAll(".product[data-product-id]").forEach(function (card) {
@@ -34,7 +36,8 @@
       card.setAttribute("data-zy", "1");
       var id = card.getAttribute("data-product-id");
       var img = card.querySelector("img");
-      if (img) { var w = document.createElement("div"); w.innerHTML = tileFor(id); img.replaceWith(w.firstChild); }
+      if (img && isPlaceholder(img.getAttribute("src"))) { var w = document.createElement("div"); w.innerHTML = tileFor(id); img.replaceWith(w.firstChild); }
+      else if (img) { img.classList.add("zy-logo-img"); img.setAttribute("alt", nameOf(id, card.getAttribute("data-name") || "")); }
       var h = card.querySelector("h6");
       var nm = nameOf(id, null);
       if (h && nm) h.textContent = nm;
@@ -46,7 +49,9 @@
     if (!m) return;
     var id = m[1];
     var sw = document.querySelector(".swiper-slider");
-    if (sw) { sw.innerHTML = tileFor(id, true); }
+    var mainImg = sw && sw.querySelector("img");
+    if (sw && (!mainImg || isPlaceholder(mainImg.getAttribute("src")))) { sw.innerHTML = tileFor(id, true); }
+    else if (sw) { sw.classList.add("zy-logo-frame"); }
     var h = document.querySelector("#main-content h1");
     var nm = nameOf(id, null);
     if (h && nm) h.textContent = nm;
@@ -77,7 +82,7 @@
         var n = it.querySelector(".cart-item-name"); var nm = nameOf(id, null);
         if (n && nm && n.textContent !== nm) n.textContent = nm;
         var img = it.querySelector("img.cart-item-image");
-        if (img && !it.querySelector(".zy-mini")) {
+        if (img && isPlaceholder(img.getAttribute("src")) && !it.querySelector(".zy-mini")) {
           var s = document.createElement("span"); s.className = "zy-mini"; s.innerHTML = svg(D.prodIcon[id] || "doc", 22);
           img.style.display = "none"; img.parentNode.insertBefore(s, img);
         }
@@ -155,7 +160,8 @@
     if (!main) return;
     Array.prototype.forEach.call(main.children, function (ch) { if (ch.tagName !== "SCRIPT" && ch.tagName !== "STYLE") ch.style.display = "none"; });
     document.title = (EN ? "Request a Quote" : "طلب عرض سعر") + " | Zypro";
-    var items = (Z.cart || []).map(function (it) { return { id: it.id, name: nameOf(it.id, it.name), qty: it.quantity || it.qty || 1 }; });
+    var items = (Z.cart || []).map(function (it) { return { id: it.id, name: nameOf(it.id, it.name), qty: it.quantity || it.qty || 1, image: it.image || "" }; });
+    document.body.classList.add("zy-quote-page");
     var opened = Date.now();
     var box = document.createElement("section");
     box.className = "zy-wrap zy-q";
@@ -170,7 +176,7 @@
     }
     var list = items.map(function (it, i) {
       return '<article class="zy-card"><div style="display:flex;align-items:center;gap:12px">'
-        + '<span class="zy-mini zy-mini-lg">' + svg(D.prodIcon[String(it.id)] || "doc", 24) + "</span>"
+        + (isPlaceholder(it.image) ? '<span class="zy-mini zy-mini-lg">' + svg(D.prodIcon[String(it.id)] || "doc", 24) + "</span>" : '<img class="zy-q-logo" src="' + esc(it.image) + '" alt="">')
         + '<strong style="font-size:17px;flex:1">' + esc(it.name) + (it.qty > 1 ? " ×" + esc(it.qty) : "") + "</strong>"
         + '<button type="button" class="zy-rm" data-i="' + i + '" aria-label="' + t("حذف الخدمة") + '" style="width:44px;height:44px;border-radius:12px;border:1px solid var(--zy-line);background:#fff;color:var(--zy-muted)"><i class="fas fa-trash-alt" aria-hidden="true"></i></button></div>'
         + '<label class="zy-field">' + t("تفاصيل وملاحظات هذه الخدمة") + '<textarea rows="2" data-note="' + i + '" placeholder="' + t("مثال: أول تسجيل، أو لدينا حساب سابق ونحتاج تحديثه") + '"></textarea></label></article>';
@@ -179,7 +185,7 @@
     box.innerHTML = '<div style="margin-bottom:24px"><h1 class="zy-h2" style="font-size:32px">' + t("طلب عرض سعر") + "</h1>"
       + '<p class="zy-sub">' + t("اكتب تفاصيل كل خدمة وبيانات التواصل، ويصلك عرض سعر واحد لكل الخدمات.") + "</p></div>"
       + '<div class="zy-q-grid"><div class="zy-q-items"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px;font-weight:700">' + t("الخدمات المطلوبة") + ' (<span class="zy-n">' + items.length + '</span>)</h2><a href="/contents/products_list" style="font-weight:600">+ ' + t("أضف خدمة") + "</a></div>" + list + "</div>"
-      + '<form class="zy-q-side" novalidate><h2 style="margin:0;font-size:20px;font-weight:700">' + t("بيانات التواصل") + "</h2>"
+      + '<form class="zy-q-side" novalidate><div class="zy-q-head"><h2>' + t("بيانات التواصل") + '</h2><span>' + t("نتواصل معك بعرض السعر على الجوال والبريد") + '</span></div><div class="zy-q-body">'
       + fld("اسم المنشأة", "company", 'autocomplete="organization"')
       + fld("الاسم *", "name", 'required autocomplete="name"')
       + '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">' + fld("الجوال *", "phone", 'type="tel" dir="ltr" required placeholder="05XXXXXXXX" autocomplete="tel"') + fld("المدينة", "city", 'autocomplete="address-level2"') + "</div>"
@@ -188,7 +194,7 @@
       + '<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">'
       + '<div class="zy-err" role="alert"></div>'
       + '<button type="submit" class="zy-btn zy-btn-green" style="font-size:18px">' + t("إرسال طلب عرض السعر") + "</button>"
-      + '<span style="font-size:13px;color:var(--zy-muted);text-align:center">' + t("لا يلزم دفع الآن. يصلك العرض للموافقة أولاً.") + "</span></form></div>";
+      + '<span style="font-size:13px;color:var(--zy-muted);text-align:center">' + t("لا يلزم دفع الآن. يصلك العرض للموافقة أولاً.") + "</span></div></form></div>";
 
     box.addEventListener("click", function (e) {
       var b = e.target.closest(".zy-rm"); if (!b) return;

@@ -103,6 +103,7 @@ UI = {
  "مثال: أول تسجيل، أو لدينا حساب سابق ونحتاج تحديثه": "e.g. first-time registration, or we have an existing account that needs updating",
  "اكتب تفاصيل كل خدمة وبيانات التواصل، ويصلك عرض سعر واحد لكل الخدمات.": "Add details for each service and your contact information, and you'll receive one quote for all of them.",
  "الخدمات المطلوبة": "Requested services", "أضف خدمة": "Add a service", "بيانات التواصل": "Contact details",
+ "نتواصل معك بعرض السعر على الجوال والبريد": "We'll send your quote by mobile and email",
  "اسم المنشأة": "Company name", "الاسم *": "Name *", "الجوال *": "Mobile *", "المدينة": "City", "البريد الإلكتروني": "Email",
  "ملاحظات عامة": "General notes", "أي تفاصيل تساعدنا في تجهيز العرض": "Anything that helps us prepare your quote",
  "إرسال طلب عرض السعر": "Send quote request", "لا يلزم دفع الآن. يصلك العرض للموافقة أولاً.": "No payment now — you'll receive the quote for approval first.",
