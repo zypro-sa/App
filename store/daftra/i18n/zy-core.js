@@ -60,11 +60,24 @@
     var pr = document.querySelector("#main-content .product[data-name]");
     if (pr && nm) pr.setAttribute("data-name", nm);
     var d = document.querySelector(".text-pre-line");
-    if (d) {
-      if (EN && D.descEn[id]) d.textContent = D.descEn[id];
-      else d.textContent = d.textContent.split("\n").filter(function (l) { return !/ريال|السعر ل|يرجى تحديد الكمية/.test(l); }).join("\n").replace(/^\s+/, "");
+    var cp = D.copy[id];
+    if (d && cp) {
+      var intro = EN ? cp[2] : cp[0], items = EN ? cp[3] : cp[1];
+      d.classList.remove("text-pre-line");
+      d.classList.add("zy-desc");
+      d.innerHTML = "<p>" + esc(intro) + "</p>" + (items.length ? '<span class="zy-desc-h">' + t("يشمل:") + '</span><ul>' + items.map(function (x) { return '<li><i class="fas fa-check" aria-hidden="true"></i>' + esc(x) + "</li>"; }).join("") + "</ul>" : "");
     }
     if (nm) document.title = nm + " | Zypro";
+  }
+  function categoryHeader() {
+    var m = location.search.match(/[?&]cat_id=(\d+)/);
+    var sec = document.getElementById("home-slider-section");
+    if (!m || !sec || !D.catCopy[m[1]]) return;
+    var cc = D.catCopy[m[1]];
+    var h = sec.querySelector("h1"), p = sec.querySelector("p");
+    if (h) h.textContent = EN ? cc[2] : cc[0];
+    if (p) p.textContent = EN ? cc[3] : cc[1];
+    document.title = (EN ? cc[2] : cc[0]) + " | Zypro";
   }
   function categoryTiles() {
     document.querySelectorAll('a[href*="cat_id="] img').forEach(function (img) {
@@ -253,7 +266,7 @@
       if (cb) { cb.setAttribute("href", Z.quotePage); var sp = cb.querySelector("span"); if (sp) sp.textContent = t("طلب عرض السعر"); }
       document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });
       document.querySelectorAll(".sort-filter select").forEach(function (sel) { if (!sel.options.length) { var c = sel.closest(".col") || sel.closest(".sort-filter"); if (c) c.style.visibility = "hidden"; } });
-      productCards(); productView(); categoryTiles(); cartSidebar();
+      productCards(); productView(); categoryHeader(); categoryTiles(); cartSidebar();
       footer(); whatsapp(); quoteNow(); langSwitch();
       if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
       if (EN) {

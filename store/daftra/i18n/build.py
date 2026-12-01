@@ -2,15 +2,16 @@ import json, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from names import NAMES_EN, NAMES_AR, SUBCATS, CATS, ICON_OVERRIDE, AGENCY
 from taxonomy import TAX
-import desc1, desc2, desc3
+import copy1, copy2, copy3
+from catcopy import CATCOPY
 
 HERE = os.path.dirname(__file__)
 products = json.load(open(os.path.join(HERE, "products.json")))
-DESC = {}
-for m in (desc1, desc2, desc3): DESC.update(m.D)
+COPY = {}
+for m in (copy1, copy2, copy3): COPY.update(m.C)
 
 missing_n = [p[0] for p in products if p[0] not in NAMES_EN]
-missing_d = [p[0] for p in products if p[0] not in DESC]
+missing_d = [p[0] for p in products if p[0] not in COPY]
 assert not missing_n, missing_n
 assert not missing_d, missing_d
 
@@ -60,9 +61,13 @@ cat_by_name = {"البـاقـات": "Packages", "الباقات": "Packages", "
                "الاستشارات": "Consulting", "جميع التصنيفات": "All Categories", "إتصل بنا": "Contact Us", "اتصل بنا": "Contact Us",
                "الخدمات المميزة": "Featured Services", "الرئيسية": "Home", "كل المنتجات": "All Services"}
 
+for _cid, (_ta, _da, _te, _de) in CATCOPY.items():
+    cat_by_name.setdefault(_ta, _te)
+cat_by_name.update({"خدمات عامة": "General Services", "خدمات وزارة الداخلية": "Ministry of Interior Services", "أبشر أفراد": "Absher Individuals", "خدمات أجير": "Ajeer Services", "خدمات الالتزام البيئي": "Environmental Compliance"})
+
 UI = {
  # header & nav
- "طلب عرض السعر": "Request a Quote",
+ "طلب عرض السعر": "Request a Quote", "يشمل:": "Includes:",
  "عرض الكل": "View all", "ابحث…": "Search…", "لا توجد نتائج": "No results",
  "الخدمات العامة: اختر خدمتك": "General services: find your service",
  "حدّد الجهة ثم التصنيف ثم الخدمة، أو ابحث مباشرة. يمكنك إضافة أكثر من خدمة ومن أكثر من جهة.": "Choose the government entity, then the category and the service — or search directly. You can add several services from several entities.",
@@ -129,7 +134,8 @@ data = {
  "icons": ICONS,
  "nameEn": {str(k): v for k, v in NAMES_EN.items()},
  "nameAr": {str(k): v for k, v in NAMES_AR.items()},
- "descEn": {str(k): v for k, v in DESC.items()},
+ "copy": {str(k): [v[0], v[1], v[2], v[3]] for k, v in COPY.items()},
+ "catCopy": {str(k): list(v) for k, v in CATCOPY.items()},
  "subcats": {k: [v[0], v[1]] for k, v in SUBCATS.items()},
  "cats": {str(k): [v[0], v[1]] for k, v in CATS.items()},
  "catByName": cat_by_name,
