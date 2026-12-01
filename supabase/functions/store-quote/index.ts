@@ -127,10 +127,11 @@ async function pushToDaftra(
       unit_price: prices[i],
       quantity: it.qty || 1,
     }));
+    // payment_status = -1 هي «مسودة» لعروض الأسعار في دفترة (draft وحده لا يكفي)
     // دفترة تطلب بريد العميل إذا كانت طريقة الإرسال الافتراضية «بالبريد»؛ عند غيابه نضع بريد المكتب (المسودة لا تُرسل تلقائيًا)
     const clientEmail = p.email || "info@zypro.sa";
     const head = (date: string) => ({
-      client_id: daftraClient, date, currency_code: "SAR", store_id: 0, draft: 1, notes,
+      client_id: daftraClient, date, currency_code: "SAR", store_id: 0, draft: 1, payment_status: -1, notes,
       client_email: clientEmail, client_business_name: (p.company || p.name).slice(0, 200),
     });
     // نجرّب صيغًا متدرجة؛ دفترة لا توضح سبب الرفض دائمًا
