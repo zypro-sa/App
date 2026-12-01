@@ -158,21 +158,121 @@
     document.body.appendChild(wa);
   }
 
-  /* ---------- quote page ---------- */
-  function quoteNow() {
-    document.querySelectorAll(".zy-quote-now").forEach(function (a) {
-      a.addEventListener("click", function (e) {
-        var m = location.pathname.match(/product_view\/(\d+)/);
-        var add = document.querySelector("#main-content .add-to-cart-btn:not([disabled])");
-        if (!add || !m || (Z.cart || []).some(function (c) { return String(c.id) === m[1]; })) return;
-        e.preventDefault();
-        var go = function () { location.href = Z.quotePage; };
-        if (window.jQuery) { jQuery(document).one("ajaxComplete", function () { setTimeout(go, 150); }); setTimeout(go, 5000); }
-        else setTimeout(go, 1500);
-        add.click();
+  /* ---------- favourites (saved in this browser) ---------- */
+  var FK = "zy_fav";
+  function favList() { try { var a = JSON.parse(localStorage.getItem(FK) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function favSave(a) { try { localStorage.setItem(FK, JSON.stringify(a)); } catch (e) {} }
+  function isFav(id) { return favList().some(function (x) { return String(x.id) === String(id); }); }
+  function heartHTML(id) {
+    var on = isFav(id);
+    return '<button type="button" class="zy-heart" data-id="' + esc(id) + '" aria-pressed="' + on + '" aria-label="' + t(on ? "حذف من المفضلة" : "أضف للمفضلة") + '"><i class="' + (on ? "fas" : "far") + ' fa-heart" aria-hidden="true"></i></button>';
+  }
+  function paintHearts() {
+    document.querySelectorAll(".zy-heart[data-id]").forEach(function (b) {
+      var on = isFav(b.getAttribute("data-id"));
+      b.setAttribute("aria-pressed", on);
+      b.setAttribute("aria-label", t(on ? "حذف من المفضلة" : "أضف للمفضلة"));
+      var i = b.querySelector("i"); if (i) i.className = (on ? "fas" : "far") + " fa-heart";
+      var s = b.querySelector("span"); if (s) s.textContent = t(on ? "في المفضلة" : "أضف للمفضلة");
+    });
+    var n = favList().length;
+    document.querySelectorAll(".zy-fav-count").forEach(function (c) { c.textContent = n ? n : ""; });
+  }
+  function toast(msg) {
+    var el = document.createElement("div"); el.className = "zy-toast"; el.setAttribute("role", "status"); el.textContent = msg;
+    document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200);
+  }
+  function inCart(id) { return (Z.cart || []).some(function (c) { return String(c.id) === String(id); }); }
+  /* add one service to the Daftra cart through the store's own add-to-cart handler; calls are queued (Daftra rejects parallel updates) */
+  var cartQ = Promise.resolve();
+  function addToCart(id) {
+    cartQ = cartQ.then(function () {
+      return new Promise(function (res) {
+        if (inCart(id)) return res();
+        var host = document.createElement("div"); host.style.display = "none";
+        host.innerHTML = '<div class="product" data-product-id="' + esc(id) + '" data-image="" data-price="0" data-name="' + esc(nameOf(id, "")) + '"><button type="button" class="add-to-cart-btn"></button></div>';
+        document.body.appendChild(host);
+        var b = host.querySelector(".add-to-cart-btn");
+        if (window.jQuery) jQuery(b).trigger("click"); else b.click();
+        (Z.cart = Z.cart || []).push({ id: String(id), name: nameOf(id, ""), quantity: 1, image: "" });
+        setTimeout(function () { host.remove(); res(); }, 900);
       });
     });
+    return cartQ;
   }
+  function toggleFav(id, card) {
+    var a = favList(), k = String(id), i = -1;
+    a.forEach(function (x, n) { if (String(x.id) === k) i = n; });
+    if (i >= 0) { a.splice(i, 1); toast(t("أُزيلت من المفضلة")); }
+    else {
+      var img = card && card.querySelector("img:not([style*='display: none'])");
+      if (!img && /product_view/.test(location.pathname)) img = document.querySelector(".swiper-slider img");
+      a.unshift({ id: k, name: (card && card.getAttribute("data-name")) || nameOf(k, ""), image: img ? img.getAttribute("src") : "" });
+      toast(t("أُضيفت إلى المفضلة"));
+    }
+    favSave(a); paintHearts(); if (panel && panel.classList.contains("open")) renderFav();
+  }
+  var panel, ov;
+  function renderFav() {
+    var a = favList(), list = panel.querySelector(".zy-fav-list"), foot = panel.querySelector(".zy-fav-foot");
+    if (!a.length) {
+      list.innerHTML = '<li class="zy-fav-empty" style="display:block;border:0"><i class="far fa-heart" aria-hidden="true"></i>' + t("لا توجد خدمات في المفضلة بعد.") + "<br>" + t("اضغط على القلب في أي خدمة لحفظها هنا.") + "</li>";
+      foot.style.display = "none"; return;
+    }
+    foot.style.display = "";
+    list.innerHTML = a.map(function (x) {
+      var media = isPlaceholder(x.image, x.id) ? '<span class="zy-mini">' + svg(D.prodIcon[String(x.id)] || "doc", 22) + "</span>" : '<img src="' + esc(x.image) + '" alt="">';
+      var added = inCart(x.id);
+      return "<li>" + media + '<a href="/contents/product_view/' + esc(x.id) + '">' + esc(nameOf(x.id, x.name)) + "</a>"
+        + '<button type="button" class="zy-fav-add" data-id="' + esc(x.id) + '"' + (added ? " disabled" : "") + ">" + t(added ? "في السلة" : "أضف للسلة") + "</button>"
+        + '<button type="button" class="zy-fav-rm" data-id="' + esc(x.id) + '" aria-label="' + t("حذف من المفضلة") + '"><i class="fas fa-times" aria-hidden="true"></i></button></li>';
+    }).join("");
+  }
+  function openFav(open) {
+    panel.classList.toggle("open", open); ov.classList.toggle("open", open);
+    if (open) { renderFav(); panel.querySelector(".zy-fav-x").focus(); }
+  }
+  function favourites() {
+    ov = document.createElement("div"); ov.className = "zy-fav-ov";
+    panel = document.createElement("aside"); panel.className = "zy-fav-panel";
+    panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", t("المفضلة"));
+    panel.innerHTML = '<div class="zy-fav-head"><strong><i class="far fa-heart" aria-hidden="true" style="color:#E0475B;margin-inline-end:8px"></i>' + t("المفضلة") + '</strong><button type="button" class="zy-fav-x" aria-label="' + t("إغلاق") + '"><i class="fas fa-times" aria-hidden="true"></i></button></div>'
+      + '<ul class="zy-fav-list"></ul>'
+      + '<div class="zy-fav-foot"><button type="button" class="zy-btn zy-btn-navy zy-fav-all">' + t("أضف الكل للسلة") + '</button><a class="zy-btn zy-btn-green" href="' + Z.quotePage + '">' + t("طلب عرض السعر") + "</a></div>";
+    document.body.appendChild(ov); document.body.appendChild(panel);
+    ov.addEventListener("click", function () { openFav(false); });
+    panel.querySelector(".zy-fav-x").addEventListener("click", function () { openFav(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && panel.classList.contains("open")) openFav(false); });
+    panel.addEventListener("click", function (e) {
+      var add = e.target.closest(".zy-fav-add"), rm = e.target.closest(".zy-fav-rm");
+      if (add && !add.disabled) { add.disabled = true; add.textContent = t("في السلة"); addToCart(add.getAttribute("data-id")); }
+      if (rm) toggleFav(rm.getAttribute("data-id"));
+    });
+    panel.querySelector(".zy-fav-all").addEventListener("click", function () {
+      var ids = favList().map(function (x) { return x.id; }).filter(function (id) { return !inCart(id); });
+      panel.querySelectorAll(".zy-fav-add").forEach(function (b) { b.disabled = true; b.textContent = t("في السلة"); });
+      ids.forEach(function (id) { addToCart(id); });
+      if (ids.length) toast(t("أُضيفت الخدمات إلى السلة"));
+    });
+    document.querySelectorAll(".zy-fav-btn").forEach(function (b) { b.addEventListener("click", function () { openFav(true); }); });
+    document.addEventListener("click", function (e) {
+      var h = e.target.closest(".zy-heart"); if (!h) return;
+      e.preventDefault(); e.stopPropagation();
+      toggleFav(h.getAttribute("data-id"), h.closest(".product"));
+    });
+    /* heart on every Daftra service card */
+    var put = function (root) {
+      (root || document).querySelectorAll(".product[data-product-id]").forEach(function (card) {
+        if (card.querySelector(".zy-heart") || card.closest("#site-sidebar") || !card.querySelector("a[href*='product_view']")) return;
+        var w = document.createElement("div"); w.innerHTML = heartHTML(card.getAttribute("data-product-id"));
+        card.insertBefore(w.firstChild, card.firstChild);
+      });
+    };
+    put();
+    paintHearts();
+  }
+
+  /* ---------- quote page ---------- */
   function quotePage() {
     var main = document.getElementById("main-content");
     if (!main) return;
@@ -256,7 +356,7 @@
     });
   }
 
-  window.ZYX = { EN: EN, t: t, esc: esc, svg: svg, isPlaceholder: isPlaceholder, tileFor: tileFor, nameOf: nameOf };
+  window.ZYX = { EN: EN, t: t, esc: esc, svg: svg, isPlaceholder: isPlaceholder, tileFor: tileFor, nameOf: nameOf, heartHTML: heartHTML, addToCart: addToCart };
 
   /* ---------- run ---------- */
   function run() {
@@ -267,7 +367,7 @@
       document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });
       document.querySelectorAll(".sort-filter select").forEach(function (sel) { if (!sel.options.length) { var c = sel.closest(".col") || sel.closest(".sort-filter"); if (c) c.style.visibility = "hidden"; } });
       productCards(); productView(); categoryHeader(); categoryTiles(); cartSidebar();
-      footer(); whatsapp(); quoteNow(); langSwitch();
+      footer(); whatsapp(); favourites(); langSwitch();
       if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
       if (EN) {
         document.documentElement.lang = "en"; document.documentElement.dir = "ltr";

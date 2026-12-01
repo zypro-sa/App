@@ -79,14 +79,47 @@ body.zy-home #home-slider-section,#site-footer,.custom_content:has(#site-footer)
 #totalCart.zy-count{position:static!important;transform:none!important;top:auto!important;right:auto!important;left:auto!important;margin:0!important}
 #site-sidebar .cart-item-price,#site-sidebar .cart-subtotal,#site-sidebar .cart-item-count{display:none!important}
 #site-sidebar .side-sidebar-header .cart-toggle-btn{font-size:0!important}
-#site-sidebar .side-sidebar-header .cart-toggle-btn::after{content:"سلة طلب عرض السعر";font-size:17px;font-weight:700}
+#site-sidebar .side-sidebar-header .cart-toggle-btn::after{content:"سلة الخدمات";font-size:17px;font-weight:700}
 #site-sidebar .side-sidebar-header .cart-toggle-btn i{font-size:18px}
 /* product cards (all lists) */
 .product{border:1px solid var(--zy-line);border-radius:20px;padding:20px!important;background:#fff}
 .product .img-cover,.product .product-img-sm{border-radius:14px;object-fit:cover;background:var(--zy-soft)}
 .product img.zy-logo-img{width:100%;height:150px!important;object-fit:contain;background:#fff;border:1px solid var(--zy-line);border-radius:16px;padding:14px;margin-bottom:14px}
 .zy-logo-frame img{object-fit:contain!important;background:#fff;border:1px solid var(--zy-line);border-radius:20px;padding:24px;max-height:360px}
-.zy-price-note{display:inline-block;font-size:13px;font-weight:600;color:var(--zy-green-text);background:var(--zy-mint);padding:4px 10px;border-radius:999px}
+/* favourites */
+.zy-fav-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;min-width:44px;padding:0 10px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#fff;font-size:18px;cursor:pointer}
+.zy-fav-btn:hover{background:rgba(255,255,255,.1)}
+.zy-fav-btn .zy-count{background:var(--zy-green)!important;color:var(--zy-ink)!important}
+.zy-fav-btn .zy-count:empty{display:none}.zy-fav-btn .zy-count:empty::before{content:none}
+.product{position:relative}
+.zy-heart{position:absolute;top:12px;inset-inline-end:12px;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--zy-line);background:#fff;color:var(--zy-muted);display:inline-flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;box-shadow:0 2px 8px rgba(20,24,33,.08);transition:transform .15s}
+.zy-heart:hover{color:#E0475B;transform:scale(1.06)}
+.zy-heart[aria-pressed="true"]{color:#E0475B;border-color:#F6C9CF;background:#FFF1F3}
+.zy-heart span{display:none}
+.zy-heart-lg{position:static;width:auto;height:44px;border-radius:12px;padding:0 16px;gap:8px;font-size:16px;font-weight:600;box-shadow:none;color:var(--zy-navy)}
+.zy-heart-lg span{display:inline}
+#main-content .product.d-flex .add-to-cart-btn{height:44px;padding:0 20px;border-radius:12px}
+.zy-fav-ov{position:fixed;inset:0;background:rgba(20,24,33,.45);z-index:1070;display:none}
+.zy-fav-ov.open{display:block}
+.zy-fav-panel{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(400px,92vw);background:#fff;z-index:1071;display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.2)}
+body.zy-en .zy-fav-panel{transform:translateX(105%)}
+.zy-fav-panel.open{transform:none!important}
+.zy-fav-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--zy-line)}
+.zy-fav-head strong{font-size:18px;color:var(--zy-navy)}
+.zy-fav-x{width:40px;height:40px;border-radius:10px;border:1px solid var(--zy-line);background:#fff;font-size:18px;color:var(--zy-muted);cursor:pointer}
+.zy-fav-list{flex:1;overflow:auto;padding:12px 20px;margin:0;list-style:none}
+.zy-fav-list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--zy-line)}
+.zy-fav-list li img{width:44px;height:44px;object-fit:contain;border:1px solid var(--zy-line);border-radius:12px;padding:4px;flex:none}
+.zy-fav-list a{flex:1;color:var(--zy-navy);font-weight:600;font-size:15px;line-height:1.5}
+.zy-fav-add{height:38px;padding:0 12px;border-radius:10px;border:0;background:var(--zy-green);color:var(--zy-ink);font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.zy-fav-add[disabled]{background:var(--zy-mint);color:var(--zy-green-text);cursor:default}
+.zy-fav-rm{width:38px;height:38px;border-radius:10px;border:1px solid var(--zy-line);background:#fff;color:var(--zy-muted);cursor:pointer;flex:none}
+.zy-fav-empty{padding:48px 12px;text-align:center;color:var(--zy-muted);line-height:1.8}
+.zy-fav-empty i{font-size:34px;color:#E0475B;display:block;margin-bottom:10px}
+.zy-fav-foot{padding:16px 20px;border-top:1px solid var(--zy-line);display:flex;gap:10px}
+.zy-fav-foot .zy-btn{flex:1;height:48px;font-size:15px;padding:0 12px}
+.zy-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--zy-navy);color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;z-index:1080;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+@media (max-width:991px){.zy-fav-btn{order:4;font-size:17px;padding:0 8px}.zy-quote-btn{order:5}}
 /* WhatsApp floating */
 .zy-wa{position:fixed;bottom:20px;left:20px;z-index:1040;width:56px;height:56px;border-radius:50%;background:#25D366;color:#fff!important;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 /* footer */
@@ -114,7 +147,7 @@ html.zy-pending body{visibility:hidden;animation:zyShow 0s linear 2.5s forwards}
 .zy-tile-cat{height:120px;background:var(--zy-mint);border-color:#C9EEDF;margin-bottom:0}.zy-tile-cat .zy-tile-ic{width:60px;height:60px}
 a:hover .zy-tile-cat{background:#d3f3e6}
 .zy-mini{width:44px;height:44px;flex:none;border-radius:12px;background:var(--zy-navy);color:var(--zy-green);display:inline-flex;align-items:center;justify-content:center}
-body.zy-en #site-sidebar .side-sidebar-header .cart-toggle-btn::after{content:"Quote basket"}
+body.zy-en #site-sidebar .side-sidebar-header .cart-toggle-btn::after{content:"Service basket"}
 body.zy-en .zy-wa{left:auto;right:20px}
 .product>a{display:block;width:100%}
 #main-content .product.d-flex{flex-wrap:wrap;gap:8px}
@@ -244,9 +277,13 @@ body.zy-quote-page #main-content{background:var(--zy-soft)}
                     <i class="fas fa-search" aria-hidden="true"></i>
                     <input type="search" placeholder="ابحث عن خدمة" aria-label="ابحث عن خدمة" value="{{product_name}}" name="product_name">
                 </form>
-                <button type="button" class="cart-toggle-btn btn zy-quote-btn" aria-label="سلة طلب عرض السعر">
-                    <i class="fas fa-file-alt" aria-hidden="true"></i>
-                    <span class="zy-quote-label">طلب عرض السعر</span>
+                <button type="button" class="zy-fav-btn" aria-label="المفضلة">
+                    <i class="far fa-heart" aria-hidden="true"></i>
+                    <span class="zy-count zy-fav-count"></span>
+                </button>
+                <button type="button" class="cart-toggle-btn btn zy-quote-btn" aria-label="السلة">
+                    <i class="fas fa-shopping-basket" aria-hidden="true"></i>
+                    <span class="zy-quote-label">السلة</span>
                     <span id="totalCart" class="zy-count"></span>
                 </button>
                 <div class="zy-user">

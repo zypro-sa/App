@@ -99,8 +99,11 @@ UI = {
  "اكتب لنا وضع منشأتك ونقترح عليك الخدمات المناسبة.": "Tell us about your business and we'll recommend the right services.",
  "تحدث معنا عبر واتساب": "Talk to us on WhatsApp",
  # cards & lists
- "السعر حسب الطلب": "Price on request", "أضف لطلب عرض السعر": "Add to quote", "التفاصيل": "Details",
- "اطلب عرض سعر الآن": "Request a quote now", "السعر حسب الطلب · يُحدد بعد مراجعة طلبك": "Price on request · set after reviewing your needs",
+ "أضف للسلة": "Add to basket", "التفاصيل": "Details", "السلة": "Basket", "في السلة": "In basket",
+ "المفضلة": "Favorites", "أضف للمفضلة": "Add to favorites", "في المفضلة": "In favorites", "حذف من المفضلة": "Remove from favorites",
+ "أُضيفت إلى المفضلة": "Added to favorites", "أُزيلت من المفضلة": "Removed from favorites", "إغلاق": "Close",
+ "لا توجد خدمات في المفضلة بعد.": "No saved services yet.", "اضغط على القلب في أي خدمة لحفظها هنا.": "Tap the heart on any service to save it here.",
+ "أضف الكل للسلة": "Add all to basket", "أُضيفت الخدمات إلى السلة": "Services added to your basket",
  "ترتيب حسب:": "Sort by:", "ظهور:": "Show:", "لا يوجد منتجات": "No services found", "صفحة:": "Page:",
  "← الرجوع إلى الصفحة السابقة": "← Back", "← الرجوع إلى القائمة السابقة": "← Back", "بدون صورة": "No image",
  "الاسم": "Name", "الأحدث": "Newest", "الأقدم": "Oldest", "الإسم": "Name", "العربة فارغة": "Your basket is empty",

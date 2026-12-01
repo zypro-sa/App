@@ -23,8 +23,8 @@
       : '<img class="zy-logo-img" src="' + esc(p.image) + '" alt="' + esc(nm(p.id)) + '" loading="lazy">';
     return '<div class="zy-cardx product" data-zy="1" data-product-id="' + esc(p.id) + '" data-image="' + esc(p.image) + '" data-price="0" data-name="' + esc(nm(p.id)) + '">'
       + '<a href="/contents/product_view/' + esc(p.id) + '" class="zy-cardx-link">' + media + "<h3>" + esc(nm(p.id)) + "</h3></a>"
-      + '<span class="zy-price-note">' + t("السعر حسب الطلب") + "</span>"
-      + '<button type="button" class="add-to-cart-btn btn btn-primary btn-sm zy-add"><i class="fal fa-plus" aria-hidden="true"></i> ' + t("أضف لطلب عرض السعر") + "</button>"
+      + X.heartHTML(p.id)
+      + '<button type="button" class="add-to-cart-btn btn btn-primary btn-sm zy-add"><i class="fal fa-shopping-basket" aria-hidden="true"></i> ' + t("أضف للسلة") + "</button>"
       + "</div>";
   }
   function skeleton(n) { var s = ""; for (var i = 0; i < n; i++) s += '<div class="zy-cardx zy-skel"><span></span><span></span><span></span></div>'; return s; }

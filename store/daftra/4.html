@@ -51,10 +51,6 @@
                         -->
                     </div>
                     {{#product.sf_show_stock_indicator}}<div class="sf-stock-indicator mb-3"><span style="display:inline-flex;align-items:center;padding:6px 14px;border-radius:9999px;font-size:14px;font-weight:500;background-color:{{#product.sf_in_stock}}rgb(231, 245, 238){{/product.sf_in_stock}}{{#product.sf_low_stock}}rgb(253, 241, 232){{/product.sf_low_stock}}{{#product.sf_out_of_stock}}rgb(253, 236, 234){{/product.sf_out_of_stock}};color:{{#product.sf_in_stock}}#079455{{/product.sf_in_stock}}{{#product.sf_low_stock}}#E86A17{{/product.sf_low_stock}}{{#product.sf_out_of_stock}}#C62828{{/product.sf_out_of_stock}};"><i class="fa {{#product.sf_in_stock}}fa-check-circle{{/product.sf_in_stock}}{{#product.sf_low_stock}}fa-exclamation-triangle{{/product.sf_low_stock}}{{#product.sf_out_of_stock}}fa-times-circle{{/product.sf_out_of_stock}}" style="margin-inline-end:6px;"></i>{{product.sf_stock_label}}</span></div>{{/product.sf_show_stock_indicator}}<div class="d-flex align-items-start align-items-lg-center justify-content-between flex-column flex-lg-row">
-                        <div>
-
-                            <span class="zy-price-note" style="font-size:15px;padding:6px 14px">السعر حسب الطلب · يُحدد بعد مراجعة طلبك</span>
-                        </div>
                         <div class="product d-flex align-items-center" data-product-id="{{ product.id }}" data-image="{{ product_images.0 }}" data-price="{{ product.final_price_number }}" data-name="{{ product.name }}">
                             <div class="input-group col cart-item-count d-none px-0 px-lg-3 mr-2 mr-lg-0">
                                 <div class="input-group-prepend">
@@ -65,7 +61,7 @@
                                     <button type="button" class="far fa-plus d-inline-flex align-items-center justify-content-center fs-13 w-38px w-lg-42px h-38px h-lg-42px btn p-0 btn-placeholder d-inline-block plus"></button>
                                 </div>
                             </div>
-                            <button {{^product.sf_can_add_to_cart}}disabled{{/product.sf_can_add_to_cart}} class="add-to-cart-btn btn btn-sm btn-primary text-uppercase font-weight-medium fs-16"><i class="fal fa-plus mr-2"></i>أضف لطلب عرض السعر</button> <a href="/contents/process_content/request_quote" class="btn btn-outline-primary fs-16 mr-2 zy-quote-now">اطلب عرض سعر الآن</a>
+                            <button {{^product.sf_can_add_to_cart}}disabled{{/product.sf_can_add_to_cart}} class="add-to-cart-btn btn btn-sm btn-primary text-uppercase font-weight-medium fs-16"><i class="fal fa-shopping-basket mr-2"></i>أضف للسلة</button> <button type="button" class="zy-heart zy-heart-lg" data-id="{{ product.id }}" aria-pressed="false" aria-label="أضف للمفضلة"><i class="far fa-heart" aria-hidden="true"></i><span>أضف للمفضلة</span></button>
                         </div>
                     </div>
                 </div>
