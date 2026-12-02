@@ -234,14 +234,20 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       body: DaftraAutoSync(child: shell),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      // في قسم التسويق يصبح زر + «منشور جديد»، ويختفي داخل محرر المنشور
+      // زر + حسب الشاشة: «منشور جديد» في التسويق، «ملاحظة جديدة» في الملاحظات، ويختفي داخل محرر المنشور
       floatingActionButton: path.startsWith('/more/marketing/')
           ? null
           : FloatingActionButton(
-              tooltip: path == '/more/marketing' ? tr('منشور جديد') : tr('إضافة سريعة'),
-              onPressed: () => path == '/more/marketing'
-                  ? context.push('/more/marketing/new')
-                  : showQuickAdd(context, initial: _quickAddDefaults[shell.currentIndex]),
+              tooltip: switch (path) {
+                '/more/marketing' => tr('منشور جديد'),
+                '/more/notes' => tr('ملاحظة جديدة'),
+                _ => tr('إضافة سريعة'),
+              },
+              onPressed: () => switch (path) {
+                '/more/marketing' => context.push('/more/marketing/new'),
+                '/more/notes' => showNewNote(context),
+                _ => showQuickAdd(context, initial: _quickAddDefaults[shell.currentIndex]),
+              },
               child: const Icon(Icons.add, size: 28),
             ),
       bottomNavigationBar: NavigationBar(

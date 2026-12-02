@@ -9,6 +9,44 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
 
+/// ملاحظة جديدة — يفتحها زر + في شاشة الملاحظات
+Future<void> showNewNote(BuildContext context) async {
+  var type = NoteType.general;
+  final c = TextEditingController();
+  final saved = await showFormSheet<bool>(
+    context,
+    StatefulBuilder(
+      builder: (ctx, setSheet) => SheetBody(
+        title: tr('ملاحظة جديدة'),
+        onSubmit: () => Navigator.pop(ctx, true),
+        children: [
+          SegmentedButton<NoteType>(
+            showSelectedIcon: false,
+            segments: [for (final t in NoteType.values) ButtonSegment(value: t, label: Text(t.label))],
+            selected: {type},
+            onSelectionChanged: (s) => setSheet(() => type = s.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            autofocus: true,
+            minLines: 4,
+            maxLines: 10,
+            decoration: InputDecoration(hintText: tr('اكتب فكرتك أو ملاحظة المكالمة')),
+          ),
+        ],
+      ),
+    ),
+  );
+  final text = c.text.trim();
+  c.dispose();
+  if (saved != true || text.isEmpty || !context.mounted) return;
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (await runAction(context, () => container.read(sectionRepoProvider).createNote(text, type), success: tr('حُفظت الملاحظة'))) {
+    container.invalidate(notesProvider);
+  }
+}
+
 /// ١٢ · الملاحظات (خاصة بصاحبها)
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -23,53 +61,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   _Filter _filter = _Filter.all;
   String _query = '';
 
-  Future<void> _newNote() async {
-    var type = NoteType.general;
-    final c = TextEditingController();
-    final saved = await showFormSheet<bool>(
-      context,
-      StatefulBuilder(
-        builder: (ctx, setSheet) => SheetBody(
-          title: tr('ملاحظة جديدة'),
-          onSubmit: () => Navigator.pop(ctx, true),
-          children: [
-            SegmentedButton<NoteType>(
-              showSelectedIcon: false,
-              segments: [for (final t in NoteType.values) ButtonSegment(value: t, label: Text(t.label))],
-              selected: {type},
-              onSelectionChanged: (s) => setSheet(() => type = s.first),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: c,
-              autofocus: true,
-              minLines: 4,
-              maxLines: 10,
-              decoration: InputDecoration(hintText: tr('اكتب فكرتك أو ملاحظة المكالمة')),
-            ),
-          ],
-        ),
-      ),
-    );
-    final text = c.text.trim();
-    c.dispose();
-    if (saved != true || text.isEmpty || !mounted) return;
-    if (await runAction(context, () => ref.read(sectionRepoProvider).createNote(text, type), success: tr('حُفظت الملاحظة'))) {
-      refreshSections(ref);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final notes = ref.watch(notesProvider);
     return Scaffold(
       appBar: sectionAppBar(tr('الملاحظات'), subtitle: tr('خاصة بك · لا يراها غيرك')),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'new-note',
-        tooltip: tr('ملاحظة جديدة'),
-        onPressed: _newNote,
-        child: const Icon(Icons.edit_note, size: 28),
-      ),
       body: RefreshIndicator(
         onRefresh: () async => refreshSections(ref),
         child: ListView(
