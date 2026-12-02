@@ -122,13 +122,17 @@ body.zy-en .zy-fav-panel{transform:translateX(105%)}
 @media (max-width:991px){.zy-fav-btn{order:4;font-size:17px;padding:0 8px}.zy-quote-btn{order:5}}
 /* clients */
 .zy-clients{padding-block:56px 8px;text-align:center}
-.zy-clients ul{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.zy-clients li{height:120px;border:1px solid var(--zy-line);border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center;padding:20px 26px;transition:border-color .2s,box-shadow .2s}
-.zy-clients img{max-width:100%;max-height:64px;width:auto;height:auto;object-fit:contain;filter:grayscale(1);opacity:.7;transition:filter .25s,opacity .25s}
-.zy-clients img.sq{max-height:84px}
-.zy-clients li:hover{border-color:#C9EEDF;box-shadow:0 8px 24px rgba(20,24,33,.06)}
-.zy-clients li:hover img{filter:none;opacity:1}
-@media (max-width:767px){.zy-clients ul{grid-template-columns:repeat(2,1fr);gap:12px}.zy-clients li{height:96px;padding:14px 18px}.zy-clients img{max-height:52px;filter:none;opacity:1}.zy-clients img.sq{max-height:70px}}
+.zy-marquee{overflow:hidden;margin-top:28px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.zy-marquee ul{list-style:none;margin:0;padding:6px 0;display:flex;gap:16px;width:max-content;direction:ltr;animation:zyMarq 55s linear infinite}
+.zy-marquee:hover ul,.zy-marquee:focus-within ul{animation-play-state:paused}
+@keyframes zyMarq{to{transform:translateX(calc(-50% - 8px))}}
+.zy-marquee li{flex:none;width:210px;height:112px;border:1px solid var(--zy-line);border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center;padding:18px 24px;transition:border-color .2s,box-shadow .2s}
+.zy-marquee img{max-width:100%;max-height:60px;width:auto;height:auto;object-fit:contain;filter:grayscale(1);opacity:.7;transition:filter .25s,opacity .25s}
+.zy-marquee img.sq{max-height:80px}
+.zy-marquee li:hover{border-color:#C9EEDF;box-shadow:0 8px 24px rgba(20,24,33,.06)}
+.zy-marquee li:hover img{filter:none;opacity:1}
+@media (max-width:767px){.zy-marquee ul{gap:12px;animation-duration:40s}@keyframes zyMarq{to{transform:translateX(calc(-50% - 6px))}}.zy-marquee li{width:150px;height:90px;padding:12px 16px}.zy-marquee img{max-height:46px;filter:none;opacity:1}.zy-marquee img.sq{max-height:64px}}
+@media (prefers-reduced-motion:reduce){.zy-marquee{-webkit-mask-image:none;mask-image:none}.zy-marquee ul{animation:none;width:auto;flex-wrap:wrap;justify-content:center}.zy-marquee li.dup{display:none}}
 /* WhatsApp floating */
 .zy-wa{position:fixed;bottom:20px;left:20px;z-index:1040;width:56px;height:56px;border-radius:50%;background:#25D366;color:#fff!important;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 /* footer */
