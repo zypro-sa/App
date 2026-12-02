@@ -87,7 +87,7 @@ final appRouter = GoRouter(
     // شاشة المكتب: خارج الإطار (بلا شريط تنقل)
     GoRoute(path: '/tv', builder: (_, __) => const TvScreen()),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => AppShell(shell: shell),
+      builder: (context, state, shell) => AppShell(shell: shell, path: state.uri.path),
       branches: [
         StatefulShellBranch(routes: [
           GoRoute(
@@ -213,9 +213,10 @@ class _Redirecting extends StatelessWidget {
 
 /// الإطار الثابت: شريط التنقل السفلي وزر الإضافة السريعة.
 class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.shell});
+  const AppShell({super.key, required this.shell, this.path = ''});
 
   final StatefulNavigationShell shell;
+  final String path;
 
   static const _quickAddDefaults = [
     QuickAddType.task, // اليوم
@@ -233,11 +234,16 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       body: DaftraAutoSync(child: shell),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: FloatingActionButton(
-        tooltip: tr('إضافة سريعة'),
-        onPressed: () => showQuickAdd(context, initial: _quickAddDefaults[shell.currentIndex]),
-        child: const Icon(Icons.add, size: 28),
-      ),
+      // في قسم التسويق يصبح زر + «منشور جديد»، ويختفي داخل محرر المنشور
+      floatingActionButton: path.startsWith('/more/marketing/')
+          ? null
+          : FloatingActionButton(
+              tooltip: path == '/more/marketing' ? tr('منشور جديد') : tr('إضافة سريعة'),
+              onPressed: () => path == '/more/marketing'
+                  ? context.push('/more/marketing/new')
+                  : showQuickAdd(context, initial: _quickAddDefaults[shell.currentIndex]),
+              child: const Icon(Icons.add, size: 28),
+            ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
