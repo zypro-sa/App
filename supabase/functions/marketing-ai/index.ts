@@ -1,0 +1,137 @@
+// مساعد التسويق: يكتب محتوى منشور (عنوان، سطر فرعي، نقاط، دعوة، نص المنشور، وسوم) بهوية Zypro.
+// يُنشر على Supabase باسم: marketing-ai  — مع تفعيل «Verify JWT» (للمالك فقط من داخل التطبيق).
+//
+// الأسرار: ANTHROPIC_API_KEY (مطلوب) · MARKETING_MODEL (اختياري، الافتراضي claude-sonnet-5-5)
+//          CHAT_CATALOG_URL (اختياري، نفس دليل الخدمات الذي يستخدمه مساعد المتجر)
+//
+// الطلب: { topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, current? }
+// الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[] }
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
+const CATALOG_URL = Deno.env.get("CHAT_CATALOG_URL") ??
+  "https://cdn.jsdelivr.net/gh/zypro-sa/App@1ed99cfb732b21cb81e249c0cb7f25dea5d1faa2/store/daftra/i18n/chat_catalog.txt";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+
+let catalog = "";
+let catalogAt = 0;
+async function loadCatalog(): Promise<string> {
+  if (catalog && Date.now() - catalogAt < 6 * 3600_000) return catalog;
+  const r = await fetch(CATALOG_URL);
+  if (!r.ok) throw new Error("catalog " + r.status);
+  catalog = await r.text();
+  catalogAt = Date.now();
+  return catalog;
+}
+
+const KIND: Record<string, string> = {
+  offer: "منشور ترويجي لخدمة أو مجموعة خدمات، يبرز الفائدة للعميل ويدعوه لطلب عرض سعر.",
+  update: "تنبيه بتحديث نظامي أو إجرائي من جهة حكومية: ما الذي تغيّر، ومن يتأثر، وما المطلوب من المنشأة، ثم كيف تساعد Zypro. التزم بما ورد في الموضوع فقط ولا تضف تفاصيل نظامية غير مذكورة، وضع المصدر إن ذُكر.",
+  tip: "نصيحة أو معلومة مفيدة قصيرة لأصحاب المنشآت، بنبرة تثقيفية، مع ربط خفيف بخدمة مناسبة.",
+  general: "منشور عام للعلامة: مناسبة، تهنئة، أو تعريف بالشركة.",
+};
+
+const FORMAT: Record<string, string> = {
+  square: "صورة مربعة (إنستغرام/لينكدإن): عنوان حتى ٧ كلمات، سطر فرعي حتى ١٤ كلمة، حتى ٣ نقاط قصيرة.",
+  story: "صورة طولية (ستوري/حالة واتساب): عنوان حتى ٦ كلمات، سطر فرعي حتى ١٢ كلمة، حتى ٤ نقاط قصيرة.",
+  wide: "صورة عريضة (X/لينكدإن): عنوان حتى ٨ كلمات، سطر فرعي حتى ١٢ كلمة، حتى نقطتين.",
+};
+
+const tool = {
+  name: "post",
+  description: "Return the post content.",
+  input_schema: {
+    type: "object",
+    properties: {
+      headline: { type: "string", description: "العنوان الرئيسي على الصورة" },
+      subline: { type: "string", description: "سطر فرعي يوضح العنوان" },
+      bullets: { type: "array", items: { type: "string" }, maxItems: 4, description: "نقاط قصيرة (٢–٥ كلمات)" },
+      cta: { type: "string", description: "دعوة قصيرة لاتخاذ إجراء، مثل: اطلب عرض سعرك الآن" },
+      tag: { type: "string", description: "وسم صغير أعلى التصميم، مثل: خدمات مميزة أو تحديث نظامي" },
+      source: { type: "string", description: "مصدر التحديث إن وُجد، وإلا فارغ" },
+      caption: { type: "string", description: "نص المنشور المرافق للصورة في وسائل التواصل (٣–٦ أسطر) مع دعوة واضحة ورابط المتجر" },
+      hashtags: { type: "array", items: { type: "string" }, maxItems: 6 },
+    },
+    required: ["headline", "subline", "bullets", "cta", "tag", "caption", "hashtags"],
+  },
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) return json({ error: "not_configured" }, 503);
+
+  // المالك فقط
+  const auth = req.headers.get("Authorization") ?? "";
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: auth } },
+    auth: { persistSession: false },
+  });
+  const { data: owner, error: oerr } = await db.rpc("is_owner");
+  if (oerr || owner !== true) return json({ error: "forbidden" }, 403);
+
+  // deno-lint-ignore no-explicit-any
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const topic = str(body.topic, 3000);
+  if (topic.length < 3) return json({ error: "no_topic" }, 400);
+  const kind = KIND[body.kind] ? body.kind : "offer";
+  const lang = body.lang === "en" ? "en" : "ar";
+  const format = FORMAT[body.format] ? body.format : "square";
+
+  let cat = "";
+  try { cat = await loadCatalog(); } catch { /* المحتوى يُكتب بدون الدليل إن تعذّر */ }
+
+  const system = `أنت كاتب محتوى تسويقي لشركة Zypro لخدمات وحلول الأعمال (الجبيل، المملكة العربية السعودية).
+الهوية: مهنية، واضحة، موثوقة، قريبة من أصحاب المنشآت. جمل قصيرة. بلا مبالغات أو وعود غير واقعية، وبلا رموز تعبيرية في العنوان.
+لا تذكر أسعارًا. الدعوة للإجراء تكون لطلب عرض سعر من المتجر zypro.daftra.com أو التواصل عبر واتساب 966545777785 أو 920002001.
+اكتب ${lang === "en" ? "بالإنجليزية" : "بالعربية الفصحى المبسطة"}.
+نوع المنشور: ${KIND[kind]}
+المقاس: ${FORMAT[format]}
+استخدم أسماء الخدمات وما تشمله كما في الدليل أدناه، ولا تخترع خدمات أو متطلبات.
+أعد النتيجة باستدعاء الأداة post فقط.`;
+
+  const sys = [
+    { type: "text", text: system },
+    ...(cat ? [{ type: "text", text: "دليل خدمات Zypro:\n" + cat, cache_control: { type: "ephemeral" } }] : []),
+  ];
+  const current = body.current && typeof body.current === "object" ? JSON.stringify(body.current).slice(0, 3000) : "";
+  const user = `الموضوع: ${topic}` + (current ? `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}` : "");
+
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 1200, system: sys, tools: [tool],
+      tool_choice: { type: "tool", name: "post" },
+      messages: [{ role: "user", content: user }],
+    }),
+  });
+  if (!r.ok) {
+    console.error("anthropic", r.status, (await r.text()).slice(0, 500));
+    return json({ error: "ai" }, 502);
+  }
+  const out = await r.json();
+  // deno-lint-ignore no-explicit-any
+  const use = (out.content ?? []).find((b: any) => b.type === "tool_use");
+  if (!use) return json({ error: "ai_empty" }, 502);
+  const i = use.input ?? {};
+  return json({
+    headline: str(i.headline, 120),
+    subline: str(i.subline, 200),
+    bullets: (Array.isArray(i.bullets) ? i.bullets : []).map((b: unknown) => str(b, 60)).filter(Boolean).slice(0, 4),
+    cta: str(i.cta, 60),
+    tag: str(i.tag, 40),
+    source: str(i.source, 120),
+    caption: str(i.caption, 2000),
+    hashtags: (Array.isArray(i.hashtags) ? i.hashtags : []).map((h: unknown) => str(h, 40).replace(/^#?/, "#").replace(/\s+/g, "_")).slice(0, 6),
+  });
+});
