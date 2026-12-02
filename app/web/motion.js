@@ -70,9 +70,10 @@
       ctx.fillStyle = 'rgba(24,200,148,0.12)'; ctx.beginPath(); ctx.arc(cx, cy, halo, 0, Math.PI * 2); ctx.fill();
       var g = ctx.createRadialGradient(cx - r * .4, cy - r * .5, r * .1, cx, cy, r);
       g.addColorStop(0, '#3BE0AE'); g.addColorStop(.55, GREEN); g.addColorStop(1, '#0E9C72');
-      ctx.shadowColor = 'rgba(24,200,148,0.45)'; ctx.shadowBlur = 60 * s;
+      var gl = ctx.createRadialGradient(cx, cy, r * .85, cx, cy, r + 60 * s);
+      gl.addColorStop(0, 'rgba(24,200,148,0.40)'); gl.addColorStop(1, 'rgba(24,200,148,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, cy, r + 60 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
       if (code) {
         ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
         ctx.font = Math.round(r * 1.0) + 'px ZyMaterialIcons';
@@ -87,19 +88,28 @@
     function star(x, y, r) { ctx.beginPath(); for (var i = 0; i < 8; i++) { var ang = i * Math.PI / 4, rr = i % 2 ? r * .35 : r; ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); } ctx.closePath(); ctx.fill(); }
     function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
-    function background(t) {
-      ctx.fillStyle = NAVY; ctx.fillRect(0, 0, W, H);
-      var gx = rtl ? W * 0.12 : W * 0.88, gy = H * 1.02 - Math.sin(t * .4) * 30 * s;
-      var g = ctx.createRadialGradient(gx, gy, 0, gx, gy, Math.max(W, H) * .65);
+    // الخلفية (التدرّج والنقاط) تُرسم مرة واحدة في طبقتين ثم تُنسخ كل إطار: أخف بكثير على الجوال
+    var glowCache = null, dotsCache = null, MARGIN = 40 * s;
+    function buildBg() {
+      glowCache = document.createElement('canvas'); glowCache.width = W; glowCache.height = H + 2 * MARGIN;
+      var c = glowCache.getContext('2d');
+      c.fillStyle = NAVY; c.fillRect(0, 0, W, glowCache.height);
+      var gx = rtl ? W * 0.12 : W * 0.88, gy = MARGIN + H * 1.02;
+      var g = c.createRadialGradient(gx, gy, 0, gx, gy, Math.max(W, H) * .65);
       g.addColorStop(0, 'rgba(24,200,148,0.26)'); g.addColorStop(1, 'rgba(24,200,148,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // نقاط زخرفية في الزاوية
-      var gap = 26 * s, ox = rtl ? 0 : W - 320 * s;
+      c.fillStyle = g; c.fillRect(0, 0, W, glowCache.height);
+      dotsCache = document.createElement('canvas'); dotsCache.width = Math.ceil(340 * s); dotsCache.height = Math.ceil(310 * s);
+      var d = dotsCache.getContext('2d'), gap = 26 * s;
       for (var y = gap; y < 300 * s; y += gap) for (var x = gap; x < 320 * s; x += gap) {
         var fx = rtl ? 1 - x / (320 * s) : x / (320 * s), fade = (fx + (1 - y / (300 * s))) / 2;
-        ctx.fillStyle = 'rgba(24,200,148,' + (0.28 * fade).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(ox + x, y, 4 * s * (0.4 + fade * .6), 0, Math.PI * 2); ctx.fill();
+        d.fillStyle = 'rgba(24,200,148,' + (0.28 * fade).toFixed(3) + ')';
+        d.beginPath(); d.arc(x, y, 4 * s * (0.4 + fade * .6), 0, Math.PI * 2); d.fill();
       }
+    }
+    function background(t) {
+      if (!glowCache) buildBg();
+      ctx.drawImage(glowCache, 0, -MARGIN - Math.sin(t * .4) * 30 * s);
+      ctx.drawImage(dotsCache, rtl ? 0 : W - 320 * s, 0);
     }
     function progress(t) {
       var n = durs.length, gap = 10 * s, x0 = 40 * s, w = (W - 2 * x0 - gap * (n - 1)) / n;
@@ -187,8 +197,9 @@
         setFont(story ? 60 : 54, 700); var cw = ctx.measureText(sc.text).width + 120 * s, ch = (story ? 60 : 54) * s * 2.1;
         var cy3 = y3 + D + 80 * s + ch / 2;
         ctx.save(); ctx.translate(W / 2, cy3); ctx.scale(sc2, sc2); ctx.globalAlpha = A * ac;
-        ctx.shadowColor = 'rgba(24,200,148,0.45)'; ctx.shadowBlur = 50 * s;
-        ctx.fillStyle = GREEN; roundRect(-cw / 2, -ch / 2, cw, ch, 36 * s); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(24,200,148,0.10)'; roundRect(-cw / 2 - 26 * s, -ch / 2 - 26 * s, cw + 52 * s, ch + 52 * s, 60 * s); ctx.fill();
+        ctx.fillStyle = 'rgba(24,200,148,0.16)'; roundRect(-cw / 2 - 12 * s, -ch / 2 - 12 * s, cw + 24 * s, ch + 24 * s, 46 * s); ctx.fill();
+        ctx.fillStyle = GREEN; roundRect(-cw / 2, -ch / 2, cw, ch, 36 * s); ctx.fill();
         ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = rtl ? 'rtl' : 'ltr';
         ctx.fillText(sc.text, 0, 2 * s); ctx.restore();
         var au = appear(t, 0.8);
@@ -298,7 +309,8 @@
       btns.appendChild(cancel);
       msg.textContent = L.preparing || 'Preparing…';
 
-      var W = 1080, H = cfg.format === 'square' ? 1080 : 1920;
+      var phone = window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+      var W = phone ? 720 : 1080, H = cfg.format === 'square' ? W : Math.round(W * 16 / 9);
       var canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       canvas.style.cssText = 'max-height:70vh;max-width:92vw;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5);' + (H > W ? 'height:70vh;width:auto' : 'width:min(92vw,70vh);height:auto');
       box.appendChild(canvas);
@@ -323,7 +335,7 @@
         dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
         var types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
         var mime = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
-        try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : undefined); }
+        try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: phone ? 5000000 : 8000000 } : undefined); }
         catch (e) { ov.remove(); finish('error:recorder'); return; }
         var chunks = [];
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
@@ -364,15 +376,23 @@
           });
           rec.start(250);
           msg.textContent = L.recording || 'Creating video…';
-          (function frame() {
+          // الإطارات بإيقاع الشاشة (requestAnimationFrame) لنعومة الحركة، وبمؤقّت فقط إن أُخفيت الصفحة
+          // حتى لا يتعلّق التسجيل. نلتقط إطارًا كل ١/٣٠ ث بالضبط حسب ساعة الصوت.
+          var lastCap = -1, FPS = 30;
+          function next() { if (document.hidden) setTimeout(frame, 1000 / FPS); else requestAnimationFrame(frame); }
+          function frame() {
             if (cancelled) return;
             var T = ac.currentTime - t0;
-            R.draw(Math.max(0, Math.min(T, R.total - 0.001)));
-            if (vtrack) { try { vtrack.requestFrame(); } catch (e) {} }
-            // مؤقّت بدل requestAnimationFrame: يستمر حتى لو أُخفيت الصفحة فلا يتعلّق التسجيل
-            if (T < R.total + 0.25) { setTimeout(frame, 1000 / 30); }
+            var slot = Math.floor(T * FPS);
+            if (slot !== lastCap) {
+              lastCap = slot;
+              R.draw(Math.max(0, Math.min(T, R.total - 0.001)));
+              if (vtrack) { try { vtrack.requestFrame(); } catch (e) {} }
+            }
+            if (T < R.total + 0.25) next();
             else { try { rec.stop(); } catch (e) {} }
-          })();
+          }
+          frame();
         });
       }).catch(function (e) { ov.remove(); finish('error:' + (e && e.message || 'load')); });
     });
