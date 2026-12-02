@@ -570,7 +570,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                   field(_headline, tr('العنوان الرئيسي'), lines: 2, max: 120),
                   field(_subline, tr('السطر الفرعي'), lines: 2, max: 200),
                   for (var i = 0; i < 4; i++) field(_bullets[i], tr('نقطة {0}', [i + 1]), max: 60),
-                  field(_cta, tr('الدعوة (مثل: اطلب عرض سعرك الآن)'), max: 60),
+                  field(_cta, tr('الدعوة (مثل: اطلب الخدمة الآن)'), max: 60),
                   if (p.kind == PostKind.update || _source.text.isNotEmpty) field(_source, tr('المصدر'), max: 120),
                 ],
               ),
