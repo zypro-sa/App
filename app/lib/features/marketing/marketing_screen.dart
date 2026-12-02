@@ -25,12 +25,6 @@ class _MarketingScreenState extends ConsumerState<MarketingScreen> {
     final posts = ref.watch(marketingPostsProvider);
     return Scaffold(
       appBar: sectionAppBar(tr('التسويق'), subtitle: tr('المنشورات وتقويم المحتوى')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'new-post',
-        onPressed: () => context.push('/more/marketing/new'),
-        icon: const Icon(Icons.auto_awesome),
-        label: Text(tr('منشور جديد')),
-      ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(marketingPostsProvider),
         child: ListView(
@@ -58,7 +52,7 @@ class _MarketingScreenState extends ConsumerState<MarketingScreen> {
                 final list = all.where((p) => _status == null || p.status == _status).toList();
                 if (list.isEmpty) {
                   return EmptyState(
-                    all.isEmpty ? tr('لا توجد منشورات بعد. اضغط «منشور جديد» واكتب الفكرة، والذكاء الاصطناعي يكتب المحتوى ويصمم الصورة.') : tr('لا توجد منشورات بهذه الحالة'),
+                    all.isEmpty ? tr('لا توجد منشورات بعد. اضغط زر + واكتب الفكرة، والذكاء الاصطناعي يكتب المحتوى ويصمم الصورة.') : tr('لا توجد منشورات بهذه الحالة'),
                     icon: Icons.campaign_outlined,
                   );
                 }

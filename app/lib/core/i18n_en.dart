@@ -1430,7 +1430,7 @@ const Map<String, String> enStrings = {
   'التسويق': 'Marketing',
   'المنشورات وتقويم المحتوى': 'Posts & content calendar',
   'منشور جديد': 'New post',
-  'لا توجد منشورات بعد. اضغط «منشور جديد» واكتب الفكرة، والذكاء الاصطناعي يكتب المحتوى ويصمم الصورة.': 'No posts yet. Tap “New post”, write the idea, and AI writes the copy and designs the image.',
+  'لا توجد منشورات بعد. اضغط زر + واكتب الفكرة، والذكاء الاصطناعي يكتب المحتوى ويصمم الصورة.': 'No posts yet. Tap +, write the idea, and AI writes the copy and designs the image.',
   'لا توجد منشورات بهذه الحالة': 'No posts with this status',
   'فات موعدها': 'Overdue',
   'القادمة': 'Upcoming',
