@@ -296,6 +296,105 @@
     paintHearts();
   }
 
+  /* ---------- AI assistant (store-chat edge function) ---------- */
+  function chat() {
+    if (!Z.chat || document.querySelector(".zy-ai")) return;
+    var endpoint = Z.chatEndpoint || String(Z.quoteEndpoint || "").replace("store-quote", "store-chat");
+    var KEY = "zy_chat";
+    var hist = [];
+    try { hist = JSON.parse(sessionStorage.getItem(KEY) || "[]"); } catch (e) {}
+    var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-30))); } catch (e) {} };
+    var ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 7.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/></svg>';
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "zy-ai"; btn.innerHTML = ICON;
+    btn.setAttribute("aria-label", t("مساعد Zypro"));
+    var box = document.createElement("section");
+    box.className = "zy-ai-panel"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", t("مساعد Zypro")); box.hidden = true;
+    box.innerHTML = '<header class="zy-ai-head"><span class="zy-ai-av">' + ICON + '</span><div><strong>' + t("مساعد Zypro") + '</strong><small>' + t("يجيب عن أسئلتك حول خدماتنا") + '</small></div>'
+      + '<button type="button" class="zy-ai-x" aria-label="' + t("إغلاق") + '"><i class="fas fa-times" aria-hidden="true"></i></button></header>'
+      + '<div class="zy-ai-log" aria-live="polite"></div>'
+      + '<form class="zy-ai-form"><input type="text" name="website" tabindex="-1" autocomplete="off" class="zy-hp" aria-hidden="true">'
+      + '<textarea rows="1" maxlength="1500" placeholder="' + t("اكتب سؤالك هنا…") + '" aria-label="' + t("اكتب سؤالك هنا…") + '"></textarea>'
+      + '<button type="submit" aria-label="' + t("إرسال") + '"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>'
+      + '<p class="zy-ai-note">' + t("مساعد آلي بالذكاء الاصطناعي وقد يخطئ. للتأكيد") + ' <a class="zy-wa-link" href="' + waUrl(waText()) + '" target="_blank" rel="noopener">' + t("تواصل معنا عبر واتساب") + "</a></p>";
+    document.body.appendChild(btn); document.body.appendChild(box);
+    var log = box.querySelector(".zy-ai-log"), form = box.querySelector("form"), ta = form.querySelector("textarea"), send = form.querySelector("button[type=submit]");
+
+    function md(txt) {
+      var lines = esc(txt).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split(/\n/), out = "", inList = false;
+      lines.forEach(function (l) {
+        var m = l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)$/);
+        if (m) { if (!inList) { out += "<ul>"; inList = true; } out += "<li>" + m[1] + "</li>"; }
+        else { if (inList) { out += "</ul>"; inList = false; } if (l.trim()) out += "<p>" + l + "</p>"; }
+      });
+      return out + (inList ? "</ul>" : "");
+    }
+    function svcHTML(ids) {
+      return '<div class="zy-ai-svcs">' + ids.map(function (id) {
+        var added = inCart(id);
+        return '<div class="zy-ai-svc"><a href="/contents/product_view/' + esc(id) + '">' + esc(nameOf(id, D.nameBase[String(id)] || "")) + "</a>"
+          + '<button type="button" data-id="' + esc(id) + '"' + (added ? " disabled" : "") + ">" + t(added ? "في السلة" : "أضف للسلة") + "</button></div>";
+      }).join("") + (ids.length ? '<a class="zy-ai-go" href="' + Z.quotePage + '">' + t("طلب عرض السعر") + " ←</a>" : "") + "</div>";
+    }
+    function render() {
+      var html = "";
+      if (!hist.length) {
+        html += '<div class="zy-ai-msg zy-ai-bot">' + md(t("أهلاً بك! أنا مساعد Zypro. اسألني عن أي خدمة أو اكتب وضع منشأتك وأقترح عليك الخدمات المناسبة.")) + "</div>"
+          + '<div class="zy-ai-quick">' + ["أحتاج تسجيل مورد في أرامكو", "ما الخدمات التي تحتاجها منشأة جديدة؟", "أريد تجديد إقامة موظف", "ما الفرق بين الباقات؟"].map(function (q) {
+            return '<button type="button">' + esc(t(q)) + "</button>"; }).join("") + "</div>";
+      }
+      hist.forEach(function (m) {
+        html += '<div class="zy-ai-msg ' + (m.role === "user" ? "zy-ai-me" : "zy-ai-bot") + '">' + (m.role === "user" ? "<p>" + esc(m.content).replace(/\n/g, "<br>") + "</p>" : md(m.content)) + "</div>";
+        if (m.services && m.services.length) html += svcHTML(m.services);
+        if (m.lead) html += '<div class="zy-ai-lead"><i class="fas fa-check-circle" aria-hidden="true"></i> ' + t("سجّلنا طلبك") + (m.lead.number ? " #" + esc(m.lead.number) : "") + " · " + t("سيتواصل معك فريقنا قريباً") + "</div>";
+      });
+      log.innerHTML = html;
+      log.scrollTop = log.scrollHeight;
+    }
+    function busy(on) {
+      send.disabled = on; ta.disabled = on;
+      var w = log.querySelector(".zy-ai-typing");
+      if (on && !w) { w = document.createElement("div"); w.className = "zy-ai-msg zy-ai-bot zy-ai-typing"; w.innerHTML = "<span></span><span></span><span></span>"; log.appendChild(w); log.scrollTop = log.scrollHeight; }
+      if (!on && w) w.remove();
+    }
+    function ask(q) {
+      q = String(q || "").trim(); if (!q) return;
+      hist.push({ role: "user", content: q.slice(0, 1500) }); save(); render(); busy(true);
+      var page = (document.querySelector("#main-content h1") || {}).textContent || document.title;
+      fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: hist.map(function (m) { return { role: m.role, content: m.content }; }), lang: EN ? "en" : "ar", page: String(page).trim().slice(0, 150), website: form.website.value }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.j.reply) throw res;
+          hist.push({ role: "assistant", content: res.j.reply, services: res.j.services || [], lead: res.j.lead || null });
+        })
+        .catch(function (res) {
+          var msg = res && res.status === 429 ? t("وصلت للحد المسموح من الرسائل مؤقتاً. حاول لاحقاً أو تواصل معنا عبر واتساب.")
+            : t("تعذر الرد الآن. حاول مرة أخرى أو تواصل معنا عبر واتساب.");
+          hist.push({ role: "assistant", content: msg, err: true });
+        })
+        .then(function () {
+          hist = hist.filter(function (m, i) { return !m.err || i === hist.length - 1; });
+          save(); busy(false); render(); ta.focus();
+        });
+    }
+    function open(on) {
+      box.hidden = !on; btn.classList.toggle("on", on); document.body.classList.toggle("zy-ai-open", on);
+      if (on) { render(); setTimeout(function () { ta.focus(); }, 50); }
+    }
+    btn.addEventListener("click", function () { open(box.hidden); });
+    box.querySelector(".zy-ai-x").addEventListener("click", function () { open(false); btn.focus(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) open(false); });
+    form.addEventListener("submit", function (e) { e.preventDefault(); var q = ta.value; ta.value = ""; ta.style.height = ""; ask(q); });
+    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit")); } });
+    ta.addEventListener("input", function () { ta.style.height = ""; ta.style.height = Math.min(ta.scrollHeight, 120) + "px"; });
+    log.addEventListener("click", function (e) {
+      var q = e.target.closest(".zy-ai-quick button"); if (q) { ask(q.textContent); return; }
+      var a = e.target.closest(".zy-ai-svc button");
+      if (a && !a.disabled) { a.disabled = true; a.textContent = t("في السلة"); addToCart(a.getAttribute("data-id")); }
+    });
+  }
+
   /* ---------- quote page ---------- */
   function quotePage() {
     var main = document.getElementById("main-content");
@@ -391,7 +490,7 @@
       document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });
       document.querySelectorAll(".sort-filter select").forEach(function (sel) { if (!sel.options.length) { var c = sel.closest(".col") || sel.closest(".sort-filter"); if (c) c.style.visibility = "hidden"; } });
       productCards(); productView(); categoryHeader(); categoryTiles(); cartSidebar();
-      footer(); whatsapp(); favourites(); langSwitch(); navTidy();
+      footer(); whatsapp(); favourites(); langSwitch(); navTidy(); chat();
       if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
       if (EN) {
         document.documentElement.lang = "en"; document.documentElement.dir = "ltr";

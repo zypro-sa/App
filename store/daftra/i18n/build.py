@@ -101,6 +101,14 @@ UI = {
  # cards & lists
  "يثق بنا": "Trusted by", "منشآت نفخر بخدمتها في مختلف القطاعات": "Companies we are proud to serve across sectors",
  "عرض كل الخدمات": "View all services", "الخدمات": "Services", "الاستشارات": "Consulting", "إتصل بنا": "Contact us", "اتصل بنا": "Contact us",
+ "مساعد Zypro": "Zypro Assistant", "يجيب عن أسئلتك حول خدماتنا": "Answers your questions about our services",
+ "اكتب سؤالك هنا…": "Type your question…", "إرسال": "Send", "مساعد آلي بالذكاء الاصطناعي وقد يخطئ. للتأكيد": "AI assistant — it can make mistakes. To confirm,",
+ "أهلاً بك! أنا مساعد Zypro. اسألني عن أي خدمة أو اكتب وضع منشأتك وأقترح عليك الخدمات المناسبة.": "Welcome! I'm the Zypro assistant. Ask me about any service, or describe your business and I'll suggest what you need.",
+ "أحتاج تسجيل مورد في أرامكو": "I need Saudi Aramco supplier registration", "ما الخدمات التي تحتاجها منشأة جديدة؟": "What does a new business need?",
+ "أريد تجديد إقامة موظف": "Renew an employee's Iqama", "ما الفرق بين الباقات؟": "How do the packages differ?",
+ "سجّلنا طلبك": "Request registered", "سيتواصل معك فريقنا قريباً": "our team will contact you shortly",
+ "وصلت للحد المسموح من الرسائل مؤقتاً. حاول لاحقاً أو تواصل معنا عبر واتساب.": "You've reached the message limit for now. Please try later or contact us on WhatsApp.",
+ "تعذر الرد الآن. حاول مرة أخرى أو تواصل معنا عبر واتساب.": "Couldn't reply right now. Please try again or contact us on WhatsApp.",
  "أضف للسلة": "Add to basket", "التفاصيل": "Details", "السلة": "Basket", "في السلة": "In basket",
  "المفضلة": "Favorites", "أضف للمفضلة": "Add to favorites", "في المفضلة": "In favorites", "حذف من المفضلة": "Remove from favorites",
  "أُضيفت إلى المفضلة": "Added to favorites", "أُزيلت من المفضلة": "Removed from favorites", "إغلاق": "Close",
@@ -154,6 +162,21 @@ _tax_ids = [i for a in TAX for m in a[3] for x in m[2] for i in x[2]]
 assert len(_tax_ids) == len(set(_tax_ids)), "duplicate id in taxonomy"
 for i in _tax_ids: assert any(p[0] == i for p in products), i
 for k in data["prodIcon"].values(): assert k in ICONS, k
+
+# ---- catalog for the store chat assistant (read by the store-chat edge function) ----
+_path = {}
+for a in TAX:
+    for m in a[3]:
+        for x in m[2]:
+            for i in x[2]: _path[i] = a[0] + " › " + m[0] + " › " + x[0]
+_lines = []
+for pid, base, cat, _img in products:
+    k = str(pid); cp = COPY[pid]
+    ar = NAMES_AR.get(pid, base); en = NAMES_EN[pid]
+    where = _path.get(pid) or cat
+    _lines.append(f"[{pid}] {ar} | {en} | {where}\n  {cp[0]} يشمل: {'، '.join(cp[1])}")
+_cats = [f"- {CATCOPY[k][0]} ({v[0]}): {CATCOPY[k][1]}" for k, v in CATS.items() if k in CATCOPY]
+open(os.path.join(HERE, "chat_catalog.txt"), "w").write("الفئات:\n" + "\n".join(_cats) + "\n\nالخدمات (رقم الخدمة بين القوسين):\n" + "\n".join(_lines) + "\n")
 core = open(os.path.join(HERE, "zy-core.js")).read() + "\n" + open(os.path.join(HERE, "zy-home.js")).read()
 out = "window.ZYD=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" + core
 dst = sys.argv[1]
