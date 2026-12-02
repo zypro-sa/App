@@ -226,7 +226,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       showSnack(context, tr('إنشاء الفيديو متاح من التطبيق على المتصفح'));
       return;
     }
-    var voice = 'male', music = false, sfx = true, story = p.format != PostFormat.square;
+    var voice = 'male', music = false, sfx = true, subs = true, story = p.format != PostFormat.square;
     final go = await showFormSheet<bool>(
       context,
       StatefulBuilder(
@@ -254,6 +254,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
               onSelectionChanged: (v) => setSheet(() => story = v.first),
             ),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: sfx, onChanged: (v) => setSheet(() => sfx = v), title: Text(tr('مؤثرات صوتية'))),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: subs, onChanged: (v) => setSheet(() => subs = v), title: Text(tr('إظهار نص التعليق على الفيديو'))),
             Text(tr('يستغرق الإنتاج قدر مدة المقطع تقريبًا (١٥–٢٥ ثانية). أبقِ الشاشة مفتوحة حتى يكتمل.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ),
@@ -306,7 +307,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
         'format': story ? 'story' : 'square',
         'music': music,
         'sfx': sfx,
-        'captions': audio == null,
+        'captions': subs,
         'audio': audio ?? const [],
         'scenes': scenes,
         'wordmark': 'assets/assets/brand/zypro_wordmark_light.png',

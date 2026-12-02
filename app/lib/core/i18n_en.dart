@@ -1504,6 +1504,7 @@ const Map<String, String> enStrings = {
   'طولي 9:16': 'Vertical 9:16',
   'موسيقى خلفية': 'Background music',
   'مؤثرات صوتية': 'Sound effects',
+  'إظهار نص التعليق على الفيديو': 'Show voiceover text on video',
   'يستغرق الإنتاج قدر مدة المقطع تقريبًا (١٥–٢٥ ثانية). أبقِ الشاشة مفتوحة حتى يكتمل.': 'Creating takes about as long as the clip (15–25 s). Keep the screen open until it finishes.',
   'يكتب سيناريو الفيديو…': 'Writing the video script…',
   'يجهّز التعليق الصوتي…': 'Preparing the voiceover…',
