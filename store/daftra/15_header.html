@@ -65,6 +65,22 @@ body.zy-home #home-slider-section,#site-footer,.custom_content:has(#site-footer)
 .zy-user a:hover{color:#fff!important}
 .zy-menu-toggle{display:none;width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff}
 @media (min-width:992px){.zy-nav.collapse{display:block!important}}
+@media (min-width:992px){
+  .zy-bar{flex-wrap:nowrap}
+  .zy-nav{flex:1 1 auto;min-width:0}
+  .zy-search{min-width:0;flex:0 1 230px}
+  .zy-user>span{display:none!important}
+  .zy-nav .dropdown-menu{min-width:240px;padding:8px;margin-top:6px}
+  .zy-nav .dropdown-item{padding:10px 14px;border-radius:10px;white-space:nowrap;font-weight:500}
+  .zy-nav .dropdown-item:hover,.zy-nav .dropdown-item:focus{background:var(--zy-mint);color:var(--zy-navy)}
+  .zy-nav .dropdown-divider{margin:6px 0}
+  .zy-nav .zy-all{font-weight:700;color:var(--zy-green-text)}
+}
+@media (min-width:992px) and (max-width:1279px){
+  .zy-nav a.nav-link{padding:10px 8px;font-size:14px}
+  .zy-search{flex-basis:160px}
+  .zy-quote-label{display:none}
+}
 .zy-cat img{border-radius:16px}.zy-cat h6{margin-top:10px}
 @media (max-width:991px){
   .zy-bar{gap:8px;min-height:60px;padding-block:8px}

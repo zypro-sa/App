@@ -100,6 +100,7 @@ UI = {
  "تحدث معنا عبر واتساب": "Talk to us on WhatsApp",
  # cards & lists
  "يثق بنا": "Trusted by", "منشآت نفخر بخدمتها في مختلف القطاعات": "Companies we are proud to serve across sectors",
+ "عرض كل الخدمات": "View all services", "الخدمات": "Services", "الاستشارات": "Consulting", "إتصل بنا": "Contact us", "اتصل بنا": "Contact us",
  "أضف للسلة": "Add to basket", "التفاصيل": "Details", "السلة": "Basket", "في السلة": "In basket",
  "المفضلة": "Favorites", "أضف للمفضلة": "Add to favorites", "في المفضلة": "In favorites", "حذف من المفضلة": "Remove from favorites",
  "أُضيفت إلى المفضلة": "Added to favorites", "أُزيلت من المفضلة": "Removed from favorites", "إغلاق": "Close",

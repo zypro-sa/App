@@ -158,6 +158,30 @@
     document.body.appendChild(wa);
   }
 
+  /* ---------- header menu: tidy labels and the services dropdown ---------- */
+  function navTidy() {
+    var nav = document.querySelector(".zy-nav");
+    if (!nav) return;
+    nav.querySelectorAll("a").forEach(function (a) {
+      a.childNodes.forEach(function (n) { if (n.nodeType === 3 && n.nodeValue.indexOf("\u0640") !== -1) n.nodeValue = n.nodeValue.replace(/\u0640/g, ""); });
+    });
+    var top = Array.prototype.map.call(nav.querySelectorAll(".zy-nav>ul>li>a"), function (a) { return a.getAttribute("href") || ""; });
+    nav.querySelectorAll(".dropdown-menu").forEach(function (m) {
+      var links = Array.prototype.slice.call(m.querySelectorAll("a.dropdown-item"));
+      if (!links.some(function (a) { return /products_list/.test(a.getAttribute("href") || ""); })) return;
+      /* categories already in the top bar are not repeated in the dropdown */
+      links.forEach(function (a) { var h = a.getAttribute("href"); if (top.indexOf(h) !== -1 && !a.closest("li.dropdown>a")) a.remove(); });
+      var has = function (re) { return Array.prototype.some.call(m.querySelectorAll("a"), function (a) { return re.test(a.getAttribute("href") || ""); }); };
+      if (!has(/cat_id=24(\D|$)/) && top.every(function (h) { return !/cat_id=24(\D|$)/.test(h); })) {
+        var c = document.createElement("a"); c.className = "dropdown-item"; c.href = "/contents/products_list?cat_id=24"; c.textContent = t("الاستشارات"); m.appendChild(c);
+      }
+      if (!m.querySelector(".zy-all")) {
+        var d = document.createElement("div"); d.className = "dropdown-divider"; m.appendChild(d);
+        var all = document.createElement("a"); all.className = "dropdown-item zy-all"; all.href = "/contents/products_list"; all.textContent = t("عرض كل الخدمات"); m.appendChild(all);
+      }
+    });
+  }
+
   /* ---------- favourites (saved in this browser) ---------- */
   var FK = "zy_fav";
   function favList() { try { var a = JSON.parse(localStorage.getItem(FK) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -367,7 +391,7 @@
       document.querySelectorAll(".sort-filter option").forEach(function (o) { if (/price/i.test(o.value) || /السعر/.test(o.textContent)) o.remove(); });
       document.querySelectorAll(".sort-filter select").forEach(function (sel) { if (!sel.options.length) { var c = sel.closest(".col") || sel.closest(".sort-filter"); if (c) c.style.visibility = "hidden"; } });
       productCards(); productView(); categoryHeader(); categoryTiles(); cartSidebar();
-      footer(); whatsapp(); favourites(); langSwitch();
+      footer(); whatsapp(); favourites(); langSwitch(); navTidy();
       if (location.pathname.indexOf("/request_quote") !== -1) quotePage();
       if (EN) {
         document.documentElement.lang = "en"; document.documentElement.dir = "ltr";
