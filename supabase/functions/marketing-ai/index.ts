@@ -4,7 +4,8 @@
 // الأسرار: ANTHROPIC_API_KEY (مطلوب) · MARKETING_MODEL (اختياري، الافتراضي claude-sonnet-5-5)
 //          CHAT_CATALOG_URL (اختياري، نفس دليل الخدمات الذي يستخدمه مساعد المتجر)
 //
-// الطلب: { topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, current? }
+// الطلب: { topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
+//   service_ids: يُقرأ اسم الخدمة ووصفها من دفترة مباشرة (DAFTRA_API_KEY, DAFTRA_SUBDOMAIN)
 // الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[] }
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -29,6 +30,34 @@ async function loadCatalog(): Promise<string> {
   catalog = await r.text();
   catalogAt = Date.now();
   return catalog;
+}
+
+function daftraBase(): string | null {
+  const raw = (Deno.env.get("DAFTRA_SUBDOMAIN") ?? "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!raw) return null;
+  return `https://${raw.includes(".") ? raw : raw + ".daftra.com"}/api2`;
+}
+const clean = (h: unknown) => String(h ?? "")
+  .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|li|div)>/gi, "\n").replace(/<[^>]+>/g, "")
+  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+
+/** اسم الخدمة ووصفها كما هما في دفترة */
+async function daftraServices(ids: number[]): Promise<{ id: number; name: string; description: string }[]> {
+  const base = daftraBase(), key = Deno.env.get("DAFTRA_API_KEY");
+  if (!base || !key || !ids.length) return [];
+  const out = await Promise.all(ids.map(async (id) => {
+    try {
+      const r = await fetch(`${base}/products/${id}.json`, { headers: { apikey: key, Accept: "application/json" } });
+      if (!r.ok) return null;
+      const b = await r.json();
+      const p = b?.data?.Product ?? b?.data?.product ?? b?.Product ?? b?.data ?? {};
+      const name = clean(p.name);
+      if (!name) return null;
+      return { id, name, description: clean(p.description).slice(0, 1500) };
+    } catch { return null; }
+  }));
+  return out.filter((x): x is { id: number; name: string; description: string } => !!x);
 }
 
 const KIND: Record<string, string> = {
@@ -82,7 +111,10 @@ Deno.serve(async (req) => {
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const topic = str(body.topic, 3000);
-  if (topic.length < 3) return json({ error: "no_topic" }, 400);
+  const ids: number[] = (Array.isArray(body.service_ids) ? body.service_ids : [])
+    .map((n: unknown) => parseInt(String(n))).filter((n: number) => n > 0).slice(0, 6);
+  if (topic.length < 3 && !ids.length) return json({ error: "no_topic" }, 400);
+  const services = await daftraServices(ids);
   const kind = KIND[body.kind] ? body.kind : "offer";
   const lang = body.lang === "en" ? "en" : "ar";
   const format = FORMAT[body.format] ? body.format : "square";
@@ -104,7 +136,12 @@ Deno.serve(async (req) => {
     ...(cat ? [{ type: "text", text: "دليل خدمات Zypro:\n" + cat, cache_control: { type: "ephemeral" } }] : []),
   ];
   const current = body.current && typeof body.current === "object" ? JSON.stringify(body.current).slice(0, 3000) : "";
-  const user = `الموضوع: ${topic}` + (current ? `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}` : "");
+  const svc = services.length
+    ? "\n\nالخدمات المختارة كما هي في نظام دفترة (المصدر الأساسي للمحتوى: التزم بما فيها من وصف وما تشمله، ولا تضف ما ليس فيها):\n" +
+      services.map((x) => `• ${x.name}\n${x.description || "(بلا وصف في دفترة)"}`).join("\n\n")
+    : "";
+  const user = `الموضوع: ${topic || "ترويج الخدمات المختارة"}` + svc +
+    (current ? `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}` : "");
 
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

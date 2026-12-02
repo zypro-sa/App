@@ -181,6 +181,28 @@ for pid, base, cat, _img in products:
     _lines.append(f"[{pid}] {ar} | {en} | {where}\n  {cp[0]} يشمل: {'، '.join(cp[1])}")
 _cats = [f"- {CATCOPY[k][0]} ({v[0]}): {CATCOPY[k][1]}" for k, v in CATS.items() if k in CATCOPY]
 open(os.path.join(HERE, "chat_catalog.txt"), "w").write("الفئات:\n" + "\n".join(_cats) + "\n\nالخدمات (رقم الخدمة بين القوسين):\n" + "\n".join(_lines) + "\n")
+
+# ---- service tree for the app's marketing assistant (entity/category › main › sub › service) ----
+_TOP = {"الباقة الأساسية": ("الباقات", "Packages"), "الباقة المتقدمة": ("الباقات", "Packages"), "الباقة المميزة": ("الباقات", "Packages"),
+        "خدمات مميزة": ("خدمات مميزة", "Featured Services"), "خدمات المستثمرين": ("خدمات المستثمرين", "Investor Services"),
+        "حلول الأعمال": ("حلول الأعمال", "Business Solutions"), "الاستشارات المتخصصة": ("الاستشارات", "Consulting"),
+        "خدمات التأمين": ("خدمات التأمين", "Insurance Services")}
+_tpath = {}
+for a in TAX:
+    for m in a[3]:
+        for x in m[2]:
+            for i in x[2]: _tpath[i] = ([a[0], m[0], x[0]], [a[1], m[1], x[1]])
+_tree = []
+for pid, base, cat, _img in products:
+    if pid in _tpath:
+        pa, pe = _tpath[pid]
+    else:
+        top = _TOP[cat]
+        pa, pe = ([top[0], cat], [top[1], NAMES_EN[pid].split(" – ")[0]]) if top[0] == "الباقات" else ([top[0]], [top[1]])
+    _tree.append({"id": pid, "ar": NAMES_AR.get(pid, base), "en": NAMES_EN[pid], "p": pa, "pe": pe})
+_app_data = os.path.join(HERE, "..", "..", "..", "app", "assets", "data")
+os.makedirs(_app_data, exist_ok=True)
+open(os.path.join(_app_data, "services_tree.json"), "w").write(json.dumps(_tree, ensure_ascii=False, separators=(",", ":")))
 core = open(os.path.join(HERE, "zy-core.js")).read() + "\n" + open(os.path.join(HERE, "zy-home.js")).read()
 out = "window.ZYD=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" + core
 dst = sys.argv[1]
