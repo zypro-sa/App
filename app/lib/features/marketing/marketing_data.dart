@@ -72,6 +72,8 @@ class PostContent {
     this.tag = '',
     this.source = '',
     this.services = const [],
+    this.icon = '',
+    this.icons = const [],
   });
 
   String headline;
@@ -81,6 +83,8 @@ class PostContent {
   String tag;
   String source;
   List<int> services; // خدمات دفترة التي بُني عليها المنشور
+  String icon; // الأيقونة الرئيسية في التصميم (مفاتيح post_icons.dart)
+  List<String> icons; // أيقونات صغيرة حولها
 
   bool get isEmpty => headline.trim().isEmpty && subline.trim().isEmpty;
 
@@ -92,6 +96,8 @@ class PostContent {
         tag: (m?['tag'] ?? '') as String,
         source: (m?['source'] ?? '') as String,
         services: ((m?['services'] ?? const []) as List).map((e) => int.tryParse('$e') ?? 0).where((e) => e > 0).toList(),
+        icon: (m?['icon'] ?? '') as String,
+        icons: ((m?['icons'] ?? const []) as List).map((e) => '$e').toList(),
       );
 
   Map<String, dynamic> toMap() => {
@@ -102,6 +108,8 @@ class PostContent {
         'tag': tag.trim(),
         'source': source.trim(),
         if (services.isNotEmpty) 'services': services,
+        if (icon.isNotEmpty) 'icon': icon,
+        if (icons.isNotEmpty) 'icons': icons,
       };
 }
 

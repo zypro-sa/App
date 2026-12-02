@@ -14,6 +14,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import 'marketing_data.dart';
 import 'post_art.dart';
+import 'post_icons.dart';
 import 'service_picker.dart';
 
 /// تصميم منشور: الموضوع ← كتابة بالذكاء الاصطناعي ← معاينة وتعديل ← تنزيل/مشاركة ← اعتماد وجدولة
@@ -42,6 +43,8 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
   bool _saving = false;
   bool _dirty = false;
   List<int> _services = [];
+  String _icon = '';
+  List<String> _icons = [];
 
   @override
   void dispose() {
@@ -61,6 +64,8 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
 
   void _fillContent(PostContent c) {
     if (c.services.isNotEmpty) _services = [...c.services];
+    _icon = c.icon;
+    _icons = [...c.icons];
     _tag.text = c.tag;
     _headline.text = c.headline;
     _subline.text = c.subline;
@@ -83,6 +88,8 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       source: _source.text,
       bullets: _bullets.map((c) => c.text).where((t) => t.trim().isNotEmpty).toList(),
       services: p.kind == PostKind.offer ? [..._services] : const [],
+      icon: _icon,
+      icons: [..._icons],
     );
     p.caption = _caption.text;
     p.hashtags = _hashtags.text
@@ -146,6 +153,61 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     if (r == null || !mounted) return;
     setState(() {
       _services = r;
+      _sync();
+      _dirty = true;
+    });
+  }
+
+  /// اختيار الأيقونة الرئيسية (main) أو الأيقونات الصغيرة (حتى ٣)
+  Future<void> _pickIcons({required bool main}) async {
+    var picked = main ? <String>[if (_icon.isNotEmpty) _icon] : [..._icons];
+    final ok = await showFormSheet<bool>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, setSheet) => SheetBody(
+          title: main ? tr('الأيقونة الرئيسية') : tr('أيقونات صغيرة (حتى ٣)'),
+          submitLabel: tr('تم'),
+          onSubmit: () => Navigator.pop(ctx, true),
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final e in postIcons.entries)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setSheet(() {
+                      if (main) {
+                        picked = [e.key];
+                      } else if (picked.contains(e.key)) {
+                        picked.remove(e.key);
+                      } else if (picked.length < 3) {
+                        picked.add(e.key);
+                      }
+                    }),
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: picked.contains(e.key) ? AppColors.accent : AppColors.neutralSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(e.value, color: picked.contains(e.key) ? AppColors.onAccent : AppColors.ink),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      if (main) {
+        _icon = picked.isEmpty ? '' : picked.first;
+      } else {
+        _icons = picked;
+      }
       _sync();
       _dirty = true;
     });
@@ -470,6 +532,39 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(tr('نصوص التصميم'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Text(tr('الأيقونات'), style: TextStyle(color: AppColors.muted)),
+                      const SizedBox(width: 10),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _pickIcons(main: true),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                          child: Icon(postIcon(_icon.isEmpty ? null : _icon), color: AppColors.onAccent),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      for (final k in _icons)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 6),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _pickIcons(main: false),
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(color: AppColors.neutralSoft, shape: BoxShape.circle),
+                              child: Icon(postIcon(k), size: 20, color: AppColors.ink),
+                            ),
+                          ),
+                        ),
+                      TextButton(onPressed: () => _pickIcons(main: false), child: Text(_icons.isEmpty ? tr('أضف أيقونات صغيرة') : tr('تعديل'))),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   field(_tag, tr('الوسم الصغير (مثل: خدمات مميزة)'), max: 40),
                   field(_headline, tr('العنوان الرئيسي'), lines: 2, max: 120),

@@ -1487,4 +1487,8 @@ const Map<String, String> enStrings = {
   'تعديل الخدمات': 'Edit services',
   'يُكتب المحتوى من وصف هذه الخدمات في دفترة': 'Copy is written from these services’ descriptions in Daftra',
   'ملاحظات إضافية (اختياري)، مثال: موجّه للمنشآت الصغيرة، أو عرض لفترة محدودة': 'Extra notes (optional), e.g. aimed at small businesses, or a limited-time offer',
+  'الأيقونة الرئيسية': 'Main icon',
+  'أيقونات صغيرة (حتى ٣)': 'Small icons (up to 3)',
+  'الأيقونات': 'Icons',
+  'أضف أيقونات صغيرة': 'Add small icons',
 };

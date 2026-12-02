@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'marketing_data.dart';
+import 'post_icons.dart';
 
 /// ألوان الهوية (ثابتة لا تتغير مع المظهر الداكن، لأنها تُصدَّر صورًا)
 class _Brand {
@@ -34,14 +35,22 @@ class PostArt extends StatelessWidget {
     final bg = switch (post.template) { PostTemplate.navy => _Brand.navy, PostTemplate.light => Colors.white, PostTemplate.mint => _Brand.mint };
     final fg = dark ? Colors.white : _Brand.navy;
     final sub = dark ? _Brand.soft : _Brand.muted;
-    final markColor = dark ? _Brand.green.withValues(alpha: .16) : _Brand.green.withValues(alpha: .18);
 
     TextStyle font(double size, {FontWeight w = FontWeight.w400, Color? color, double h = 1.45}) =>
         GoogleFonts.ibmPlexSansArabic(fontSize: size * s, fontWeight: w, color: color ?? fg, height: h, letterSpacing: 0);
 
     final tag = c.tag.trim().isNotEmpty ? c.tag.trim() : (post.kind == PostKind.update ? (rtl ? 'تحديث نظامي' : 'Regulatory update') : '');
     final bullets = c.bullets.where((b) => b.trim().isNotEmpty).take(f == PostFormat.wide ? 2 : 4).toList();
-    final footerText = rtl ? 'zypro.daftra.com  ·  920002001' : 'zypro.daftra.com  ·  +966 920002001';
+    final footerText = rtl ? 'www.zypro.sa  ·  920002001' : 'www.zypro.sa  ·  +966 920002001';
+    final mainIcon = postIcon(c.icon.isNotEmpty ? c.icon : null, fallback: switch (post.kind) {
+      PostKind.update => Icons.campaign_rounded,
+      PostKind.tip => Icons.lightbulb_rounded,
+      PostKind.general => Icons.star_rounded,
+      PostKind.offer => Icons.verified_rounded,
+    });
+    final sideIcons = c.icons.where(postIcons.containsKey).take(3).map((k) => postIcons[k]!).toList();
+    final wide = f == PostFormat.wide;
+    final artD = switch (f) { PostFormat.square => 330.0, PostFormat.story => 560.0, PostFormat.wide => 360.0 };
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -66,16 +75,27 @@ class PostArt extends StatelessWidget {
                     ),
                   ),
                 ),
-              // علامة Zypro كبيرة شفافة في الزاوية
+              // نقاط زخرفية في الزاوية العليا
               PositionedDirectional(
-                end: -f.h * .06,
-                bottom: -f.h * .06,
-                width: math.min(f.w, f.h) * .62,
-                height: math.min(f.w, f.h) * .62,
-                child: CustomPaint(painter: _MarkPainter(markColor)),
+                top: 0,
+                end: 0,
+                width: 300 * s,
+                height: 300 * s,
+                child: CustomPaint(painter: _DotsPainter(dark ? _Brand.green.withValues(alpha: .22) : _Brand.green.withValues(alpha: .35), 26 * s, 4 * s)),
               ),
+              // الرسم: أيقونة رئيسية في دائرة متدرجة وحولها أيقونات صغيرة
+              if (wide)
+                PositionedDirectional(end: pad, top: (f.h - artD) / 2 - 20, width: artD, height: artD, child: _Illustration(main: mainIcon, side: sideIcons, dark: dark))
+              else
+                PositionedDirectional(
+                  end: f == PostFormat.story ? (f.w - artD) / 2 : pad * .7,
+                  bottom: f == PostFormat.story ? 330 * s : 205 * s,
+                  width: artD,
+                  height: artD,
+                  child: _Illustration(main: mainIcon, side: sideIcons, dark: dark),
+                ),
               Padding(
-                padding: EdgeInsets.all(pad),
+                padding: EdgeInsetsDirectional.fromSTEB(pad, pad, wide ? pad + artD + 40 : pad, pad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -113,7 +133,12 @@ class PostArt extends StatelessWidget {
                                 child: Icon(Icons.check_rounded, size: 30 * s, color: _Brand.ink),
                               ),
                               SizedBox(width: 20 * s),
-                              Expanded(child: Text(b.trim(), style: font(f == PostFormat.wide ? 38 : 36, w: FontWeight.w600, h: 1.4), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              Flexible(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: f == PostFormat.square ? f.w * .56 : double.infinity),
+                                  child: Text(b.trim(), style: font(f == PostFormat.wide ? 38 : 36, w: FontWeight.w600, h: 1.4), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -152,29 +177,89 @@ class PostArt extends StatelessWidget {
   }
 }
 
-/// علامة Zypro (سهمان) — من assets/brand/zypro_mark.svg
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.color);
+class _Illustration extends StatelessWidget {
+  const _Illustration({required this.main, required this.side, required this.dark});
+  final IconData main;
+  final List<IconData> side;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final d = box.maxWidth;
+      final core = d * .6;
+      final b = d * .22;
+      // مواضع الأيقونات الصغيرة حول الدائرة (زوايا ثابتة متوازنة)
+      const angles = [-2.35, -0.45, 1.75];
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // هالة خارجية
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _Brand.green.withValues(alpha: dark ? .10 : .12),
+                border: Border.all(color: _Brand.green.withValues(alpha: dark ? .28 : .35), width: d * .006),
+              ),
+            ),
+          ),
+          // الدائرة الرئيسية
+          Center(
+            child: Container(
+              width: core,
+              height: core,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3BE0AE), _Brand.green, Color(0xFF0E9C72)]),
+                boxShadow: [BoxShadow(color: _Brand.green.withValues(alpha: .35), blurRadius: d * .12, offset: Offset(0, d * .03))],
+              ),
+              child: Icon(main, size: core * .5, color: _Brand.ink),
+            ),
+          ),
+          for (var i = 0; i < side.length; i++)
+            Positioned(
+              left: d / 2 + (d / 2 - b * .35) * math.cos(angles[i]) - b / 2,
+              top: d / 2 + (d / 2 - b * .35) * math.sin(angles[i]) - b / 2,
+              width: b,
+              height: b,
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: dark ? const Color(0xFF2A2A33) : Colors.white,
+                  border: Border.all(color: _Brand.green.withValues(alpha: .5), width: d * .008),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .3 : .08), blurRadius: d * .05, offset: Offset(0, d * .015))],
+                ),
+                child: Icon(side[i], size: b * .5, color: dark ? _Brand.green : _Brand.greenText),
+              ),
+            ),
+          // لمعات صغيرة
+          Positioned(left: d * .08, top: d * .5, child: Icon(Icons.auto_awesome, size: d * .09, color: _Brand.green.withValues(alpha: .7))),
+          Positioned(right: d * .02, bottom: d * .2, child: Container(width: d * .035, height: d * .035, decoration: BoxDecoration(color: _Brand.green.withValues(alpha: .6), shape: BoxShape.circle))),
+        ],
+      );
+    });
+  }
+}
+
+class _DotsPainter extends CustomPainter {
+  _DotsPainter(this.color, this.gap, this.r);
   final Color color;
+  final double gap;
+  final double r;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final k = size.width / 100;
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.rotate(-2 * math.pi / 180);
-    canvas.translate(-size.width / 2, -size.height / 2);
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 20 * k
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.miter;
-    canvas.drawPath(Path()..moveTo(44 * k, 11 * k)..lineTo(84 * k, 11 * k)..lineTo(84 * k, 53 * k), p);
-    canvas.drawPath(Path()..moveTo(11 * k, 40 * k)..lineTo(51 * k, 40 * k)..lineTo(51 * k, 83 * k), p);
-    canvas.restore();
+    final p = Paint()..color = color;
+    for (double y = gap; y < size.height; y += gap) {
+      for (double x = gap; x < size.width; x += gap) {
+        // تتلاشى النقاط باتجاه داخل الصورة
+        final fade = ((x / size.width) + (1 - y / size.height)) / 2;
+        canvas.drawCircle(Offset(x, y), r * (0.4 + fade * .6), p..color = color.withValues(alpha: color.a * fade));
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => old.color != color;
+  bool shouldRepaint(_DotsPainter old) => old.color != color || old.gap != gap;
 }
