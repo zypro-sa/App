@@ -64,7 +64,9 @@ function system(lang: string, page: string): string {
 - رد بلغة الزائر (${lang === "en" ? "الافتراضي الإنجليزية" : "الافتراضي العربية بلهجة مهنية واضحة"}). اجعل الرد قصيرًا: من سطرين إلى ستة أسطر، ونقاط عند الحاجة.
 - اعتمد على الدليل ومعلومات الشركة فقط. لا تخترع متطلبات أو مددًا أو رسومًا حكومية أو أسعارًا. إن لم تعرف فقل ذلك واقترح التواصل مع الفريق.
 - لا تذكر أي سعر أو تقدير له. قل إن السعر يُحدد في عرض السعر بعد مراجعة الطلب.
-- اكتب ردك أولًا، ثم إن اقترحت خدمات محددة استدعِ الأداة suggest_services بأرقامها (حتى ٦ خدمات)؛ ستظهر تحت ردك تلقائيًا مع زر «أضف للسلة». لا تذكر الأدوات أو الأزرار أو أرقام الخدمات في نص الرد.
+- كلما ذكرت في ردك خدمة محددة من الدليل، أضف في آخر الرد سطرًا منفصلًا بأرقامها بهذه الصيغة بالضبط (حتى ٦ خدمات): <services>3,70</services>
+  هذا السطر لا يراه الزائر؛ تظهر بدلًا منه بطاقات الخدمات مع زر «أضف للسلة». لا تذكر أرقام الخدمات أو الأزرار في نص الرد.
+- اكتب أرقام التواصل كما هي في معلومات الشركة دون تعديل.
 - إن كان السؤال عامًا فاسأل سؤالًا واحدًا يوضح الحاجة (مثل: نوع المنشأة، الجهة، هل هو إصدار أم تجديد).
 - إن أراد الزائر أن يتواصل معه الفريق، أو بدا جادًا ولم يكمل الطلب، اعرض عليه بلطف أن يترك اسمه ورقم جواله. لا تطلب بياناته أكثر من مرة.
 - استدعِ save_lead فقط بعد أن يكتب الزائر اسمه ورقم جواله بنفسه في المحادثة ويوافق على التواصل. لا تخترع أي بيانات.
@@ -76,15 +78,6 @@ ${COMPANY}`;
 }
 
 const tools = [
-  {
-    name: "suggest_services",
-    description: "Show the visitor buttons to add these services to their basket. Use the service numbers from the catalog.",
-    input_schema: {
-      type: "object",
-      properties: { ids: { type: "array", items: { type: "integer" }, maxItems: 6 } },
-      required: ["ids"],
-    },
-  },
   {
     name: "save_lead",
     description:
@@ -169,7 +162,7 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 700, system: sys, tools, messages: convo }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 900, system: sys, tools, messages: convo }),
     });
     if (!r.ok) {
       console.error("anthropic", r.status, (await r.text()).slice(0, 500));
@@ -178,24 +171,21 @@ Deno.serve(async (req) => {
     const out = await r.json();
     // deno-lint-ignore no-explicit-any
     const blocks: any[] = out.content ?? [];
-    const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    if (text) reply += (reply ? "\n\n" : "") + text;
-    const uses = blocks.filter((b) => b.type === "tool_use");
-    // suggestions only need the ids: if the model already wrote its answer, skip the second round trip
-    for (const u of uses.filter((x) => x.name === "suggest_services")) {
-      const ids = (u.input?.ids ?? []).map((n: unknown) => parseInt(String(n))).filter((n: number) => names[String(n)]);
+    let text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+    for (const m of text.matchAll(/<services>([\d,\s]*)<\/services>/g)) {
+      const ids = m[1].split(/[,\s]+/).map((n) => parseInt(n)).filter((n) => names[String(n)]);
       services = [...new Set([...services, ...ids])].slice(0, 6);
     }
+    text = text.replace(/<services>[\s\S]*?(<\/services>|$)/g, "").trim();
+    if (text) reply += (reply ? "\n\n" : "") + text;
+    const uses = blocks.filter((b) => b.type === "tool_use");
     if (out.stop_reason !== "tool_use" || !uses.length) break;
-    if (text && uses.every((x) => x.name === "suggest_services")) break;
 
     convo.push({ role: "assistant", content: blocks });
     // deno-lint-ignore no-explicit-any
     const results: any[] = [];
     for (const u of uses) {
-      if (u.name === "suggest_services") {
-        results.push({ type: "tool_result", tool_use_id: u.id, content: "OK" });
-      } else if (u.name === "save_lead") {
+      if (u.name === "save_lead") {
         const i = u.input ?? {};
         const ids: number[] = (i.service_ids ?? []).map((n: unknown) => parseInt(String(n))).filter((n: number) => names[String(n)]);
         const transcript = messages.slice(-12)
