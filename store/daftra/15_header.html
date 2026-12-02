@@ -14,11 +14,19 @@
     <script>try{if(localStorage.getItem("zy_lang")==="en"){document.documentElement.className+=" zy-pending";document.documentElement.lang="en";document.documentElement.dir="ltr";}}catch(e){}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== Zypro brand ===== */
 :root{--zy-navy:#34343F;--zy-navy2:#2C2C36;--zy-green:#18C894;--zy-green-text:#0B7A57;--zy-mint:#E3F8F0;--zy-ink:#141821;--zy-muted:#5B5E6B;--zy-line:#E4E6EA;--zy-soft:#F5F6F7}
 body,body *:not(i):not([class*="fa-"]){font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
+/* Arabic typography: no negative tracking, roomier lines, readable base size */
+body{font-size:16px;line-height:1.7}
+body *:not(i):not([class*="fa-"]){letter-spacing:0!important}
+h1,h2,.h1,.h2{line-height:1.4!important}
+h3,h4,h5,h6,.h3,.h4,.h5,.h6{line-height:1.5!important;font-weight:600!important}
+.product h6,.product .font-weight-bold,.zy-cat h6{font-weight:600!important}
+#main-content h1{font-weight:700}
+input,select,textarea,.form-control{font-size:16px}
 body{color:var(--zy-navy);background:#fff;overflow-x:clip}
 html{overflow-x:clip}
 a{color:var(--zy-green-text)}a:hover{color:#075C41}
@@ -41,7 +49,7 @@ body.zy-home #home-slider-section,#site-footer,.custom_content:has(#site-footer)
 .zy-nav{flex:1 1 auto}
 .zy-nav>ul{display:flex;flex-direction:row;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
 .zy-nav .dropdown-menu{position:absolute}
-.zy-nav a.nav-link{padding:10px 12px;border-radius:10px;color:#E3E4E8!important;font-weight:500;font-size:15px}
+.zy-nav a.nav-link{padding:10px 12px;border-radius:10px;color:#E3E4E8!important;font-weight:600;font-size:15px}
 .zy-nav a.nav-link:hover,.zy-nav a.nav-link:focus{background:rgba(255,255,255,.08);color:#fff!important}
 .zy-nav .dropdown-menu{border-radius:14px;border-color:var(--zy-line);box-shadow:0 12px 32px rgba(20,24,33,.18)}
 .zy-nav .dropdown-item{color:var(--zy-navy)}
@@ -147,7 +155,7 @@ body.zy-en .zy-fav-panel{transform:translateX(105%)}
 .zy-footer strong{color:#fff;font-size:16px}
 .zy-footer-copy{border-top:1px solid #44444F;padding-block:16px 24px;font-size:14px}
 /* sections */
-.zy-h2{font-size:28px;font-weight:700;margin:0;color:var(--zy-navy)}
+.zy-h2{font-size:28px;font-weight:600;line-height:1.4;margin:0;color:var(--zy-navy)}
 .zy-sub{color:var(--zy-muted);font-size:16px;margin:6px 0 0}
 .zy-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 26px;border-radius:14px;font-weight:700;font-size:16px;text-decoration:none!important;border:0;cursor:pointer}
 .zy-btn-green{background:var(--zy-green);color:var(--zy-ink)!important}.zy-btn-green:hover{background:#12b383}
@@ -183,7 +191,7 @@ body.zy-en .zy-wa{left:auto;right:20px}
 .zy-cardx{border:1px solid var(--zy-line);border-radius:20px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:10px;min-width:0}
 .zy-cardx:hover{border-color:#C9CED6;box-shadow:0 6px 20px rgba(20,24,33,.06)}
 .zy-cardx-link{display:block;color:var(--zy-navy)!important;text-decoration:none!important}
-.zy-cardx h3{font-size:15px;font-weight:700;line-height:1.5;margin:0;min-height:45px}
+.zy-cardx h3{font-size:15px;font-weight:600;line-height:1.5;margin:0;min-height:45px}
 .zy-cardx img.zy-logo-img,.zy-cardx .zy-tile{height:140px!important;margin-bottom:12px}
 .zy-cardx .zy-add{margin-top:auto;width:100%;height:42px;font-size:14px}
 .zy-skel span{display:block;border-radius:12px;background:linear-gradient(90deg,#F0F1F3,#F7F8F9,#F0F1F3);background-size:200% 100%;animation:zySk 1.2s infinite}
