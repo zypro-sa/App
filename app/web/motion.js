@@ -122,6 +122,7 @@
     }
     function caption(text, a) {
       if (!cfg.captions || !text || a <= 0) return;
+      text = String(text).replace(/[\u064B-\u0652\u0670]/g, ''); // التشكيل للنطق فقط
       setFont(30, 600);
       var lines = wrap(ctx, text, W - 2 * pad - 40 * s).slice(0, 3), lh = 30 * s * 1.5;
       var bh = lines.length * lh + 30 * s, by = H - 150 * s - bh;
