@@ -6,7 +6,7 @@
 //
 // الطلب: { topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
 //   service_ids: يُقرأ اسم الخدمة ووصفها من دفترة مباشرة (DAFTRA_API_KEY, DAFTRA_SUBDOMAIN)
-// الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[] }
+// الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[], icon, icons[] }
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -61,6 +61,8 @@ async function daftraServices(ids: number[]): Promise<{ id: number; name: string
   return out.filter((x): x is { id: number; name: string; description: string } => !!x);
 }
 
+const ICONS = ["document", "contract", "certificate", "verified", "stamp", "id_card", "passport", "family", "people", "worker", "handshake", "building", "factory", "oil", "construction", "store", "restaurant", "car", "truck", "health", "medical", "shield", "fire", "recycle", "food", "bank", "money", "receipt", "tax", "chart", "calendar", "clock", "globe", "gavel", "balance", "lightbulb", "rocket", "support", "laptop", "star", "bell", "announce", "checklist", "search", "location", "flag"];
+
 const KIND: Record<string, string> = {
   offer: "منشور ترويجي لخدمة أو مجموعة خدمات، يبرز الفائدة للعميل ويدعوه لطلب عرض سعر.",
   update: "تنبيه بتحديث نظامي أو إجرائي من جهة حكومية: ما الذي تغيّر، ومن يتأثر، وما المطلوب من المنشأة، ثم كيف تساعد Zypro. التزم بما ورد في الموضوع فقط ولا تضف تفاصيل نظامية غير مذكورة، وضع المصدر إن ذُكر.",
@@ -86,10 +88,12 @@ const tool = {
       cta: { type: "string", description: "دعوة قصيرة لاتخاذ إجراء، مثل: اطلب عرض سعرك الآن" },
       tag: { type: "string", description: "وسم صغير أعلى التصميم، مثل: خدمات مميزة أو تحديث نظامي" },
       source: { type: "string", description: "مصدر التحديث إن وُجد، وإلا فارغ" },
-      caption: { type: "string", description: "نص المنشور المرافق للصورة في وسائل التواصل (٣–٦ أسطر) مع دعوة واضحة ورابط المتجر" },
+      caption: { type: "string", description: "نص المنشور المرافق للصورة في وسائل التواصل (٣–٦ أسطر) مع دعوة واضحة والرابط www.zypro.sa" },
       hashtags: { type: "array", items: { type: "string" }, maxItems: 6 },
+      icon: { type: "string", enum: ICONS, description: "الأيقونة الرئيسية في التصميم، الأقرب لموضوع المنشور (مثل oil لأرامكو، construction للمقاولين، passport للجوازات، health للتأمين الطبي)" },
+      icons: { type: "array", items: { type: "string", enum: ICONS }, maxItems: 3, description: "ثلاث أيقونات صغيرة مختلفة تكمّل الفكرة حول الأيقونة الرئيسية" },
     },
-    required: ["headline", "subline", "bullets", "cta", "tag", "caption", "hashtags"],
+    required: ["headline", "subline", "bullets", "cta", "tag", "caption", "hashtags", "icon", "icons"],
   },
 };
 
@@ -125,7 +129,7 @@ Deno.serve(async (req) => {
 
   const system = `أنت كاتب محتوى تسويقي لشركة Zypro لخدمات وحلول الأعمال (الجبيل، المملكة العربية السعودية).
 الهوية: مهنية، واضحة، موثوقة، قريبة من أصحاب المنشآت. جمل قصيرة. بلا مبالغات أو وعود غير واقعية، وبلا رموز تعبيرية في العنوان.
-لا تذكر أسعارًا. الدعوة للإجراء تكون لطلب عرض سعر من المتجر zypro.daftra.com أو التواصل عبر واتساب 966545777785 أو 920002001.
+لا تذكر أسعارًا. الدعوة للإجراء تكون لطلب عرض سعر عبر موقعنا www.zypro.sa أو التواصل عبر واتساب 966545777785 أو 920002001.
 اكتب ${lang === "en" ? "بالإنجليزية" : "بالعربية الفصحى المبسطة"}.
 نوع المنشور: ${KIND[kind]}
 المقاس: ${FORMAT[format]}
@@ -180,5 +184,7 @@ Deno.serve(async (req) => {
     source: str(i.source, 120),
     caption: str(i.caption, 2000),
     hashtags: (Array.isArray(i.hashtags) ? i.hashtags : []).map((h: unknown) => str(h, 40).replace(/^#?/, "#").replace(/\s+/g, "_")).slice(0, 6),
+    icon: ICONS.includes(i.icon) ? i.icon : "",
+    icons: (Array.isArray(i.icons) ? i.icons : []).filter((k: string) => ICONS.includes(k) && k !== i.icon).slice(0, 3),
   });
 });
