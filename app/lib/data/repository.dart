@@ -423,6 +423,22 @@ class Repository {
   Future<void> completeFollowup(String id) =>
       _db.from('followups').update({'status': 'done'}).eq('id', id);
 
+  /// إنهاء متابعة بنتيجة، واختياريًا إنشاء المتابعة التالية
+  Future<void> finishFollowup(
+    String id, {
+    String? outcome,
+    String? nextTitle,
+    DateTime? nextDue,
+    FollowupDirection? nextDirection,
+  }) =>
+      _db.rpc('complete_followup', params: {
+        'p_id': id,
+        'p_outcome': outcome,
+        'p_next_title': nextTitle,
+        'p_next_due': nextDue == null ? null : _iso(nextDue),
+        'p_next_direction': nextDirection?.db,
+      });
+
   Future<void> snoozeFollowup(String id, Duration by) => _db.from('followups').update({
         'due_at': _iso(DateTime.now().add(by)),
       }).eq('id', id);
@@ -445,6 +461,29 @@ class Repository {
         'due_at': _iso(dueAt),
         if (counterpart != null && counterpart.isNotEmpty) 'counterpart': counterpart,
       });
+
+  /// إحالة طلب إلى متابعة لدى المسؤول عنه (أو شخص محدد)
+  Future<void> referRequestFollowup({
+    required String requestId,
+    required String title,
+    required DateTime dueAt,
+    required FollowupDirection direction,
+    String? counterpart,
+    String? ownerId,
+  }) =>
+      _db.rpc('refer_request_followup', params: {
+        'p_request': requestId,
+        'p_title': title,
+        'p_due': _iso(dueAt),
+        'p_direction': direction.db,
+        'p_counterpart': counterpart,
+        'p_owner': ownerId,
+      });
+
+  Future<List<RequestFollowup>> requestFollowups(String requestId) async {
+    final rows = await _db.rpc('request_followups', params: {'p_request': requestId}) as List;
+    return rows.map((r) => RequestFollowup.fromMap(Map<String, dynamic>.from(r as Map))).toList();
+  }
 
   // ---------------- الملاحظات ----------------
   Future<void> createNote(String content) =>
@@ -617,6 +656,10 @@ final clientDetailProvider = FutureProvider.family<ClientDetail, String>(
   (ref, id) => ref.watch(repositoryProvider).clientDetail(id),
 );
 
+final requestFollowupsProvider = FutureProvider.family<List<RequestFollowup>, String>(
+  (ref, id) => ref.watch(repositoryProvider).requestFollowups(id),
+);
+
 final teamProvider = FutureProvider<List<Profile>>(
   (ref) => ref.watch(repositoryProvider).team(),
 );
@@ -630,6 +673,7 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(doneTasksProvider);
   ref.invalidate(meetingsProvider);
   ref.invalidate(followupsProvider);
+  ref.invalidate(requestFollowupsProvider);
   ref.invalidate(clientsProvider);
   ref.invalidate(clientDetailProvider);
 }

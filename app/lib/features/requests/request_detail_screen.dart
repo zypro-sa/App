@@ -12,6 +12,7 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
+import 'refer_followup_sheet.dart';
 
 /// تفاصيل الطلب: البيانات، شروط الدفع، والخطوات (تمت / لم تتم)
 class RequestDetailScreen extends ConsumerWidget {
@@ -46,7 +47,9 @@ class RequestDetailScreen extends ConsumerWidget {
             PopupMenuButton<String>(
               tooltip: tr('خيارات'),
               onSelected: (v) async {
-                if (v == 'rename') {
+                if (v == 'followup') {
+                  await showReferFollowupSheet(context, d);
+                } else if (v == 'rename') {
                   final t = await promptText(context, tr('عنوان الطلب'), initial: d.item.title);
                   if (t != null) await update({'title': t});
                 } else if (v == 'delete') {
@@ -66,6 +69,7 @@ class RequestDetailScreen extends ConsumerWidget {
               },
               itemBuilder: (_) => [
                 if (canEdit) ...[
+                  PopupMenuItem(value: 'followup', child: Text(tr('إحالة إلى متابعة'))),
                   PopupMenuItem(value: 'rename', child: Text(tr('تعديل العنوان'))),
                   const PopupMenuDivider(),
                   for (final s in RequestStatus.values)
@@ -274,7 +278,9 @@ class _Body extends ConsumerWidget {
             ),
           ),
         ],
+        _LinkedQuotes(requestId: r.id),
         _LinkedInvoices(requestId: r.id, open: r.status.isOpen),
+        RequestFollowupsCard(requestId: r.id),
         const SizedBox(height: 18),
         _Steps(d: d, canEdit: canEdit),
       ],
@@ -397,6 +403,51 @@ class _Steps extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// عروض الأسعار المرتبطة بالطلب (تأتي من دفترة بالمزامنة)
+class _LinkedQuotes extends ConsumerWidget {
+  const _LinkedQuotes({required this.requestId});
+  final String requestId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(requestQuotesProvider(requestId)).valueOrNull ?? const <RequestQuote>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    final canFinance = ref.watch(profileProvider).valueOrNull?.can(Permissions.financeManage) ?? false;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: CardBox(
+        radius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('عرض السعر'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
+            const SizedBox(height: 6),
+            for (final q in list)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        [q.number, if (canFinance) moneyShort(q.amount), if (q.sentAt != null) relativeDay(q.sentAt!)].join(' · '),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    switch (q.status) {
+                      QuoteStatus.accepted => Pill.done(q.status.label),
+                      QuoteStatus.rejected || QuoteStatus.expired => Pill.neutral(q.status.label),
+                      _ => Pill.waiting(tr('بانتظار رد العميل')),
+                    },
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

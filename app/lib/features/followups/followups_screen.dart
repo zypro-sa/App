@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
@@ -7,6 +8,7 @@ import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../widgets/common.dart';
 import '../../core/i18n.dart';
+import 'complete_followup_sheet.dart';
 
 /// ٦ · المتابعات
 class FollowupsScreen extends ConsumerStatefulWidget {
@@ -47,11 +49,11 @@ class _FollowupsScreenState extends ConsumerState<FollowupsScreen> {
               segments: [
                 ButtonSegment(
                   value: FollowupDirection.promised,
-                  label: Text(tr('وعدتُ بها{0}', [promised != null ? ' $promised' : ''])),
+                  label: Text(tr('مطلوب منّا{0}', [promised != null ? ' $promised' : ''])),
                 ),
                 ButtonSegment(
                   value: FollowupDirection.waiting,
-                  label: Text(tr('أنتظرها{0}', [waiting != null ? ' $waiting' : ''])),
+                  label: Text(tr('ننتظره من غيرنا{0}', [waiting != null ? ' $waiting' : ''])),
                 ),
               ],
               selected: {_direction},
@@ -130,13 +132,23 @@ class _FollowupCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(f.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          if (f.relatedType == 'request' && f.relatedId != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+                onPressed: () => context.go('/requests/${f.relatedId}'),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(tr('فتح الطلب')),
+              ),
+            ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                  onPressed: () => _run(context, ref, () => repo.completeFollowup(f.id), tr('تمت المتابعة')),
+                  onPressed: () => showCompleteFollowupSheet(context, f),
                   child: Text(tr('تم')),
                 ),
               ),

@@ -225,6 +225,24 @@ class FinanceSummary {
   final num collectedThisMonth;
 }
 
+/// عرض سعر مرتبط بطلب (من دفترة غالبًا)
+class RequestQuote {
+  RequestQuote({required this.id, required this.number, required this.amount, required this.status, this.sentAt});
+  final String id;
+  final String number;
+  final num amount;
+  final QuoteStatus status;
+  final DateTime? sentAt;
+
+  factory RequestQuote.fromMap(Map<String, dynamic> m) => RequestQuote(
+        id: m['id'] as String,
+        number: m['number'] as String,
+        amount: (m['amount'] as num?) ?? 0,
+        status: QuoteStatus.values.firstWhere((s) => s.db == m['status'], orElse: () => QuoteStatus.sent),
+        sentAt: m['sent_at'] == null ? null : DateTime.tryParse(m['sent_at'] as String),
+      );
+}
+
 enum QuoteStatus {
   draft('draft', 'مسودة'),
   sent('sent', 'مُرسل'),
