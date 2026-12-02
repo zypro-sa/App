@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
 
   const azure = async (t: string): Promise<string> => {
     const locale = lang === "en" ? "en-US" : "ar-SA";
-    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${AZURE_VOICES[lang][gender]}"><prosody rate="${lang === "en" ? "0%" : "-4%"}">${xml(t)}</prosody></voice></speak>`;
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${AZURE_VOICES[lang][gender]}"><prosody rate="${lang === "en" ? "0%" : "-2%"}">${xml(t)}</prosody></voice></speak>`;
     const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
       method: "POST",
       headers: {
