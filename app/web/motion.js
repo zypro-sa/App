@@ -316,7 +316,9 @@
         var dest = ac.createMediaStreamDestination();
         var mix = ac.createGain(); mix.gain.value = 1; mix.connect(dest);
         var snd = new Sound(ac, mix);
-        var stream = canvas.captureStream(30);
+        // نلتقط كل إطار صراحةً (requestFrame) حتى لا يعتمد التسجيل على رسم الشاشة؛ وإلا 30 إطارًا/ث
+        var stream = canvas.captureStream(0), vtrack = stream.getVideoTracks()[0];
+        if (!vtrack || typeof vtrack.requestFrame !== 'function') { stream = canvas.captureStream(30); vtrack = null; }
         dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
         var types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
         var mime = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
@@ -369,6 +371,7 @@
             if (cancelled) return;
             var T = ac.currentTime - t0;
             R.draw(Math.max(0, Math.min(T, R.total - 0.001)));
+            if (vtrack) { try { vtrack.requestFrame(); } catch (e) {} }
             // مؤقّت بدل requestAnimationFrame: يستمر حتى لو أُخفيت الصفحة فلا يتعلّق التسجيل
             if (T < R.total + 0.25) { setTimeout(frame, 1000 / 30); }
             else { try { rec.stop(); } catch (e) {} }
