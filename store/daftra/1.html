@@ -5,21 +5,22 @@
       <h1 style="margin:0;font-size:clamp(30px,4vw,46px);line-height:1.3;font-weight:700;color:#fff">كل ما تحتاجه منشأتك من تسجيل وتصنيف وشهادات، في مكان واحد</h1>
       <p style="margin:0;font-size:18px;line-height:1.8;color:#D6D8DE;max-width:560px">اختر الخدمات التي تحتاجها، أضف تفاصيل طلبك، ويصلك عرض سعر مخصص من فريق Zypro.</p>
       <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">
-        <a href="#home-featured-products-section" class="zy-btn zy-btn-green">تصفح الخدمات</a>
+        <a href="#zy-home-rows" class="zy-btn zy-btn-green">تصفح الخدمات</a>
         <a href="#" class="zy-btn zy-btn-ghost zy-wa-link"><i class="fab fa-whatsapp" aria-hidden="true"></i> تواصل واتساب</a>
       </div>
     </div>
     <div style="flex:1 1 340px;min-width:0;background:#2C2C36;border:1px solid #44444F;border-radius:24px;padding:26px;display:flex;flex-direction:column;gap:18px">
       <span style="font-size:15px;font-weight:600;color:#D6D8DE">كيف تطلب خدمتك</span>
-      <div style="display:flex;gap:14px;align-items:flex-start"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:#18C894;color:#141821;font-weight:700;display:flex;align-items:center;justify-content:center">١</span><div><strong style="font-size:17px;display:block">اختر الخدمات</strong><span style="font-size:14px;color:#B9BCC6">أضف خدمة أو أكثر إلى سلة الطلب</span></div></div>
-      <div style="display:flex;gap:14px;align-items:flex-start"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:#18C894;color:#141821;font-weight:700;display:flex;align-items:center;justify-content:center">٢</span><div><strong style="font-size:17px;display:block">اكتب التفاصيل</strong><span style="font-size:14px;color:#B9BCC6">ملاحظاتك لكل خدمة وبيانات التواصل</span></div></div>
-      <div style="display:flex;gap:14px;align-items:flex-start"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:#18C894;color:#141821;font-weight:700;display:flex;align-items:center;justify-content:center">٣</span><div><strong style="font-size:17px;display:block">استلم عرض السعر</strong><span style="font-size:14px;color:#B9BCC6">نراجع طلبك ونرسل لك العرض</span></div></div>
+      <div style="display:flex;gap:14px;align-items:flex-start"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:#18C894;color:#141821;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><div><strong style="font-size:17px;display:block">اختر الخدمات</strong><span style="font-size:14px;color:#B9BCC6">أضف خدمة أو أكثر إلى سلة الطلب</span></div></div>
+      <div style="display:flex;gap:14px;align-items:flex-start"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:#18C894;color:#141821;font-weight:700;display:flex;align-items:center;justify-content:center">2</span><div><strong style="font-size:17px;display:block">اكتب التفاصيل</strong><span style="font-size:14px;color:#B9BCC6">ملاحظاتك لكل خدمة وبيانات التواصل</span></div></div>
+      <div style="display:flex;gap:14px;align-items:flex-start"><span style="width:40px;height:40px;flex:none;border-radius:12px;background:#18C894;color:#141821;font-weight:700;display:flex;align-items:center;justify-content:center">3</span><div><strong style="font-size:17px;display:block">استلم عرض السعر</strong><span style="font-size:14px;color:#B9BCC6">نراجع طلبك ونرسل لك العرض</span></div></div>
     </div>
   </div>
 </section>
 {{gallery:Media.listing(1)}}
 {{category:Category.get_product_categories()}}
-{{featured_products:Product.getFeatured()}}
+<div class="zy-wrap" id="zy-finder-home" style="padding-block:8px 8px"></div>
+<div class="zy-wrap" id="zy-home-rows"></div>
 <section style="background:#F5F6F7;margin-top:24px">
   <div class="zy-wrap" style="padding-block:56px;display:flex;flex-direction:column;gap:24px">
     <h2 class="zy-h2">لماذا Zypro</h2>
@@ -29,6 +30,38 @@
       <div style="background:#fff;border-radius:20px;padding:22px"><strong style="font-size:18px;display:block;margin-bottom:6px">السرعة</strong><span style="color:#5B5E6B;line-height:1.7">ننجز في الوقت المناسب وبكفاءة عالية، مع متابعة دقيقة لكل خطوة.</span></div>
       <div style="background:#fff;border-radius:20px;padding:22px"><strong style="font-size:18px;display:block;margin-bottom:6px">حلول تناسبك</strong><span style="color:#5B5E6B;line-height:1.7">حلول مخصصة لجميع أحجام المنشآت، ودعم تشغيلي كامل تحت منصة واحدة.</span></div>
     </div>
+  </div>
+</section>
+<section class="zy-wrap zy-clients" aria-labelledby="zy-clients-h">
+  <h2 class="zy-h2" id="zy-clients-h">يثق بنا</h2>
+  <p class="zy-sub">منشآت نفخر بخدمتها في مختلف القطاعات</p>
+  <ul class="zy-clients-top">
+    <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/expertise.png" alt="Expertise" decoding="async"></li>
+    <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/almuzain.png" alt="Almuzain Gulf" decoding="async"></li>
+    <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/united.png" alt="United" decoding="async"></li>
+    <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/ras.png" alt="RAS Ambition" class="sq" decoding="async"></li>
+  </ul>
+  <div class="zy-marquee">
+    <ul>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/amg.png" alt="AMG Global" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/timco.png" alt="TIMCO" class="sq" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/nexus.png" alt="Nexus Middle East Contracting" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/kic.png" alt="Akio Kuno Contracting (KIC)" class="sq" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/powertech.png" alt="Power Integrated" class="sq" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/bgo.png" alt="Best Gulf Overseas" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/jmc.png" alt="Jubail Medicare" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/sst.png" alt="SST" decoding="async"></li>
+      <li><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/barakah.png" alt="Barakah WonderKids International School" class="sq" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/amg.png" alt="" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/timco.png" alt="" class="sq" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/nexus.png" alt="" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/kic.png" alt="" class="sq" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/powertech.png" alt="" class="sq" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/bgo.png" alt="" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/jmc.png" alt="" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/sst.png" alt="" decoding="async"></li>
+      <li class="dup" aria-hidden="true"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@ed85ae744fca03da381ff9dab25151e7c3c24065/store/daftra/assets/clients/barakah.png" alt="" class="sq" decoding="async"></li>
+    </ul>
   </div>
 </section>
 <section class="zy-wrap" style="padding-block:56px 8px">
