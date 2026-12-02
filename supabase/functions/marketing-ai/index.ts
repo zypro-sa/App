@@ -64,7 +64,7 @@ async function daftraServices(ids: number[]): Promise<{ id: number; name: string
 const ICONS = ["document", "contract", "certificate", "verified", "stamp", "id_card", "passport", "family", "people", "worker", "handshake", "building", "factory", "oil", "construction", "store", "restaurant", "car", "truck", "health", "medical", "shield", "fire", "recycle", "food", "bank", "money", "receipt", "tax", "chart", "calendar", "clock", "globe", "gavel", "balance", "lightbulb", "rocket", "support", "laptop", "star", "bell", "announce", "checklist", "search", "location", "flag"];
 
 const KIND: Record<string, string> = {
-  offer: "منشور ترويجي لخدمة أو مجموعة خدمات، يبرز الفائدة للعميل ويدعوه لطلب عرض سعر.",
+  offer: "منشور ترويجي لخدمة أو مجموعة خدمات، يبرز الفائدة للعميل ويدعوه لطلب الخدمة.",
   update: "تنبيه بتحديث نظامي أو إجرائي من جهة حكومية: ما الذي تغيّر، ومن يتأثر، وما المطلوب من المنشأة، ثم كيف تساعد Zypro. التزم بما ورد في الموضوع فقط ولا تضف تفاصيل نظامية غير مذكورة، وضع المصدر إن ذُكر.",
   tip: "نصيحة أو معلومة مفيدة قصيرة لأصحاب المنشآت، بنبرة تثقيفية، مع ربط خفيف بخدمة مناسبة.",
   general: "منشور عام للعلامة: مناسبة، تهنئة، أو تعريف بالشركة.",
@@ -85,7 +85,7 @@ const tool = {
       headline: { type: "string", description: "العنوان الرئيسي على الصورة" },
       subline: { type: "string", description: "سطر فرعي يوضح العنوان" },
       bullets: { type: "array", items: { type: "string" }, maxItems: 4, description: "نقاط قصيرة (٢–٥ كلمات)" },
-      cta: { type: "string", description: "دعوة قصيرة لاتخاذ إجراء، مثل: اطلب عرض سعرك الآن" },
+      cta: { type: "string", description: "الدعوة لاتخاذ إجراء. الافتراضي: «اطلب الخدمة الآن» (بالإنجليزية: Request the service now)، ويمكن تعديلها قليلًا حسب نوع المنشور" },
       tag: { type: "string", description: "وسم صغير أعلى التصميم، مثل: خدمات مميزة أو تحديث نظامي" },
       source: { type: "string", description: "مصدر التحديث إن وُجد، وإلا فارغ" },
       caption: { type: "string", description: "نص المنشور المرافق للصورة في وسائل التواصل (٣–٦ أسطر) مع دعوة واضحة والرابط www.zypro.sa" },
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
 
   const system = `أنت كاتب محتوى تسويقي لشركة Zypro لخدمات وحلول الأعمال (الجبيل، المملكة العربية السعودية).
 الهوية: مهنية، واضحة، موثوقة، قريبة من أصحاب المنشآت. جمل قصيرة. بلا مبالغات أو وعود غير واقعية، وبلا رموز تعبيرية في العنوان.
-لا تذكر أسعارًا. الدعوة للإجراء تكون لطلب عرض سعر عبر موقعنا www.zypro.sa أو التواصل عبر واتساب 966545777785 أو 920002001.
+لا تذكر أسعارًا. الدعوة للإجراء تكون «اطلب الخدمة الآن» عبر موقعنا www.zypro.sa أو التواصل عبر واتساب 966545777785 أو 920002001.
 اكتب ${lang === "en" ? "بالإنجليزية" : "بالعربية الفصحى المبسطة"}.
 نوع المنشور: ${KIND[kind]}
 المقاس: ${FORMAT[format]}

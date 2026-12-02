@@ -1459,7 +1459,7 @@ const Map<String, String> enStrings = {
   'العنوان الرئيسي': 'Headline',
   'السطر الفرعي': 'Subline',
   'نقطة {0}': 'Point {0}',
-  'الدعوة (مثل: اطلب عرض سعرك الآن)': 'Call to action (e.g. Request your quote)',
+  'الدعوة (مثل: اطلب الخدمة الآن)': 'Call to action (e.g. Request the service now)',
   'المصدر': 'Source',
   'نص المنشور': 'Post text',
   'نُسخ النص': 'Text copied',
