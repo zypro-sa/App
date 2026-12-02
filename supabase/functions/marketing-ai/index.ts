@@ -11,6 +11,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
+const FALLBACK = Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
 const CATALOG_URL = Deno.env.get("CHAT_CATALOG_URL") ??
   "https://cdn.jsdelivr.net/gh/zypro-sa/App@1ed99cfb732b21cb81e249c0cb7f25dea5d1faa2/store/daftra/i18n/chat_catalog.txt";
 
@@ -143,18 +144,27 @@ Deno.serve(async (req) => {
   const user = `الموضوع: ${topic || "ترويج الخدمات المختارة"}` + svc +
     (current ? `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}` : "");
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const call = (model: string) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 1200, system: sys, tools: [tool],
+      model, max_tokens: 1500, system: sys, tools: [tool],
       tool_choice: { type: "tool", name: "post" },
       messages: [{ role: "user", content: user }],
     }),
   });
+  // إن رُفض النموذج المفضّل (غير متاح للحساب مثلًا) نستخدم النموذج الذي يعمل به مساعد المتجر
+  let r = await call(MODEL);
+  let detail = "";
+  if (!r.ok && FALLBACK !== MODEL && [400, 403, 404].includes(r.status)) {
+    detail = `${MODEL}: ${r.status} ${(await r.text()).slice(0, 300)}`;
+    console.error("anthropic primary", detail);
+    r = await call(FALLBACK);
+  }
   if (!r.ok) {
-    console.error("anthropic", r.status, (await r.text()).slice(0, 500));
-    return json({ error: "ai" }, 502);
+    const t = (await r.text()).slice(0, 500);
+    console.error("anthropic", r.status, t);
+    return json({ error: "ai", status: r.status, detail: (detail ? detail + " | " : "") + t.slice(0, 300) }, 502);
   }
   const out = await r.json();
   // deno-lint-ignore no-explicit-any
