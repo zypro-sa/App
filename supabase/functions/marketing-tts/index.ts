@@ -1,5 +1,5 @@
 // التعليق الصوتي لفيديو التسويق.
-// يُنشر على Supabase باسم: marketing-tts — مع إيقاف «Verify JWT» في البوابة (التحقق من المالك داخل الدالة).
+// يُنشر على Supabase باسم: marketing-tts — مع إيقاف «Verify JWT» في البوابة (التحقق من صلاحية التسويق داخل الدالة).
 //
 // المزوّد (أيّهما أُضيفت مفاتيحه أولًا، والأولوية لـ Azure):
 //   Microsoft Azure Speech: AZURE_SPEECH_KEY · AZURE_SPEECH_REGION (مثل uaenorth)
@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
-  const { data: owner, error: oerr } = await db.rpc("is_owner");
+  const { data: owner, error: oerr } = await db.rpc("has_perm", { p: "marketing.add" });
   if (oerr || owner !== true) return json({ error: "forbidden" }, 403);
 
   const azKey = Deno.env.get("AZURE_SPEECH_KEY"), region = (Deno.env.get("AZURE_SPEECH_REGION") ?? "").trim();

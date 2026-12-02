@@ -1,5 +1,5 @@
 // مساعد التسويق: يكتب محتوى منشور (عنوان، سطر فرعي، نقاط، دعوة، نص المنشور، وسوم) بهوية Zypro.
-// يُنشر على Supabase باسم: marketing-ai  — مع تفعيل «Verify JWT» (للمالك فقط من داخل التطبيق).
+// يُنشر على Supabase باسم: marketing-ai  — مع تفعيل «Verify JWT» (لمن يملك صلاحية «إنشاء» في التسويق).
 //
 // الأسرار: ANTHROPIC_API_KEY (مطلوب) · MARKETING_MODEL (اختياري، الافتراضي claude-sonnet-5-5)
 //          CHAT_CATALOG_URL (اختياري، نفس دليل الخدمات الذي يستخدمه مساعد المتجر)
@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: auth } },
     auth: { persistSession: false },
   });
-  const { data: owner, error: oerr } = await db.rpc("is_owner");
+  const { data: owner, error: oerr } = await db.rpc("has_perm", { p: "marketing.add" });
   if (oerr || owner !== true) return json({ error: "forbidden" }, 403);
 
   // deno-lint-ignore no-explicit-any

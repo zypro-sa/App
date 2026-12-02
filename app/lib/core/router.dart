@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/repository.dart' show profileProvider;
 import '../data/section_models.dart';
+import 'permissions.dart';
 import '../features/account/account_screen.dart';
 import '../features/daftra/daftra_screen.dart';
 import '../features/auth/lock_screen.dart';
@@ -237,6 +240,17 @@ class AppShell extends StatelessWidget {
       // زر + حسب الشاشة: «منشور جديد» في التسويق، «ملاحظة جديدة» في الملاحظات، ويختفي داخل محرر المنشور
       floatingActionButton: path.startsWith('/more/marketing/')
           ? null
+          : path == '/more/marketing'
+          ? Consumer(builder: (context, ref, _) {
+              final can = ref.watch(profileProvider).valueOrNull?.can(Permissions.marketingAdd) ?? false;
+              return can
+                  ? FloatingActionButton(
+                      tooltip: tr('منشور جديد'),
+                      onPressed: () => context.push('/more/marketing/new'),
+                      child: const Icon(Icons.add, size: 28),
+                    )
+                  : const SizedBox.shrink();
+            })
           : FloatingActionButton(
               tooltip: switch (path) {
                 '/more/marketing' => tr('منشور جديد'),
