@@ -333,7 +333,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
       + '<button type="submit" aria-label="' + t("إرسال") + '"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>'
       + '<p class="zy-ai-note">' + t("مساعد آلي بالذكاء الاصطناعي وقد يخطئ. للتأكيد") + ' <a class="zy-wa-link" href="' + waUrl(waText()) + '" target="_blank" rel="noopener">' + t("تواصل معنا عبر واتساب") + "</a></p>";
     document.body.appendChild(btn); document.body.appendChild(box);
-    var log = box.querySelector(".zy-ai-log"), form = box.querySelector("form"), ta = form.querySelector("textarea"), send = form.querySelector("button[type=submit]");
+    var log = box.querySelector(".zy-ai-log"), form = box.querySelector(".zy-ai-form"), ta = form.querySelector("textarea"), send = form.querySelector("button[type=submit]");
 
     function md(txt) {
       var lines = esc(txt).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split(/\n/), out = "", inList = false;
@@ -476,7 +476,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
       var tc = document.getElementById("totalCart"); if (tc) tc.textContent = left || "";
       if (!left) location.reload();
     });
-    var form = box.querySelector("form"), err = box.querySelector(".zy-err"), btn = form.querySelector("button[type=submit]");
+    var form = box.querySelector(".zy-ai-form"), err = box.querySelector(".zy-err"), btn = form.querySelector("button[type=submit]");
     form.addEventListener("submit", function (e) {
       e.preventDefault(); err.textContent = "";
       var f = form.elements, phone = f.phone.value.replace(/\D/g, "");
