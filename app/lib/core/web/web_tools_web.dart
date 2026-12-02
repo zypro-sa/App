@@ -3,6 +3,26 @@ import 'dart:js_interop';
 @JS('zyproDownload')
 external void _download(JSString name, JSString text, JSString mime);
 
+@JS('zyproDownloadUrl')
+external void _downloadUrl(JSString name, JSString dataUrl);
+
+@JS('zyproShareFile')
+external JSPromise<JSString> _shareFile(JSString name, JSString dataUrl, JSString text);
+
+void downloadUrl(String name, String dataUrl) {
+  try {
+    _downloadUrl(name.toJS, dataUrl.toJS);
+  } catch (_) {}
+}
+
+Future<String> shareFile(String name, String dataUrl, String text) async {
+  try {
+    return (await _shareFile(name.toJS, dataUrl.toJS, text.toJS).toDart).toDart;
+  } catch (_) {
+    return 'failed';
+  }
+}
+
 @JS('zyproShare')
 external JSPromise<JSString> _share(JSString title, JSString text);
 

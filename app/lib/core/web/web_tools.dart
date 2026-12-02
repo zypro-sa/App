@@ -4,6 +4,12 @@ import 'web_tools_stub.dart' if (dart.library.js_interop) 'web_tools_web.dart' a
 void downloadText(String name, String text, {String mime = 'text/csv;charset=utf-8'}) =>
     impl.download(name, text, mime);
 
+/// تنزيل ملف من data URL (صورة PNG مثلًا).
+void downloadDataUrl(String name, String dataUrl) => impl.downloadUrl(name, dataUrl);
+
+/// مشاركة صورة عبر نافذة المشاركة في الجوال، أو تنزيلها إن لم تتوفر. يعيد shared | downloaded | cancelled | failed.
+Future<String> shareImage(String name, String dataUrl, String text) => impl.shareFile(name, dataUrl, text);
+
 /// مشاركة نص عبر نافذة المشاركة، أو نسخه إن لم تتوفر. يعيد shared | copied | cancelled | failed.
 Future<String> shareText(String title, String text) => impl.share(title, text);
 
