@@ -24,7 +24,7 @@
     ]).then(function () { return new Promise(function (r) { setTimeout(r, 150); }); });
   }
   function loadImage(src) {
-    return new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = src; });
+    return new Promise(function (res) { var i = new Image(); i.crossOrigin = 'anonymous'; i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = src; });
   }
   function b64ToBuf(b64) { var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
 
@@ -354,14 +354,10 @@
           if (cfg.music) snd.music(t0, R.total);
           cfg.scenes.forEach(function (sc, i) {
             var at = t0 + R.starts[i];
+            // المؤثرات: الضربة العميقة في الافتتاح، ونفس العائلة الصوتية عند الدعوة فقط
             if (cfg.sfx !== false) {
-              if (i === 0) snd.boom(at); else snd.whoosh(at);
-              if (sc.k === 'hook' || sc.k === 'title') { snd.pop(at + .45); snd.sparkle(at + .65); }
-              if (sc.k === 'title') snd.hit(at + .15);
-              if (sc.k === 'cta') { snd.boom(at + .25); snd.chime(at + .35); snd.sparkle(at + .9); }
-              if (sc.k === 'logo') { snd.sparkle(at + .3); snd.chime(at + .5); }
-              if (sc.k === 'list') { var n = (sc.items || []).length, span = Math.max(.5, durs[i] - 1.1); for (var j = 0; j < n; j++) { var tj = at + .5 + j * span / n; snd.whoosh(tj); snd.ding(tj + .12); } }
-              if (cfg.scenes[i + 1] && cfg.scenes[i + 1].k === 'cta') snd.riser(at + Math.max(0, durs[i] - .9), .9);
+              if (i === 0) snd.boom(at);
+              if (sc.k === 'cta') snd.boom(at + .25);
             }
             if (bufs[i]) { var src = ac.createBufferSource(); src.buffer = bufs[i]; var g = ac.createGain(); g.gain.value = 1.1; src.connect(g).connect(mix); src.start(at + .25); }
           });

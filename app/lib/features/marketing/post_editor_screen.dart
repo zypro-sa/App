@@ -226,7 +226,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       showSnack(context, tr('إنشاء الفيديو متاح من التطبيق على المتصفح'));
       return;
     }
-    var voice = 'male', music = true, sfx = true, story = p.format != PostFormat.square;
+    var voice = 'male', music = false, sfx = true, story = p.format != PostFormat.square;
     final go = await showFormSheet<bool>(
       context,
       StatefulBuilder(
@@ -253,7 +253,6 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
               selected: {story},
               onSelectionChanged: (v) => setSheet(() => story = v.first),
             ),
-            SwitchListTile(contentPadding: EdgeInsets.zero, value: music, onChanged: (v) => setSheet(() => music = v), title: Text(tr('موسيقى خلفية'))),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: sfx, onChanged: (v) => setSheet(() => sfx = v), title: Text(tr('مؤثرات صوتية'))),
             Text(tr('يستغرق الإنتاج قدر مدة المقطع تقريبًا (١٥–٢٥ ثانية). أبقِ الشاشة مفتوحة حتى يكتمل.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
