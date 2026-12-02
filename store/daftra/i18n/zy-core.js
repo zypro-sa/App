@@ -140,7 +140,7 @@
     var f = document.createElement("footer");
     f.className = "zy-footer";
     f.innerHTML = '<div class="zy-wrap zy-footer-grid">'
-      + '<div style="flex-basis:300px"><img src="https://app.zypro.sa/icons/zypro_wordmark.png" alt="Zypro" style="height:40px;width:auto;align-self:flex-start;filter:brightness(0) invert(1)">'
+      + '<div style="flex-basis:300px"><img src="https://cdn.jsdelivr.net/gh/zypro-sa/App@a89e3e0e555f1e6a131f665138b5f8b22f55470d/store/daftra/assets/zypro_wordmark_light.png" alt="Zypro" style="height:40px;width:auto;align-self:flex-start">'
       + '<span style="line-height:1.8">' + esc(t("Zypro لخدمات وحلول الأعمال، منشأة سعودية متخصصة في حلول متكاملة لدعم نمو الشركات وامتثالها: المعاملات الحكومية، الموارد البشرية، التأمينات، الامتثال، والاستشارات.")) + "</span></div>"
       + "<div><strong>" + t("روابط") + '</strong><a href="/home">' + t("الرئيسية") + '</a><a href="/contents/products_list">' + t("كل الخدمات") + '</a><a href="' + Z.quotePage + '">' + t("طلب عرض سعر") + '</a><a href="/contents/process_content/contact_us">' + t("تواصل معنا") + "</a></div>"
       + "<div><strong>" + t("تواصل معنا") + '</strong><a href="tel:920002001" dir="ltr" style="align-self:flex-start">920002001</a><a href="mailto:info@zypro.sa" dir="ltr" style="align-self:flex-start">info@zypro.sa</a>'
