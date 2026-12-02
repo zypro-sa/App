@@ -379,7 +379,14 @@
           // الإطارات بإيقاع الشاشة (requestAnimationFrame) لنعومة الحركة، وبمؤقّت فقط إن أُخفيت الصفحة
           // حتى لا يتعلّق التسجيل. نلتقط إطارًا كل ١/٣٠ ث بالضبط حسب ساعة الصوت.
           var lastCap = -1, FPS = 30;
-          function next() { if (document.hidden) setTimeout(frame, 1000 / FPS); else requestAnimationFrame(frame); }
+          // rAF للنعومة، ومؤقّت احتياطي إن تأخّر rAF (لوحة مخفية أو جهاز مشغول)؛ أيّهما يسبق ينفّذ الإطار
+          var pending = false;
+          function next() {
+            if (pending) return; pending = true;
+            var go = function () { if (!pending) return; pending = false; frame(); };
+            if (!document.hidden) requestAnimationFrame(go);
+            setTimeout(go, 1000 / FPS + 4);
+          }
           function frame() {
             if (cancelled) return;
             var T = ac.currentTime - t0;
