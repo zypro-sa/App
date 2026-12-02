@@ -129,7 +129,7 @@ window.ZYD={"icons":{"doc":"<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10
     if (!u || u.querySelector(".zy-lang")) return;
     var b = document.createElement("button");
     b.type = "button"; b.className = "zy-lang"; b.lang = EN ? "ar" : "en";
-    b.textContent = EN ? "العربية" : "English";
+    b.innerHTML = EN ? '<span class="zy-lf">العربية</span><span class="zy-ls">ع</span>' : '<span class="zy-lf">English</span><span class="zy-ls">EN</span>';
     b.setAttribute("aria-label", EN ? "التبديل إلى العربية" : "Switch to English");
     b.addEventListener("click", function () { try { localStorage.setItem(LS, EN ? "ar" : "en"); } catch (e) {} location.reload(); });
     u.insertBefore(b, u.firstChild);

@@ -99,6 +99,16 @@ body.zy-home #home-slider-section,#site-footer,.custom_content:has(#site-footer)
   .zy-search{order:10;flex:1 1 100%;display:none}
   #mainNav.show~#mainSearch,#mainNav.collapsing~#mainSearch{display:flex}
 }
+.zy-ls{display:none}
+@media (max-width:480px){
+  .zy-bar{gap:6px}
+  .zy-logo img{height:26px;width:auto}
+  .zy-lf{display:none}.zy-ls{display:inline}
+  .zy-lang{height:40px;min-width:40px;padding:0 8px}
+  .zy-fav-btn{height:40px;min-width:40px;padding:0 6px;font-size:16px}
+  .zy-quote-btn{height:40px;padding:0 10px!important}
+  .zy-menu-toggle{width:40px;height:40px}
+}
 /* sidebar cart → quote basket */
 #site-sidebar{z-index:1060!important}body.sidebar-active .zy-wa{display:none}
 #totalCart.zy-count{position:static!important;transform:none!important;top:auto!important;right:auto!important;left:auto!important;margin:0!important}
