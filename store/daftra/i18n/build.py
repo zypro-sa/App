@@ -99,6 +99,7 @@ UI = {
  "اكتب لنا وضع منشأتك ونقترح عليك الخدمات المناسبة.": "Tell us about your business and we'll recommend the right services.",
  "تحدث معنا عبر واتساب": "Talk to us on WhatsApp",
  # cards & lists
+ "يثق بنا": "Trusted by", "منشآت نفخر بخدمتها في مختلف القطاعات": "Companies we are proud to serve across sectors",
  "أضف للسلة": "Add to basket", "التفاصيل": "Details", "السلة": "Basket", "في السلة": "In basket",
  "المفضلة": "Favorites", "أضف للمفضلة": "Add to favorites", "في المفضلة": "In favorites", "حذف من المفضلة": "Remove from favorites",
  "أُضيفت إلى المفضلة": "Added to favorites", "أُزيلت من المفضلة": "Removed from favorites", "إغلاق": "Close",
