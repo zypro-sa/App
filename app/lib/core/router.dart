@@ -37,6 +37,8 @@ import '../features/quick_add/quick_add_sheet.dart';
 import '../features/requests/request_detail_screen.dart';
 import '../features/requests/requests_screen.dart';
 import '../features/tasks/tasks_screen.dart';
+import '../features/marketing/marketing_screen.dart';
+import '../features/marketing/post_editor_screen.dart';
 import 'i18n.dart';
 
 /// يصبح true عند فتح رابط استعادة كلمة المرور.
@@ -138,6 +140,13 @@ final appRouter = GoRouter(
               GoRoute(path: 'account', builder: (_, __) => const AccountScreen()),
               GoRoute(path: 'notifications', builder: (_, __) => const NotificationSettingsScreen()),
               GoRoute(path: 'notes', builder: (_, __) => const NotesScreen()),
+              GoRoute(
+                path: 'marketing',
+                builder: (_, __) => const MarketingScreen(),
+                routes: [
+                  GoRoute(path: ':id', builder: (_, s) => PostEditorScreen(postId: s.pathParameters['id']!)),
+                ],
+              ),
               GoRoute(
                 path: 'reports',
                 builder: (_, s) => ReportsScreen(initialTab: s.uri.queryParameters['tab']),

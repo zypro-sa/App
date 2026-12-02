@@ -1,0 +1,493 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/i18n.dart';
+import '../../core/theme.dart';
+import '../../core/web/web_tools.dart';
+import '../../widgets/common.dart';
+import '../../widgets/forms.dart';
+import 'marketing_data.dart';
+import 'post_art.dart';
+
+/// تصميم منشور: الموضوع ← كتابة بالذكاء الاصطناعي ← معاينة وتعديل ← تنزيل/مشاركة ← اعتماد وجدولة
+class PostEditorScreen extends ConsumerStatefulWidget {
+  const PostEditorScreen({super.key, required this.postId});
+  final String postId; // 'new' أو المعرّف
+
+  @override
+  ConsumerState<PostEditorScreen> createState() => _PostEditorScreenState();
+}
+
+class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
+  MarketingPost? _p;
+  final _artKey = GlobalKey();
+  final _topic = TextEditingController();
+  final _title = TextEditingController();
+  final _tag = TextEditingController();
+  final _headline = TextEditingController();
+  final _subline = TextEditingController();
+  final _cta = TextEditingController();
+  final _source = TextEditingController();
+  final _caption = TextEditingController();
+  final _hashtags = TextEditingController();
+  final _bullets = List.generate(4, (_) => TextEditingController());
+  bool _writing = false;
+  bool _saving = false;
+  bool _dirty = false;
+
+  @override
+  void dispose() {
+    for (final c in [_topic, _title, _tag, _headline, _subline, _cta, _source, _caption, _hashtags, ..._bullets]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _load(MarketingPost p) {
+    _p = p;
+    _title.text = p.title;
+    _fillContent(p.content);
+    _caption.text = p.caption;
+    _hashtags.text = p.hashtags.join(' ');
+  }
+
+  void _fillContent(PostContent c) {
+    _tag.text = c.tag;
+    _headline.text = c.headline;
+    _subline.text = c.subline;
+    _cta.text = c.cta;
+    _source.text = c.source;
+    for (var i = 0; i < 4; i++) {
+      _bullets[i].text = i < c.bullets.length ? c.bullets[i] : '';
+    }
+  }
+
+  /// يقرأ الحقول إلى الكائن (تُستدعى قبل المعاينة والحفظ)
+  void _sync() {
+    final p = _p!;
+    p.title = _title.text;
+    p.content = PostContent(
+      tag: _tag.text,
+      headline: _headline.text,
+      subline: _subline.text,
+      cta: _cta.text,
+      source: _source.text,
+      bullets: _bullets.map((c) => c.text).where((t) => t.trim().isNotEmpty).toList(),
+    );
+    p.caption = _caption.text;
+    p.hashtags = _hashtags.text
+        .split(RegExp(r'[\s,،]+'))
+        .map((h) => h.trim())
+        .where((h) => h.isNotEmpty)
+        .map((h) => h.startsWith('#') ? h : '#$h')
+        .toList();
+  }
+
+  void _changed() => setState(() {
+        _sync();
+        _dirty = true;
+      });
+
+  Future<void> _write() async {
+    final topic = _topic.text.trim().isNotEmpty ? _topic.text.trim() : _headline.text.trim();
+    if (topic.length < 3) {
+      showSnack(context, tr('اكتب موضوع المنشور أولًا'));
+      return;
+    }
+    _sync();
+    setState(() => _writing = true);
+    try {
+      final r = await ref.read(marketingRepoProvider).write(
+            topic: topic,
+            kind: _p!.kind,
+            lang: _p!.lang,
+            format: _p!.format,
+            current: _topic.text.trim().isEmpty ? _p!.content : null,
+          );
+      if (!mounted) return;
+      setState(() {
+        _fillContent(r.content);
+        _caption.text = r.caption;
+        _hashtags.text = r.hashtags.join(' ');
+        if (_title.text.trim().isEmpty) _title.text = topic.length > 60 ? '${topic.substring(0, 60)}…' : topic;
+        _sync();
+        _dirty = true;
+      });
+    } catch (e) {
+      if (mounted) showSnack(context, '$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  Future<bool> _save({PostStatus? status, String? msg}) async {
+    _sync();
+    final p = _p!;
+    final prev = p.status;
+    if (status != null) p.status = status;
+    setState(() => _saving = true);
+    final ok = await runAction(context, () async {
+      final saved = await ref.read(marketingRepoProvider).save(p);
+      p.id = saved.id;
+      p.publishedAt = saved.publishedAt;
+    }, success: msg ?? tr('حُفظ المنشور'));
+    if (!ok) p.status = prev;
+    if (mounted) {
+      setState(() {
+        _saving = false;
+        if (ok) _dirty = false;
+      });
+    }
+    if (ok) ref.invalidate(marketingPostsProvider);
+    return ok;
+  }
+
+  Future<String?> _png() async {
+    final boundary = _artKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+    final img = await boundary.toImage(pixelRatio: 1);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return null;
+    return 'data:image/png;base64,${base64Encode(data.buffer.asUint8List())}';
+  }
+
+  String get _fileName {
+    final t = (_p!.content.headline.trim().isNotEmpty ? _p!.content.headline : 'zypro-post')
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '-');
+    return 'zypro-${_p!.format.db}-${t.length > 40 ? t.substring(0, 40) : t}.png';
+  }
+
+  Future<void> _download() async {
+    final url = await _png();
+    if (url == null) return;
+    downloadDataUrl(_fileName, url);
+    if (mounted) showSnack(context, tr('نُزّلت الصورة'));
+  }
+
+  Future<void> _share() async {
+    final url = await _png();
+    if (url == null) return;
+    final text = [_caption.text.trim(), _p!.hashtags.join(' ')].where((t) => t.isNotEmpty).join('\n\n');
+    final r = await shareImage(_fileName, url, text);
+    if (!mounted) return;
+    if (r == 'downloaded') showSnack(context, tr('نُزّلت الصورة؛ انسخ النص من خانة نص المنشور'));
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _p!.scheduledFor ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (d == null) return;
+    setState(() {
+      _p!.scheduledFor = d;
+      _dirty = true;
+    });
+  }
+
+  Future<void> _delete() async {
+    final id = _p!.id;
+    if (id == null) {
+      context.pop();
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('حذف المنشور؟')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('حذف'))),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    if (await runAction(context, () => ref.read(marketingRepoProvider).delete(id), success: tr('حُذف المنشور'))) {
+      ref.invalidate(marketingPostsProvider);
+      if (mounted) context.pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_p == null) {
+      if (widget.postId == 'new') {
+        _load(MarketingPost());
+      } else {
+        final all = ref.watch(marketingPostsProvider);
+        final found = all.valueOrNull?.where((x) => x.id == widget.postId).firstOrNull;
+        if (found == null) {
+          return Scaffold(
+            appBar: sectionAppBar(tr('منشور')),
+            body: AsyncBody<List<MarketingPost>>(
+              value: all,
+              onRetry: () => ref.invalidate(marketingPostsProvider),
+              builder: (_) => EmptyState(tr('المنشور غير موجود')),
+            ),
+          );
+        }
+        _load(MarketingPost.fromMap({...found.toRow(), 'id': found.id, 'published_at': found.publishedAt?.toIso8601String()}));
+      }
+    }
+    final p = _p!;
+    final dateText = p.scheduledFor == null
+        ? tr('بدون موعد')
+        : '${p.scheduledFor!.year}/${p.scheduledFor!.month}/${p.scheduledFor!.day}';
+
+    Widget field(TextEditingController c, String label, {int lines = 1, int? max}) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextField(
+            controller: c,
+            minLines: lines,
+            maxLines: lines == 1 ? 1 : lines + 4,
+            maxLength: max,
+            textDirection: p.lang == 'en' ? TextDirection.ltr : TextDirection.rtl,
+            decoration: InputDecoration(labelText: label, counterText: ''),
+            onChanged: (_) => _changed(),
+          ),
+        );
+
+    Widget chips<T>(List<T> values, T selected, String Function(T) label, void Function(T) onSel) => Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final v in values)
+              ChoiceChip(
+                label: Text(label(v)),
+                selected: v == selected,
+                showCheckmark: false,
+                selectedColor: AppColors.inkBlock,
+                labelStyle: TextStyle(color: v == selected ? AppColors.onInkBlock : AppColors.ink),
+                onSelected: (_) => setState(() {
+                  onSel(v);
+                  _dirty = true;
+                }),
+              ),
+          ],
+        );
+
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(tr('لديك تعديلات غير محفوظة')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('خروج بدون حفظ'))),
+              FilledButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('متابعة التعديل'))),
+            ],
+          ),
+        );
+        if (leave == true && context.mounted) {
+          setState(() => _dirty = false);
+          context.pop();
+        }
+      },
+      child: Scaffold(
+        appBar: sectionAppBar(
+          p.id == null ? tr('منشور جديد') : tr('تعديل منشور'),
+          subtitle: p.status.label,
+          actions: [
+            IconButton(tooltip: tr('حذف'), onPressed: _delete, icon: const Icon(Icons.delete_outline)),
+            FilledButton(
+              onPressed: _saving ? null : () => _save(),
+              child: Text(tr('حفظ')),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+          children: [
+            // ١) الموضوع والكتابة بالذكاء الاصطناعي
+            CardBox(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(tr('عن ماذا المنشور؟'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(height: 10),
+                  chips(PostKind.values, p.kind, (k) => k.label, (k) => p.kind = k),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _topic,
+                    minLines: 2,
+                    maxLines: 6,
+                    decoration: InputDecoration(
+                      hintText: p.kind == PostKind.update
+                          ? tr('الصق نص التحديث أو رابطه، مثال: قوى تلزم المنشآت بتوثيق العقود قبل…')
+                          : tr('مثال: عرض على تسجيل الموردين في أرامكو وسابك للمنشآت الصغيرة'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: _writing ? null : _write,
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.accent, foregroundColor: AppColors.onAccent),
+                    icon: _writing
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent))
+                        : const Icon(Icons.auto_awesome),
+                    label: Text(_writing
+                        ? tr('يكتب المحتوى…')
+                        : (p.content.isEmpty || _topic.text.trim().isNotEmpty ? tr('اكتب المحتوى بالذكاء الاصطناعي') : tr('حسّن المحتوى الحالي'))),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // ٢) المعاينة
+            CardBox(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  chips(PostFormat.values, p.format, (f) => '${f.label} · ${f.where}', (f) => p.format = f),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: chips(PostTemplate.values, p.template, (t) => t.label, (t) => p.template = t)),
+                      SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [ButtonSegment(value: 'ar', label: Text('ع')), ButtonSegment(value: 'en', label: Text('EN'))],
+                        selected: {p.lang},
+                        onSelectionChanged: (s) => setState(() {
+                          p.lang = s.first;
+                          _dirty = true;
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: p.format == PostFormat.story ? 560 : 420),
+                      child: AspectRatio(
+                        aspectRatio: p.format.w / p.format.h,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: FittedBox(
+                            child: RepaintBoundary(key: _artKey, child: PostArt(post: p)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(onPressed: _download, icon: const Icon(Icons.download), label: Text(tr('تنزيل الصورة'))),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share), label: Text(tr('مشاركة'))),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // ٣) نصوص التصميم
+            CardBox(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(tr('نصوص التصميم'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(height: 10),
+                  field(_tag, tr('الوسم الصغير (مثل: خدمات مميزة)'), max: 40),
+                  field(_headline, tr('العنوان الرئيسي'), lines: 2, max: 120),
+                  field(_subline, tr('السطر الفرعي'), lines: 2, max: 200),
+                  for (var i = 0; i < 4; i++) field(_bullets[i], tr('نقطة {0}', [i + 1]), max: 60),
+                  field(_cta, tr('الدعوة (مثل: اطلب عرض سعرك الآن)'), max: 60),
+                  if (p.kind == PostKind.update || _source.text.isNotEmpty) field(_source, tr('المصدر'), max: 120),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // ٤) نص المنشور
+            CardBox(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(tr('نص المنشور'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                      TextButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: [_caption.text.trim(), p.hashtags.join(' ')].where((t) => t.isNotEmpty).join('\n\n')));
+                          showSnack(context, tr('نُسخ النص'));
+                        },
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: Text(tr('نسخ')),
+                      ),
+                    ],
+                  ),
+                  field(_caption, tr('النص الذي يُكتب مع الصورة'), lines: 4, max: 2000),
+                  field(_hashtags, tr('الوسوم (#)'), max: 300),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // ٥) التقويم والاعتماد
+            CardBox(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  field(_title, tr('اسم داخلي للمنشور (اختياري)'), max: 120),
+                  Row(
+                    children: [
+                      Icon(Icons.event, color: AppColors.muted),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(tr('موعد النشر: {0}', [dateText]))),
+                      TextButton(onPressed: _pickDate, child: Text(tr('تحديد'))),
+                      if (p.scheduledFor != null)
+                        IconButton(
+                          tooltip: tr('إزالة الموعد'),
+                          onPressed: () => setState(() {
+                            p.scheduledFor = null;
+                            _dirty = true;
+                          }),
+                          icon: const Icon(Icons.close, size: 18),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (p.status == PostStatus.draft)
+                    FilledButton.icon(
+                      onPressed: _saving ? null : () => _save(status: PostStatus.approved, msg: tr('اعتُمد المنشور')),
+                      icon: const Icon(Icons.verified_outlined),
+                      label: Text(tr('اعتماد المنشور')),
+                    ),
+                  if (p.status == PostStatus.approved)
+                    FilledButton.icon(
+                      onPressed: _saving ? null : () => _save(status: PostStatus.published, msg: tr('سُجّل كمنشور')),
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: Text(tr('تم نشره')),
+                    ),
+                  if (p.status != PostStatus.draft)
+                    TextButton(
+                      onPressed: _saving ? null : () => _save(status: PostStatus.draft, msg: tr('أُعيد إلى المسودات')),
+                      child: Text(tr('إعادة إلى المسودات')),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

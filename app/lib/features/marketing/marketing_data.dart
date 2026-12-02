@@ -1,0 +1,238 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/i18n.dart';
+
+/// نوع المنشور
+enum PostKind {
+  offer('offer', 'ترويج خدمة'),
+  update('update', 'تحديث نظامي'),
+  tip('tip', 'نصيحة'),
+  general('general', 'عام');
+
+  const PostKind(this.db, this.labelAr);
+  final String db;
+  final String labelAr;
+  String get label => tr(labelAr);
+  static PostKind from(String? v) => values.firstWhere((e) => e.db == v, orElse: () => offer);
+}
+
+/// مقاس الصورة
+enum PostFormat {
+  square('square', 'مربع', 1080, 1080, 'إنستغرام · لينكدإن'),
+  story('story', 'طولي', 1080, 1920, 'ستوري · حالة واتساب'),
+  wide('wide', 'عريض', 1200, 675, 'X · لينكدإن');
+
+  const PostFormat(this.db, this.labelAr, this.w, this.h, this.whereAr);
+  final String db;
+  final String labelAr;
+  final double w;
+  final double h;
+  final String whereAr;
+  String get label => tr(labelAr);
+  String get where => tr(whereAr);
+  static PostFormat from(String? v) => values.firstWhere((e) => e.db == v, orElse: () => square);
+}
+
+/// قالب التصميم
+enum PostTemplate {
+  navy('navy', 'كحلي'),
+  light('light', 'فاتح'),
+  mint('mint', 'نعناعي');
+
+  const PostTemplate(this.db, this.labelAr);
+  final String db;
+  final String labelAr;
+  String get label => tr(labelAr);
+  static PostTemplate from(String? v) => values.firstWhere((e) => e.db == v, orElse: () => navy);
+}
+
+enum PostStatus {
+  draft('draft', 'مسودة'),
+  approved('approved', 'معتمد'),
+  published('published', 'منشور');
+
+  const PostStatus(this.db, this.labelAr);
+  final String db;
+  final String labelAr;
+  String get label => tr(labelAr);
+  static PostStatus from(String? v) => values.firstWhere((e) => e.db == v, orElse: () => draft);
+}
+
+/// محتوى التصميم نفسه
+class PostContent {
+  PostContent({
+    this.headline = '',
+    this.subline = '',
+    this.bullets = const [],
+    this.cta = '',
+    this.tag = '',
+    this.source = '',
+  });
+
+  String headline;
+  String subline;
+  List<String> bullets;
+  String cta;
+  String tag;
+  String source;
+
+  bool get isEmpty => headline.trim().isEmpty && subline.trim().isEmpty;
+
+  factory PostContent.fromMap(Map<String, dynamic>? m) => PostContent(
+        headline: (m?['headline'] ?? '') as String,
+        subline: (m?['subline'] ?? '') as String,
+        bullets: ((m?['bullets'] ?? const []) as List).map((e) => '$e').toList(),
+        cta: (m?['cta'] ?? '') as String,
+        tag: (m?['tag'] ?? '') as String,
+        source: (m?['source'] ?? '') as String,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'headline': headline.trim(),
+        'subline': subline.trim(),
+        'bullets': bullets.map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
+        'cta': cta.trim(),
+        'tag': tag.trim(),
+        'source': source.trim(),
+      };
+}
+
+class MarketingPost {
+  MarketingPost({
+    this.id,
+    this.title = '',
+    this.kind = PostKind.offer,
+    this.lang = 'ar',
+    this.format = PostFormat.square,
+    this.template = PostTemplate.navy,
+    PostContent? content,
+    this.caption = '',
+    this.hashtags = const [],
+    this.status = PostStatus.draft,
+    this.scheduledFor,
+    this.publishedAt,
+    this.updatedAt,
+  }) : content = content ?? PostContent();
+
+  String? id;
+  String title;
+  PostKind kind;
+  String lang;
+  PostFormat format;
+  PostTemplate template;
+  PostContent content;
+  String caption;
+  List<String> hashtags;
+  PostStatus status;
+  DateTime? scheduledFor;
+  DateTime? publishedAt;
+  DateTime? updatedAt;
+
+  String get displayTitle =>
+      title.trim().isNotEmpty ? title.trim() : (content.headline.trim().isNotEmpty ? content.headline.trim() : tr('منشور بدون عنوان'));
+
+  factory MarketingPost.fromMap(Map<String, dynamic> m) => MarketingPost(
+        id: m['id'] as String,
+        title: (m['title'] ?? '') as String,
+        kind: PostKind.from(m['kind'] as String?),
+        lang: (m['lang'] ?? 'ar') as String,
+        format: PostFormat.from(m['format'] as String?),
+        template: PostTemplate.from(m['template'] as String?),
+        content: PostContent.fromMap(Map<String, dynamic>.from((m['content'] ?? const {}) as Map)),
+        caption: (m['caption'] ?? '') as String,
+        hashtags: ((m['hashtags'] ?? const []) as List).map((e) => '$e').toList(),
+        status: PostStatus.from(m['status'] as String?),
+        scheduledFor: m['scheduled_for'] == null ? null : DateTime.tryParse('${m['scheduled_for']}'),
+        publishedAt: m['published_at'] == null ? null : DateTime.tryParse('${m['published_at']}')?.toLocal(),
+        updatedAt: m['updated_at'] == null ? null : DateTime.tryParse('${m['updated_at']}')?.toLocal(),
+      );
+
+  Map<String, dynamic> toRow() => {
+        'title': title.trim(),
+        'kind': kind.db,
+        'lang': lang,
+        'format': format.db,
+        'template': template.db,
+        'content': content.toMap(),
+        'caption': caption.trim(),
+        'hashtags': hashtags,
+        'status': status.db,
+        'scheduled_for': scheduledFor == null
+            ? null
+            : '${scheduledFor!.year.toString().padLeft(4, '0')}-${scheduledFor!.month.toString().padLeft(2, '0')}-${scheduledFor!.day.toString().padLeft(2, '0')}',
+      };
+}
+
+/// نتيجة مساعد الكتابة
+class AiPost {
+  AiPost(this.content, this.caption, this.hashtags);
+  final PostContent content;
+  final String caption;
+  final List<String> hashtags;
+}
+
+class MarketingRepository {
+  SupabaseClient get _db => Supabase.instance.client;
+
+  Future<List<MarketingPost>> posts() async {
+    final rows = await _db
+        .from('marketing_posts')
+        .select()
+        .isFilter('deleted_at', null)
+        .order('scheduled_for', ascending: true, nullsFirst: false)
+        .order('updated_at', ascending: false)
+        .limit(300);
+    return (rows as List).map((r) => MarketingPost.fromMap(Map<String, dynamic>.from(r as Map))).toList();
+  }
+
+  Future<MarketingPost> save(MarketingPost p) async {
+    final row = p.toRow();
+    final res = p.id == null
+        ? await _db.from('marketing_posts').insert(row).select().single()
+        : await _db.from('marketing_posts').update(row).eq('id', p.id!).select().single();
+    return MarketingPost.fromMap(Map<String, dynamic>.from(res));
+  }
+
+  Future<void> delete(String id) =>
+      _db.from('marketing_posts').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+
+  Future<AiPost> write({
+    required String topic,
+    required PostKind kind,
+    required String lang,
+    required PostFormat format,
+    PostContent? current,
+  }) async {
+    Map<String, dynamic> d;
+    try {
+      final res = await _db.functions.invoke('marketing-ai', body: {
+        'topic': topic,
+        'kind': kind.db,
+        'lang': lang,
+        'format': format.db,
+        if (current != null && !current.isEmpty) 'current': current.toMap(),
+      });
+      d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
+    } on FunctionException catch (e) {
+      final det = e.details;
+      throw Exception(_aiError(det is Map ? '${det['error']}' : 'ai'));
+    }
+    if (d['error'] != null) throw Exception(_aiError('${d['error']}'));
+    return AiPost(
+      PostContent.fromMap(d),
+      (d['caption'] ?? '') as String,
+      ((d['hashtags'] ?? const []) as List).map((e) => '$e').toList(),
+    );
+  }
+
+  String _aiError(String code) => switch (code) {
+        'forbidden' => tr('مساعد التسويق متاح للمالك فقط'),
+        'not_configured' => tr('مفتاح الذكاء الاصطناعي غير مضاف'),
+        'no_topic' => tr('اكتب موضوع المنشور'),
+        _ => tr('تعذّر توليد المحتوى، حاول مرة أخرى'),
+      };
+}
+
+final marketingRepoProvider = Provider((_) => MarketingRepository());
+final marketingPostsProvider = FutureProvider<List<MarketingPost>>((ref) => ref.watch(marketingRepoProvider).posts());
