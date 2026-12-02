@@ -9,10 +9,12 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../core/i18n.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/web/web_tools.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
+import '../../data/repository.dart' show profileProvider;
 import 'marketing_data.dart';
 import 'post_art.dart';
 import 'post_icons.dart';
@@ -428,8 +430,11 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     }
   }
 
+  bool _can(String k) => ref.watch(profileProvider).valueOrNull?.can(k) ?? false;
+
   @override
   Widget build(BuildContext context) {
+    final canApprove = _can(Permissions.marketingApprove);
     if (_p == null) {
       if (widget.postId == 'new') {
         _load(MarketingPost());
@@ -510,7 +515,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
           p.id == null ? tr('منشور جديد') : tr('تعديل منشور'),
           subtitle: p.status.label,
           actions: [
-            IconButton(tooltip: tr('حذف'), onPressed: _delete, icon: const Icon(Icons.delete_outline)),
+            if (_can(Permissions.marketingDelete)) IconButton(tooltip: tr('حذف'), onPressed: _delete, icon: const Icon(Icons.delete_outline)),
             FilledButton(
               onPressed: _saving ? null : () => _save(),
               child: Text(tr('حفظ')),
@@ -757,19 +762,19 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  if (p.status == PostStatus.draft)
+                  if (canApprove && p.status == PostStatus.draft)
                     FilledButton.icon(
                       onPressed: _saving ? null : () => _save(status: PostStatus.approved, msg: tr('اعتُمد المنشور')),
                       icon: const Icon(Icons.verified_outlined),
                       label: Text(tr('اعتماد المنشور')),
                     ),
-                  if (p.status == PostStatus.approved)
+                  if (canApprove && p.status == PostStatus.approved)
                     FilledButton.icon(
                       onPressed: _saving ? null : () => _save(status: PostStatus.published, msg: tr('سُجّل كمنشور')),
                       icon: const Icon(Icons.check_circle_outline),
                       label: Text(tr('تم نشره')),
                     ),
-                  if (p.status != PostStatus.draft)
+                  if (canApprove && p.status != PostStatus.draft)
                     TextButton(
                       onPressed: _saving ? null : () => _save(status: PostStatus.draft, msg: tr('أُعيد إلى المسودات')),
                       child: Text(tr('إعادة إلى المسودات')),

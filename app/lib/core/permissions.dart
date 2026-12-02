@@ -102,6 +102,11 @@ class Permissions {
   static const settingsFieldsDelete = 'settings_fields.delete';
   static const statusesView = 'statuses.view';
   static const statusesEdit = 'statuses.edit';
+  static const marketingView = 'marketing.view';
+  static const marketingAdd = 'marketing.add';
+  static const marketingEdit = 'marketing.edit';
+  static const marketingApprove = 'marketing.approve';
+  static const marketingDelete = 'marketing.delete';
 
   static const modules = <PermModule>[
     PermModule('requests', 'الطلبات',
@@ -155,6 +160,15 @@ class Permissions {
       PermItem('edit', 'تعديل', 'تعديلها ومزامنة دفترة'),
       PermItem('delete', 'حذف', 'حذفها وإلغاء الفواتير'),
     ]),
+    PermModule('marketing', 'التسويق', groupAr: 'الإدارة',
+        noteAr: 'من يملك «إنشاء» يرى منشوراته ويعدّل مسوداته دائمًا',
+        items: [
+          PermItem('view', 'عرض', 'رؤية كل المنشورات وتقويم المحتوى'),
+          PermItem('add', 'إنشاء', 'إنشاء منشورات وتوليدها بالذكاء الاصطناعي وإنتاج الفيديو'),
+          PermItem('edit', 'تعديل', 'تعديل منشورات الآخرين والمنشورات المعتمدة'),
+          PermItem('approve', 'اعتماد', 'اعتماد المنشورات وتسجيل نشرها وإعادتها للمسودات'),
+          PermItem('delete', 'حذف', 'حذف المنشورات'),
+        ]),
     PermModule('reports', 'التقارير', groupAr: 'الإدارة',
         noteAr: 'التقارير تُحسب تلقائيًا من البيانات، فليس فيها ما يُضاف أو يُحذف',
         items: [PermItem('view', 'عرض', 'تقارير الأداء وسجل النشاط')]),

@@ -282,7 +282,7 @@ class MarketingRepository {
   }
 
   String _aiError(String code) => switch (code) {
-        'forbidden' => tr('مساعد التسويق متاح للمالك فقط'),
+        'forbidden' => tr('ليست لديك صلاحية إنشاء محتوى التسويق'),
         'not_configured' => tr('مفتاح الذكاء الاصطناعي غير مضاف'),
         'no_topic' => tr('اكتب موضوع المنشور'),
         _ => tr('تعذّر توليد المحتوى، حاول مرة أخرى'),
