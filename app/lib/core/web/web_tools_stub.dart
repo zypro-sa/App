@@ -10,3 +10,5 @@ Future<String> bioSeal(String credentialId, String text) async => 'error:unsuppo
 Future<String> bioOpen(String credentialId, String sealed) async => 'error:unsupported';
 void downloadUrl(String name, String dataUrl) {}
 Future<String> shareFile(String name, String dataUrl, String text) async => 'failed';
+void primeAudio() {}
+Future<String> makeVideo(String json) async => 'error:unsupported';
