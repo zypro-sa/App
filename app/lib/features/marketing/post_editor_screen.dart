@@ -14,6 +14,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import 'marketing_data.dart';
 import 'post_art.dart';
+import 'service_picker.dart';
 
 /// تصميم منشور: الموضوع ← كتابة بالذكاء الاصطناعي ← معاينة وتعديل ← تنزيل/مشاركة ← اعتماد وجدولة
 class PostEditorScreen extends ConsumerStatefulWidget {
@@ -40,6 +41,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
   bool _writing = false;
   bool _saving = false;
   bool _dirty = false;
+  List<int> _services = [];
 
   @override
   void dispose() {
@@ -58,6 +60,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
   }
 
   void _fillContent(PostContent c) {
+    if (c.services.isNotEmpty) _services = [...c.services];
     _tag.text = c.tag;
     _headline.text = c.headline;
     _subline.text = c.subline;
@@ -79,6 +82,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       cta: _cta.text,
       source: _source.text,
       bullets: _bullets.map((c) => c.text).where((t) => t.trim().isNotEmpty).toList(),
+      services: p.kind == PostKind.offer ? [..._services] : const [],
     );
     p.caption = _caption.text;
     p.hashtags = _hashtags.text
@@ -95,7 +99,10 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       });
 
   Future<void> _write() async {
-    final topic = _topic.text.trim().isNotEmpty ? _topic.text.trim() : _headline.text.trim();
+    final names = _serviceNames();
+    final topic = _topic.text.trim().isNotEmpty
+        ? _topic.text.trim()
+        : (_p!.kind == PostKind.offer && names.isNotEmpty ? names.join('، ') : _headline.text.trim());
     if (topic.length < 3) {
       showSnack(context, tr('اكتب موضوع المنشور أولًا'));
       return;
@@ -108,11 +115,14 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
             kind: _p!.kind,
             lang: _p!.lang,
             format: _p!.format,
-            current: _topic.text.trim().isEmpty ? _p!.content : null,
+            services: _p!.kind == PostKind.offer ? _services : const [],
+            current: _topic.text.trim().isEmpty && _services.isEmpty ? _p!.content : null,
           );
       if (!mounted) return;
       setState(() {
+        final keep = [..._services];
         _fillContent(r.content);
+        _services = keep;
         _caption.text = r.caption;
         _hashtags.text = r.hashtags.join(' ');
         if (_title.text.trim().isEmpty) _title.text = topic.length > 60 ? '${topic.substring(0, 60)}…' : topic;
@@ -124,6 +134,21 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     } finally {
       if (mounted) setState(() => _writing = false);
     }
+  }
+
+  List<String> _serviceNames() {
+    final tree = ref.read(servicesTreeProvider).valueOrNull ?? const <ServiceNode>[];
+    return [for (final id in _services) ...tree.where((n) => n.id == id).map((n) => n.name)];
+  }
+
+  Future<void> _pickServices() async {
+    final r = await pickServices(context, _services);
+    if (r == null || !mounted) return;
+    setState(() {
+      _services = r;
+      _sync();
+      _dirty = true;
+    });
   }
 
   Future<bool> _save({PostStatus? status, String? msg}) async {
@@ -318,6 +343,45 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                   const SizedBox(height: 10),
                   chips(PostKind.values, p.kind, (k) => k.label, (k) => p.kind = k),
                   const SizedBox(height: 10),
+                  if (p.kind == PostKind.offer) ...[
+                    Builder(builder: (_) {
+                      ref.watch(servicesTreeProvider);
+                      final names = _serviceNames();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (names.isNotEmpty)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (var i = 0; i < names.length; i++)
+                                  InputChip(
+                                    label: Text(names[i], style: const TextStyle(fontSize: 13)),
+                                    onDeleted: () => setState(() {
+                                      _services.removeAt(i);
+                                      _sync();
+                                      _dirty = true;
+                                    }),
+                                  ),
+                              ],
+                            ),
+                          const SizedBox(height: 6),
+                          OutlinedButton.icon(
+                            onPressed: _pickServices,
+                            icon: const Icon(Icons.playlist_add),
+                            label: Text(names.isEmpty ? tr('اختر الخدمات حسب الجهة والتصنيف') : tr('تعديل الخدمات')),
+                          ),
+                          if (names.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(tr('يُكتب المحتوى من وصف هذه الخدمات في دفترة'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                            ),
+                          const SizedBox(height: 10),
+                        ],
+                      );
+                    }),
+                  ],
                   TextField(
                     controller: _topic,
                     minLines: 2,
@@ -325,7 +389,9 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                     decoration: InputDecoration(
                       hintText: p.kind == PostKind.update
                           ? tr('الصق نص التحديث أو رابطه، مثال: قوى تلزم المنشآت بتوثيق العقود قبل…')
-                          : tr('مثال: عرض على تسجيل الموردين في أرامكو وسابك للمنشآت الصغيرة'),
+                          : (p.kind == PostKind.offer
+                              ? tr('ملاحظات إضافية (اختياري)، مثال: موجّه للمنشآت الصغيرة، أو عرض لفترة محدودة')
+                              : tr('مثال: عرض على تسجيل الموردين في أرامكو وسابك للمنشآت الصغيرة')),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -337,7 +403,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                         : const Icon(Icons.auto_awesome),
                     label: Text(_writing
                         ? tr('يكتب المحتوى…')
-                        : (p.content.isEmpty || _topic.text.trim().isNotEmpty ? tr('اكتب المحتوى بالذكاء الاصطناعي') : tr('حسّن المحتوى الحالي'))),
+                        : (p.content.isEmpty || _topic.text.trim().isNotEmpty || _services.isNotEmpty ? tr('اكتب المحتوى بالذكاء الاصطناعي') : tr('حسّن المحتوى الحالي'))),
                   ),
                 ],
               ),

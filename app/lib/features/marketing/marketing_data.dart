@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -68,6 +71,7 @@ class PostContent {
     this.cta = '',
     this.tag = '',
     this.source = '',
+    this.services = const [],
   });
 
   String headline;
@@ -76,6 +80,7 @@ class PostContent {
   String cta;
   String tag;
   String source;
+  List<int> services; // خدمات دفترة التي بُني عليها المنشور
 
   bool get isEmpty => headline.trim().isEmpty && subline.trim().isEmpty;
 
@@ -86,6 +91,7 @@ class PostContent {
         cta: (m?['cta'] ?? '') as String,
         tag: (m?['tag'] ?? '') as String,
         source: (m?['source'] ?? '') as String,
+        services: ((m?['services'] ?? const []) as List).map((e) => int.tryParse('$e') ?? 0).where((e) => e > 0).toList(),
       );
 
   Map<String, dynamic> toMap() => {
@@ -95,6 +101,7 @@ class PostContent {
         'cta': cta.trim(),
         'tag': tag.trim(),
         'source': source.trim(),
+        if (services.isNotEmpty) 'services': services,
       };
 }
 
@@ -202,6 +209,7 @@ class MarketingRepository {
     required PostKind kind,
     required String lang,
     required PostFormat format,
+    List<int> services = const [],
     PostContent? current,
   }) async {
     Map<String, dynamic> d;
@@ -211,6 +219,7 @@ class MarketingRepository {
         'kind': kind.db,
         'lang': lang,
         'format': format.db,
+        if (services.isNotEmpty) 'service_ids': services,
         if (current != null && !current.isEmpty) 'current': current.toMap(),
       });
       d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
@@ -236,3 +245,30 @@ class MarketingRepository {
 
 final marketingRepoProvider = Provider((_) => MarketingRepository());
 final marketingPostsProvider = FutureProvider<List<MarketingPost>>((ref) => ref.watch(marketingRepoProvider).posts());
+
+/// خدمة في شجرة الخدمات (الجهة/القسم › التصنيف الرئيسي › الفرعي)
+class ServiceNode {
+  ServiceNode(this.id, this.ar, this.en, this.path, this.pathEn);
+  final int id;
+  final String ar;
+  final String en;
+  final List<String> path;
+  final List<String> pathEn;
+  String get name => L.isEn ? en : ar;
+  List<String> get levels => L.isEn ? pathEn : path;
+}
+
+/// تُولَّد من store/daftra/i18n/build.py (نفس تصنيف المتجر)
+final servicesTreeProvider = FutureProvider<List<ServiceNode>>((ref) async {
+  final raw = jsonDecode(await rootBundle.loadString('assets/data/services_tree.json')) as List;
+  return raw.map((e) {
+    final m = Map<String, dynamic>.from(e as Map);
+    return ServiceNode(
+      m['id'] as int,
+      m['ar'] as String,
+      m['en'] as String,
+      (m['p'] as List).map((x) => '$x').toList(),
+      (m['pe'] as List).map((x) => '$x').toList(),
+    );
+  }).toList();
+});
