@@ -275,7 +275,9 @@ class MarketingRepository {
       final code = det is Map ? '${det['error']}' : '';
       if (code == 'not_configured' || e.status == 404) return null;
       if (code == 'bad_key') throw Exception(tr('مفتاح خدمة الصوت غير صحيح'));
-      throw Exception(tr('تعذّر تجهيز التعليق الصوتي'));
+      return null; // أي تعذّر آخر: نكمل الفيديو بنص على الشاشة بدل الإيقاف
+    } catch (_) {
+      return null;
     }
   }
 
