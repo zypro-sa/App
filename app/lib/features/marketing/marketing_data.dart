@@ -243,6 +243,42 @@ class MarketingRepository {
     );
   }
 
+  /// سيناريو الفيديو من محتوى المنشور (marketing-ai بوضع video)
+  Future<Map<String, String>> videoScript(MarketingPost p) async {
+    try {
+      final res = await _db.functions.invoke('marketing-ai', body: {
+        'mode': 'video',
+        'topic': p.content.headline.isNotEmpty ? p.content.headline : p.title,
+        'kind': p.kind.db,
+        'lang': p.lang,
+        'format': p.format.db,
+        if (p.content.services.isNotEmpty) 'service_ids': p.content.services,
+        'current': p.content.toMap(),
+      });
+      final d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
+      if (d['error'] != null) throw Exception(_aiError('${d['error']}'));
+      return d.map((k, v) => MapEntry(k, '$v'));
+    } on FunctionException catch (e) {
+      final det = e.details;
+      throw Exception(_aiError(det is Map ? '${det['error']}' : 'ai'));
+    }
+  }
+
+  /// التعليق الصوتي (Azure). يعيد null إن لم تُضف مفاتيح الخدمة بعد.
+  Future<List<String>?> voiceover({required String lang, required String voice, required List<String> texts}) async {
+    try {
+      final res = await _db.functions.invoke('marketing-tts', body: {'lang': lang, 'voice': voice, 'texts': texts});
+      final d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
+      return ((d['audio'] ?? const []) as List).map((e) => '$e').toList();
+    } on FunctionException catch (e) {
+      final det = e.details;
+      final code = det is Map ? '${det['error']}' : '';
+      if (code == 'not_configured' || e.status == 404) return null;
+      if (code == 'bad_key') throw Exception(tr('مفتاح خدمة الصوت غير صحيح'));
+      throw Exception(tr('تعذّر تجهيز التعليق الصوتي'));
+    }
+  }
+
   String _aiError(String code) => switch (code) {
         'forbidden' => tr('مساعد التسويق متاح للمالك فقط'),
         'not_configured' => tr('مفتاح الذكاء الاصطناعي غير مضاف'),

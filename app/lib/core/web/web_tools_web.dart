@@ -23,6 +23,26 @@ Future<String> shareFile(String name, String dataUrl, String text) async {
   }
 }
 
+@JS('zyproPrimeAudio')
+external void _primeAudio();
+
+@JS('zyproMakeVideo')
+external JSPromise<JSString> _makeVideo(JSString json);
+
+void primeAudio() {
+  try {
+    _primeAudio();
+  } catch (_) {}
+}
+
+Future<String> makeVideo(String json) async {
+  try {
+    return (await _makeVideo(json.toJS).toDart).toDart;
+  } catch (e) {
+    return 'error:$e';
+  }
+}
+
 @JS('zyproShare')
 external JSPromise<JSString> _share(JSString title, JSString text);
 

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
@@ -211,6 +212,129 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       _sync();
       _dirty = true;
     });
+  }
+
+  /// فيديو موشن من محتوى المنشور: سيناريو بالذكاء الاصطناعي ← تعليق صوتي (Azure) ← إنتاج في المتصفح (web/motion.js)
+  Future<void> _makeVideo() async {
+    _sync();
+    final p = _p!;
+    if (p.content.headline.trim().isEmpty) {
+      showSnack(context, tr('اكتب محتوى المنشور أولًا'));
+      return;
+    }
+    if (!kIsWeb) {
+      showSnack(context, tr('إنشاء الفيديو متاح من التطبيق على المتصفح'));
+      return;
+    }
+    var voice = 'male', music = true, sfx = true, story = p.format != PostFormat.square;
+    final go = await showFormSheet<bool>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, setSheet) => SheetBody(
+          title: tr('إنشاء فيديو'),
+          submitLabel: tr('إنشاء الفيديو'),
+          onSubmit: () {
+            primeAudio(); // يجب أن تكون مباشرة عند الضغط
+            Navigator.pop(ctx, true);
+          },
+          children: [
+            Text(p.lang == 'en' ? tr('التعليق: إنجليزي') : tr('التعليق: عربي (لهجة سعودية)'), style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 10),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [ButtonSegment(value: 'male', label: Text(tr('صوت رجل'))), ButtonSegment(value: 'female', label: Text(tr('صوت امرأة')))],
+              selected: {voice},
+              onSelectionChanged: (v) => setSheet(() => voice = v.first),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: [ButtonSegment(value: true, label: Text(tr('طولي 9:16'))), ButtonSegment(value: false, label: Text(tr('مربع')))],
+              selected: {story},
+              onSelectionChanged: (v) => setSheet(() => story = v.first),
+            ),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: music, onChanged: (v) => setSheet(() => music = v), title: Text(tr('موسيقى خلفية'))),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: sfx, onChanged: (v) => setSheet(() => sfx = v), title: Text(tr('مؤثرات صوتية'))),
+            Text(tr('يستغرق الإنتاج قدر مدة المقطع تقريبًا (١٥–٢٥ ثانية). أبقِ الشاشة مفتوحة حتى يكتمل.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ],
+        ),
+      ),
+    );
+    if (go != true || !mounted) return;
+    final status = ValueNotifier<String>(tr('يكتب سيناريو الفيديو…'));
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: Row(children: [
+          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+          const SizedBox(width: 16),
+          Expanded(child: ValueListenableBuilder<String>(valueListenable: status, builder: (_, v, __) => Text(v))),
+        ]),
+      ),
+    );
+    var dialogOpen = true;
+    void closeDialog() {
+      if (dialogOpen && mounted) Navigator.of(context, rootNavigator: true).pop();
+      dialogOpen = false;
+    }
+    try {
+      final repo = ref.read(marketingRepoProvider);
+      final sc = await repo.videoScript(p);
+      final c = p.content;
+      final en = p.lang == 'en';
+      final scenes = <Map<String, dynamic>>[
+        {'k': 'hook', 'tag': c.tag, 'text': sc['hook'] ?? c.headline, 'vo': sc['hook_vo'] ?? '', 'icon': postIcon(c.icon.isEmpty ? null : c.icon).codePoint, 'min': 2.4},
+        {
+          'k': 'title', 'text': c.headline, 'sub': c.subline, 'vo': sc['title_vo'] ?? '',
+          'icon': (c.icons.isNotEmpty ? postIcon(c.icons.first) : Icons.workspace_premium_rounded).codePoint, 'min': 3.2,
+        },
+        if (c.bullets.isNotEmpty)
+          {'k': 'list', 'text': sc['list_title'] ?? '', 'items': c.bullets.take(4).toList(), 'vo': sc['list_vo'] ?? '', 'min': 1.0 + c.bullets.take(4).length * 1.1},
+        {
+          'k': 'cta', 'text': c.cta.trim().isNotEmpty ? c.cta.trim() : (en ? 'Request the service now' : 'اطلب الخدمة الآن'),
+          'url': 'www.zypro.sa', 'vo': sc['cta_vo'] ?? '', 'icon': Icons.verified_rounded.codePoint, 'min': 3.0,
+        },
+        {'k': 'logo', 'sub': sc['outro'] ?? (en ? 'Business Services & Solutions' : 'لخدمات وحلول الأعمال'), 'vo': sc['outro_vo'] ?? '', 'min': 2.6},
+      ];
+      status.value = tr('يجهّز التعليق الصوتي…');
+      final audio = await repo.voiceover(lang: p.lang, voice: voice, texts: [for (final x in scenes) '${x['vo']}']);
+      closeDialog();
+      if (!mounted) return;
+      if (audio == null) showSnack(context, tr('التعليق الصوتي غير مفعّل بعد؛ سيُنتج الفيديو بنص على الشاشة'));
+      final cfg = {
+        'lang': p.lang,
+        'format': story ? 'story' : 'square',
+        'music': music,
+        'sfx': sfx,
+        'captions': audio == null,
+        'audio': audio ?? const [],
+        'scenes': scenes,
+        'wordmark': 'assets/assets/brand/zypro_wordmark_light.png',
+        'fileName': _fileName.replaceAll('.png', '').replaceFirst('zypro-${p.format.db}', 'zypro-video'),
+        'shareText': [_caption.text.trim(), p.hashtags.join(' ')].where((t) => t.isNotEmpty).join('\n\n'),
+        'labels': {
+          'preparing': tr('يجهّز المشاهد…'),
+          'recording': tr('يُنتج الفيديو… أبقِ الشاشة مفتوحة'),
+          'ready': tr('الفيديو جاهز'),
+          'webmNote': tr('متصفحك يحفظ بصيغة WebM؛ للحصول على MP4 استخدم Safari أو أحدث Chrome'),
+          'download': tr('تنزيل'),
+          'share': tr('مشاركة'),
+          'close': tr('إغلاق'),
+          'cancel': tr('إلغاء'),
+        },
+      };
+      final r = await makeVideo(jsonEncode(cfg));
+      if (!mounted) return;
+      if (r.startsWith('error:')) {
+        showSnack(context, r.contains('unsupported') ? tr('متصفحك لا يدعم إنتاج الفيديو؛ جرّب أحدث Chrome أو Safari') : tr('تعذّر إنتاج الفيديو، حاول مرة أخرى'));
+      }
+    } catch (e) {
+      closeDialog();
+      if (mounted) showSnack(context, '$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      status.dispose();
+    }
   }
 
   Future<bool> _save({PostStatus? status, String? msg}) async {
@@ -520,6 +644,13 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
                         child: OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share), label: Text(tr('مشاركة'))),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _makeVideo,
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.inkBlock, foregroundColor: AppColors.onInkBlock),
+                    icon: const Icon(Icons.movie_creation_outlined),
+                    label: Text(tr('إنشاء فيديو (موشن)')),
                   ),
                 ],
               ),

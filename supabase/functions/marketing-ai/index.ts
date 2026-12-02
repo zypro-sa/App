@@ -4,7 +4,7 @@
 // الأسرار: ANTHROPIC_API_KEY (مطلوب) · MARKETING_MODEL (اختياري، الافتراضي claude-sonnet-5-5)
 //          CHAT_CATALOG_URL (اختياري، نفس دليل الخدمات الذي يستخدمه مساعد المتجر)
 //
-// الطلب: { topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
+// الطلب: { mode?: post|video, topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
 //   service_ids: يُقرأ اسم الخدمة ووصفها من دفترة مباشرة (DAFTRA_API_KEY, DAFTRA_SUBDOMAIN)
 // الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[], icon, icons[] }
 
@@ -97,6 +97,25 @@ const tool = {
   },
 };
 
+const videoTool = {
+  name: "video",
+  description: "Return the voiceover script for a short promo video built from the post.",
+  input_schema: {
+    type: "object",
+    properties: {
+      hook: { type: "string", description: "سؤال أو جملة افتتاحية قصيرة جدًا تشد الانتباه (٣–٦ كلمات) تظهر على الشاشة" },
+      hook_vo: { type: "string", description: "ما يقوله المعلّق في المشهد الأول" },
+      title_vo: { type: "string", description: "ما يقوله المعلّق مع عنوان الخدمة وسطرها الفرعي (جملة أو جملتان)" },
+      list_title: { type: "string", description: "عنوان قصير لمشهد النقاط، مثل: نتولّى عنك كل شيء" },
+      list_vo: { type: "string", description: "جملة واحدة تذكر النقاط بالترتيب بشكل طبيعي" },
+      cta_vo: { type: "string", description: "الدعوة بصوت المعلّق، تتضمن «اطلب الخدمة الآن» والموقع" },
+      outro: { type: "string", description: "سطر قصير تحت الشعار، مثل: لخدمات وحلول الأعمال" },
+      outro_vo: { type: "string", description: "جملة الختام بصوت المعلّق" },
+    },
+    required: ["hook", "hook_vo", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"],
+  },
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -115,10 +134,11 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const mode = body.mode === "video" ? "video" : "post";
   const topic = str(body.topic, 3000);
   const ids: number[] = (Array.isArray(body.service_ids) ? body.service_ids : [])
     .map((n: unknown) => parseInt(String(n))).filter((n: number) => n > 0).slice(0, 6);
-  if (topic.length < 3 && !ids.length) return json({ error: "no_topic" }, 400);
+  if (topic.length < 3 && !ids.length && mode === "post") return json({ error: "no_topic" }, 400);
   const services = await daftraServices(ids);
   const kind = KIND[body.kind] ? body.kind : "offer";
   const lang = body.lang === "en" ? "en" : "ar";
@@ -146,14 +166,19 @@ Deno.serve(async (req) => {
       services.map((x) => `• ${x.name}\n${x.description || "(بلا وصف في دفترة)"}`).join("\n\n")
     : "";
   const user = `الموضوع: ${topic || "ترويج الخدمات المختارة"}` + svc +
-    (current ? `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}` : "");
+    (current ? (mode === "video" ? `\n\nمحتوى المنشور (ابنِ عليه السيناريو):\n${current}` : `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}`) : "");
 
+  const isVideo = mode === "video";
+  const vSys = isVideo ? [{ type: "text", text: `اكتب سيناريو تعليق صوتي لمقطع دعائي قصير (١٥–٢٥ ثانية) بهوية Zypro، من محتوى المنشور المرفق.
+${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية واثقة وودودة." : "اكتب بالعربية بلهجة سعودية بيضاء مهذبة ومفهومة، بنبرة إعلانية واثقة وودودة، دون عامية ثقيلة. اكتب الأرقام والاختصارات كما تُنطق."}
+جمل قصيرة سهلة النطق، كل مشهد جملة أو جملتان. انطق الموقع في الختام هكذا: ${lang === "en" ? "zypro dot S A" : "زايبرو دوت إس إيه"}.
+أعد النتيجة باستدعاء الأداة video فقط.` }] : [];
   const call = (model: string) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model, max_tokens: 1500, system: sys, tools: [tool],
-      tool_choice: { type: "tool", name: "post" },
+      model, max_tokens: 1500, system: [...sys, ...vSys], tools: [isVideo ? videoTool : tool],
+      tool_choice: { type: "tool", name: isVideo ? "video" : "post" },
       messages: [{ role: "user", content: user }],
     }),
   });
@@ -175,6 +200,10 @@ Deno.serve(async (req) => {
   const use = (out.content ?? []).find((b: any) => b.type === "tool_use");
   if (!use) return json({ error: "ai_empty" }, 502);
   const i = use.input ?? {};
+  if (isVideo) {
+    const keys = ["hook", "hook_vo", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"];
+    return json(Object.fromEntries(keys.map((k) => [k, str(i[k], 400)])));
+  }
   return json({
     headline: str(i.headline, 120),
     subline: str(i.subline, 200),

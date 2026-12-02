@@ -10,6 +10,12 @@ void downloadDataUrl(String name, String dataUrl) => impl.downloadUrl(name, data
 /// مشاركة صورة عبر نافذة المشاركة في الجوال، أو تنزيلها إن لم تتوفر. يعيد shared | downloaded | cancelled | failed.
 Future<String> shareImage(String name, String dataUrl, String text) => impl.shareFile(name, dataUrl, text);
 
+/// تهيئة الصوت فور ضغط الزر (قبل أي انتظار) — شرط المتصفحات لتشغيل الصوت لاحقًا.
+void primeAudio() => impl.primeAudio();
+
+/// إنتاج فيديو الموشن (web/motion.js). يعيد done | cancelled | error:...
+Future<String> makeVideo(String json) => impl.makeVideo(json);
+
 /// مشاركة نص عبر نافذة المشاركة، أو نسخه إن لم تتوفر. يعيد shared | copied | cancelled | failed.
 Future<String> shareText(String title, String text) => impl.share(title, text);
 
