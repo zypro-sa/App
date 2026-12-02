@@ -173,7 +173,7 @@ body.zy-en .zy-fav-panel{transform:translateX(105%)}
   .zy-marquee{margin-top:12px}.zy-marquee ul{gap:12px;animation-duration:35s}@keyframes zyMarq{to{transform:translateX(calc(-50% - 6px))}}.zy-marquee li{width:140px;height:84px;padding:10px 14px}.zy-marquee img{max-height:42px}.zy-marquee img.sq{max-height:60px}}
 @media (prefers-reduced-motion:reduce){.zy-marquee{-webkit-mask-image:none;mask-image:none;direction:inherit}.zy-marquee ul{animation:none;width:auto;flex-wrap:wrap;justify-content:center}.zy-marquee li.dup{display:none}}
 /* AI assistant */
-.zy-ai{position:fixed;bottom:88px;left:20px;z-index:1040;width:56px;height:56px;border-radius:50%;border:0;background:var(--zy-navy);color:var(--zy-green);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.22);cursor:pointer;transition:transform .15s}
+.zy-ai{position:fixed;bottom:88px;left:20px;z-index:1040;width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(135deg,#34343F 0%,#1d1d26 100%);color:var(--zy-green);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.22);cursor:pointer;transition:transform .15s}
 .zy-ai:hover{transform:scale(1.06)}
 body.zy-en .zy-ai{left:auto;right:20px}
 body.zy-ai-open .zy-ai,body.zy-ai-open .zy-wa,body.sidebar-active .zy-ai{display:none}
@@ -211,6 +211,14 @@ body.zy-en .zy-ai-panel{left:auto;right:20px}
 .zy-ai-form button[disabled]{opacity:.5}
 body:not(.zy-en) .zy-ai-form button i{transform:scaleX(-1)}
 .zy-hp{position:absolute;inset-inline-start:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.zy-ai-who{display:none;flex-direction:column;gap:10px;padding:14px 16px;border-top:1px solid var(--zy-line);background:#fff}
+.zy-ai-need .zy-ai-who{display:flex}.zy-ai-need .zy-ai-form{display:none}
+.zy-ai-who p{margin:0;font-weight:600;color:var(--zy-navy)}
+.zy-ai-who label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--zy-muted);margin:0}
+.zy-ai-who input{height:44px;border:1px solid var(--zy-line);border-radius:12px;padding:0 12px;font-size:16px;color:var(--zy-ink);outline:0}
+.zy-ai-who input:focus{border-color:var(--zy-green)}
+.zy-ai-who .zy-btn{height:46px}
+.zy-ai-err{color:#C62828;font-size:12px}
 .zy-ai-note{margin:0;padding:0 12px 10px;font-size:11px;color:var(--zy-muted);background:#fff}
 @media (max-width:575px){.zy-ai-panel{left:0!important;right:0!important;bottom:0;width:100%;height:88vh;height:88dvh;border-radius:22px 22px 0 0}}
 /* WhatsApp floating */

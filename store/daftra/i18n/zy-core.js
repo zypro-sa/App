@@ -310,7 +310,10 @@
     var hist = [];
     try { hist = JSON.parse(sessionStorage.getItem(KEY) || "[]"); } catch (e) {}
     var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-30))); } catch (e) {} };
-    var ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 7.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/></svg>';
+    var who = null;
+    try { who = JSON.parse(localStorage.getItem("zy_chat_who") || "null"); } catch (e) {}
+    if (!who || !who.name || !who.company) who = null;
+    var ICON = '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 2.5c.3 0 .55.2.62.48l.9 3.6a5 5 0 0 0 3.65 3.65l3.6.9a.64.64 0 0 1 0 1.24l-3.6.9a5 5 0 0 0-3.65 3.65l-.9 3.6a.64.64 0 0 1-1.24 0l-.9-3.6a5 5 0 0 0-3.65-3.65l-3.6-.9a.64.64 0 0 1 0-1.24l3.6-.9A5 5 0 0 0 8.48 6.58l.9-3.6A.64.64 0 0 1 10 2.5z"/><path d="M18.5 1.5c.17 0 .32.11.36.28l.34 1.3a2 2 0 0 0 1.42 1.42l1.3.34a.37.37 0 0 1 0 .72l-1.3.34a2 2 0 0 0-1.42 1.42l-.34 1.3a.37.37 0 0 1-.72 0l-.34-1.3a2 2 0 0 0-1.42-1.42l-1.3-.34a.37.37 0 0 1 0-.72l1.3-.34a2 2 0 0 0 1.42-1.42l.34-1.3a.37.37 0 0 1 .36-.28z" opacity=".75"/></svg>';
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "zy-ai"; btn.innerHTML = ICON;
     btn.setAttribute("aria-label", t("مساعد Zypro"));
@@ -319,6 +322,11 @@
     box.innerHTML = '<header class="zy-ai-head"><span class="zy-ai-av">' + ICON + '</span><div><strong>' + t("مساعد Zypro") + '</strong><small>' + t("يجيب عن أسئلتك حول خدماتنا") + '</small></div>'
       + '<button type="button" class="zy-ai-x" aria-label="' + t("إغلاق") + '"><i class="fas fa-times" aria-hidden="true"></i></button></header>'
       + '<div class="zy-ai-log" aria-live="polite"></div>'
+      + '<form class="zy-ai-who" novalidate><p>' + t("قبل أن نبدأ، عرّفنا بنفسك:") + '</p>'
+      + '<label>' + t("الاسم") + '<input name="n" maxlength="80" autocomplete="name" required></label>'
+      + '<label>' + t("اسم الشركة / المؤسسة") + '<input name="c" maxlength="120" autocomplete="organization" required></label>'
+      + '<small class="zy-ai-err" hidden>' + t("اكتب الاسم واسم الشركة أو المؤسسة.") + '</small>'
+      + '<button type="submit" class="zy-btn zy-btn-green">' + t("ابدأ المحادثة") + '</button></form>'
       + '<form class="zy-ai-form"><input type="text" name="website" tabindex="-1" autocomplete="off" class="zy-hp" aria-hidden="true">'
       + '<textarea rows="1" maxlength="1500" placeholder="' + t("اكتب سؤالك هنا…") + '" aria-label="' + t("اكتب سؤالك هنا…") + '"></textarea>'
       + '<button type="submit" aria-label="' + t("إرسال") + '"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>'
@@ -344,8 +352,11 @@
     }
     function render() {
       var html = "";
-      if (!hist.length) {
-        html += '<div class="zy-ai-msg zy-ai-bot">' + md(t("أهلاً بك! أنا مساعد Zypro. اسألني عن أي خدمة أو اكتب وضع منشأتك وأقترح عليك الخدمات المناسبة.")) + "</div>"
+      box.classList.toggle("zy-ai-need", !who);
+      if (!who) {
+        html += '<div class="zy-ai-msg zy-ai-bot">' + md(t("أهلاً بك في Zypro! أنا المساعد الآلي، أجيب عن أسئلتك حول خدماتنا وأقترح عليك المناسب لمنشأتك.")) + "</div>";
+      } else if (!hist.length) {
+        html += '<div class="zy-ai-msg zy-ai-bot">' + md(t("أهلاً") + " " + who.name.split(/\s+/)[0] + "! " + t("اسألني عن أي خدمة أو اكتب وضع منشأتك وأقترح عليك الخدمات المناسبة.")) + "</div>"
           + '<div class="zy-ai-quick">' + ["أحتاج تسجيل مورد في أرامكو", "ما الخدمات التي تحتاجها منشأة جديدة؟", "أريد تجديد إقامة موظف", "ما الفرق بين الباقات؟"].map(function (q) {
             return '<button type="button">' + esc(t(q)) + "</button>"; }).join("") + "</div>";
       }
@@ -364,11 +375,11 @@
       if (!on && w) w.remove();
     }
     function ask(q) {
-      q = String(q || "").trim(); if (!q) return;
+      q = String(q || "").trim(); if (!q || !who) return;
       hist.push({ role: "user", content: q.slice(0, 1500) }); save(); render(); busy(true);
       var page = (document.querySelector("#main-content h1") || {}).textContent || document.title;
       fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: hist.map(function (m) { return { role: m.role, content: m.content }; }), lang: EN ? "en" : "ar", page: String(page).trim().slice(0, 150), website: form.website.value }) })
+        body: JSON.stringify({ messages: hist.map(function (m) { return { role: m.role, content: m.content }; }), visitor: who, lang: EN ? "en" : "ar", page: String(page).trim().slice(0, 150), website: form.website.value }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
         .then(function (res) {
           if (!res.ok || !res.j.reply) throw res;
@@ -386,8 +397,19 @@
     }
     function open(on) {
       box.hidden = !on; btn.classList.toggle("on", on); document.body.classList.toggle("zy-ai-open", on);
-      if (on) { render(); setTimeout(function () { ta.focus(); }, 50); }
+      if (on) { render(); setTimeout(function () { (who ? ta : box.querySelector(".zy-ai-who input")).focus(); }, 50); }
     }
+    var wf = box.querySelector(".zy-ai-who");
+    wf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var n = wf.n.value.trim().replace(/\s+/g, " "), c = wf.c.value.trim().replace(/\s+/g, " ");
+      var ok = n.length >= 2 && c.length >= 2 && !/\d{5,}/.test(n + c);
+      wf.querySelector(".zy-ai-err").hidden = ok;
+      if (!ok) return;
+      who = { name: n, company: c };
+      try { localStorage.setItem("zy_chat_who", JSON.stringify(who)); } catch (er) {}
+      render(); ta.focus();
+    });
     btn.addEventListener("click", function () { open(box.hidden); });
     box.querySelector(".zy-ai-x").addEventListener("click", function () { open(false); btn.focus(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) open(false); });
