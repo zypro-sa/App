@@ -77,8 +77,9 @@ body.zy-home #home-slider-section,#site-footer,.custom_content:has(#site-footer)
   .zy-nav{order:9;flex-basis:100%}
   .zy-nav.collapse:not(.show){display:none}
   .zy-nav>ul{flex-direction:column}
-  .zy-nav .dropdown-menu{position:static;background:transparent;border:0;box-shadow:none}
-  .zy-nav .dropdown-item{color:#D6D8DE}
+  .zy-nav .dropdown-menu{position:static!important;transform:none!important;inset:auto!important;float:none;width:auto;margin:0 0 6px;padding:4px 0;background:rgba(255,255,255,.05)!important;border:0;border-radius:12px;box-shadow:none}
+  .zy-nav .dropdown-item{color:#D6D8DE!important;padding:10px 18px;white-space:normal}
+  .zy-nav .dropdown-item:hover,.zy-nav .dropdown-item:focus{background:rgba(255,255,255,.08);color:#fff!important}
   .zy-search{order:10;flex:1 1 100%;display:none}
   #mainNav.show~#mainSearch,#mainNav.collapsing~#mainSearch{display:flex}
 }
