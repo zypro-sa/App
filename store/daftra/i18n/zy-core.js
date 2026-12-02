@@ -298,7 +298,13 @@
 
   /* ---------- AI assistant (store-chat edge function) ---------- */
   function chat() {
-    if (!Z.chat || document.querySelector(".zy-ai")) return;
+    var preview = false;
+    try {
+      if (/[?&]chat=1\b/.test(location.search)) localStorage.setItem("zy_chat_preview", "1");
+      if (/[?&]chat=0\b/.test(location.search)) localStorage.removeItem("zy_chat_preview");
+      preview = localStorage.getItem("zy_chat_preview") === "1";
+    } catch (e) {}
+    if ((!Z.chat && !preview) || document.querySelector(".zy-ai")) return;
     var endpoint = Z.chatEndpoint || String(Z.quoteEndpoint || "").replace("store-quote", "store-chat");
     var KEY = "zy_chat";
     var hist = [];
