@@ -111,6 +111,11 @@ body.zy-home #home-slider-section,#site-footer,.custom_content:has(#site-footer)
 }
 /* sidebar cart → quote basket */
 #site-sidebar{z-index:1060!important}body.sidebar-active .zy-wa{display:none}
+/* السلة على الجوال: ارتفاع الشاشة الظاهر فعلًا (dvh) حتى لا يختفي زر «طلب عرض السعر» تحت شريط المتصفح */
+#site-sidebar{height:100vh!important;height:100dvh!important;bottom:auto!important;max-height:100dvh}
+#site-sidebar .side-sidebar-wrap{height:100%!important;min-height:0!important;box-sizing:border-box;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
+#site-sidebar .side-sidebar-body{flex:1 1 auto!important;min-height:0!important;height:auto!important;margin-top:16px!important;margin-bottom:16px!important}
+#site-sidebar .side-sidebar-footer{flex:0 0 auto}
 #totalCart.zy-count{position:static!important;transform:none!important;top:auto!important;right:auto!important;left:auto!important;margin:0!important}
 #site-sidebar .cart-item-price,#site-sidebar .cart-subtotal,#site-sidebar .cart-item-count{display:none!important}
 #site-sidebar .side-sidebar-header .cart-toggle-btn{font-size:0!important}
