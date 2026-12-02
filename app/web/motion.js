@@ -369,7 +369,8 @@
             if (cancelled) return;
             var T = ac.currentTime - t0;
             R.draw(Math.max(0, Math.min(T, R.total - 0.001)));
-            if (T < R.total + 0.25) { requestAnimationFrame(frame); }
+            // مؤقّت بدل requestAnimationFrame: يستمر حتى لو أُخفيت الصفحة فلا يتعلّق التسجيل
+            if (T < R.total + 0.25) { setTimeout(frame, 1000 / 30); }
             else { try { rec.stop(); } catch (e) {} }
           })();
         });
