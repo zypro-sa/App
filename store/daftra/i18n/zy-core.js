@@ -475,7 +475,7 @@
       var tc = document.getElementById("totalCart"); if (tc) tc.textContent = left || "";
       if (!left) location.reload();
     });
-    var form = box.querySelector(".zy-ai-form"), err = box.querySelector(".zy-err"), btn = form.querySelector("button[type=submit]");
+    var form = box.querySelector("form"), err = box.querySelector(".zy-err"), btn = form.querySelector("button[type=submit]");
     form.addEventListener("submit", function (e) {
       e.preventDefault(); err.textContent = "";
       var f = form.elements, phone = f.phone.value.replace(/\D/g, "");
