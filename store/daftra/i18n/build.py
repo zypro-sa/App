@@ -165,7 +165,7 @@ UI.update(cat_by_name)
 data = {
  "icons": ICONS,
  "nameEn": {str(k): v for k, v in NAMES_EN.items()},
- "nameAr": {str(p[0]): NAMES_AR.get(p[0], p[1].strip()) for p in products},  # كل الأسماء: أسماء دفترة صارت ثنائية اللغة
+ "nameAr": {str(p[0]): NAMES_AR.get(p[0], p[1].strip()) for p in products},  # أسماء دفترة بالإنجليزية؛ المتجر يعرض الأسماء العربية من هنا
  "copy": {str(k): [v[0], v[1], v[2], v[3]] for k, v in COPY.items()},
  "catCopy": {str(k): list(v) for k, v in CATCOPY.items()},
  "subcats": {k: [v[0], v[1]] for k, v in SUBCATS.items()},

@@ -179,3 +179,41 @@ for i, (sa, se) in enumerate(_sizes):
       _adv_ar, f"A monthly package for {se}: everything in Basic, plus:", _adv_en)
     c(201 + i, f"باقة شهرية متكاملة للمنشآت {sa}: كل خدمات المتقدمة، إضافة إلى:",
       _prem_ar, f"A complete monthly package for {se}: everything in Advanced, plus:", _prem_en)
+
+# خدمات جديدة (ديسمبر 2026)
+c(216, "نجهّز منشأتك للفوترة الإلكترونية وننسّق ربط نظام الفوترة لديها ببوابة فاتورة في هيئة الزكاة والضريبة والجمارك.",
+  ["التحقق من موجة الربط وموعدها", "تسجيل الأجهزة والحلول في بوابة فاتورة", "التنسيق مع مزوّد نظام الفوترة", "التحقق من المطابقة والمتابعة حتى نجاح الربط"],
+  "We prepare your business for e-invoicing and coordinate the integration of your invoicing system with ZATCA's FATOORA portal.",
+  ["Confirming your integration wave and deadline", "Onboarding your devices and solutions on FATOORA", "Coordination with your invoicing system provider", "Compliance checks and follow-up until successful integration"])
+c(217, "نسجّل مهندسي منشأتك في الهيئة السعودية للمهندسين ونتابع اعتمادهم المهني وتجديده، المرتبط بإصدار الإقامات وتجديدها.",
+  ["ملف المؤهلات والخبرات", "التقديم على منصة الهيئة", "متابعة التحقق والتقييم", "تجديد العضوية والاعتماد"],
+  "We register your engineers with the Saudi Council of Engineers and follow up on their professional accreditation and renewal, which is linked to Iqama issuance and renewal.",
+  ["Qualifications and experience file", "Application on the SCE platform", "Verification and assessment follow-up", "Membership and accreditation renewal"])
+c(218, "نتولى التصنيف والتسجيل المهني للكوادر الصحية في منشأتك لدى الهيئة السعودية للتخصصات الصحية.",
+  ["ملف الممارس ومؤهلاته", "متابعة التحقق من الشهادات", "التصنيف والتسجيل المهني", "تجديد الترخيص المهني"],
+  "We handle the professional classification and registration of your healthcare staff with the Saudi Commission for Health Specialties.",
+  ["Practitioner file and qualifications", "Credential verification follow-up", "Professional classification and registration", "Professional license renewal"])
+c(219, "نصدر رخصة السكن الجماعي لسكن العمالة أو نجددها عبر منصة بلدي وفق الاشتراطات البلدية.",
+  ["مراجعة اشتراطات المبنى والسعة", "تجهيز المستندات وعقد الإيجار", "التقديم عبر بلدي ومتابعة الزيارة", "إصدار الرخصة أو تجديدها"],
+  "We issue or renew collective (labor) housing licenses on Balady in line with municipal requirements.",
+  ["Building and capacity requirements review", "Documents and lease contract", "Balady application and inspection follow-up", "License issued or renewed"])
+c(220, "نستخرج التصريح البيئي للإنشاء من المركز الوطني للرقابة على الالتزام البيئي، من تصنيف النشاط حتى صدور التصريح.",
+  ["استمارة التصنيف البيئي", "التنسيق مع مستشار بيئي مرخّص لدراسات الأثر وخطة الإدارة البيئية", "التقديم والرد على الملاحظات", "المتابعة حتى صدور التصريح"],
+  "We obtain the environmental construction permit from the National Center for Environmental Compliance, from activity classification to issuance.",
+  ["Environmental classification form", "Coordination with a licensed environmental consultant for impact studies and the environmental management plan", "Application and response to comments", "Follow-up until the permit is issued"])
+c(221, "نصدر التصريح البيئي للتشغيل أو نجدده ليعمل نشاطك وفق الاشتراطات البيئية.",
+  ["مراجعة النشاط والتصريح السابق", "خطة الإدارة البيئية", "التقديم والمتابعة", "التجديد قبل انتهاء الصلاحية"],
+  "We issue or renew the environmental operating permit so your activity operates in compliance.",
+  ["Activity and previous permit review", "Environmental management plan", "Application and follow-up", "Renewal before expiry"])
+c(222, "نحدد برامج صندوق تنمية الموارد البشرية (هدف) التي تستحقها منشأتك، ونقدّم عليها ونتابع صرف الدعم.",
+  ["تقييم أهلية المنشأة", "التسجيل والتقديم على البرامج", "المستندات ومتابعة الاعتماد", "متابعة الصرف والالتزام بشروط البرنامج"],
+  "We identify the Human Resources Development Fund programs your business qualifies for, apply on your behalf and follow up on disbursement.",
+  ["Eligibility assessment", "Registration and applications", "Documents and approval follow-up", "Disbursement and program-conditions compliance"])
+c(223, "نساعد منشأتك على الاستفادة من مبادرات وبرامج دعم المنشآت الصغيرة والمتوسطة (منشآت).",
+  ["تحديد البرامج والمبادرات المناسبة", "التسجيل في منصات منشآت", "التقديم والمتابعة", "الاستفادة من الحوافز وخدمات الدعم"],
+  "We help your business benefit from Monsha'at initiatives and support programs for small and medium enterprises.",
+  ["Identifying suitable programs and initiatives", "Registration on Monsha'at platforms", "Applications and follow-up", "Making use of incentives and support services"])
+c(224, "نحلل وضع منشأتك في نطاقات ونضع خطة توطين عملية تحافظ على نطاقها أو ترفعه بأقل تكلفة.",
+  ["تحليل النطاق الحالي ونسب التوطين", "سيناريوهات التوظيف وأثرها", "خطة زمنية بالتكلفة", "متابعة التنفيذ وتقارير دورية"],
+  "We analyze your Nitaqat position and build a practical Saudization plan that keeps or raises your band at the lowest cost.",
+  ["Current band and localization analysis", "Hiring scenarios and their impact", "Time-bound plan with costs", "Implementation follow-up and periodic reports"])

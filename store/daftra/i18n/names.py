@@ -232,6 +232,11 @@ NAMES_AR = {
 }
 # English: disambiguate generic names too
 NAMES_EN.update({
+216: "E-Invoicing (FATOORA) Registration & Integration", 217: "Engineers Professional Accreditation – SCE",
+218: "Health Practitioners Classification & Registration – SCFHS", 219: "Collective Housing License Issuance / Renewal",
+220: "Environmental Construction Permit – NCEC", 221: "Environmental Operating Permit Issuance / Renewal – NCEC",
+222: "Employment & Training Support Programs (HRDF – Hadaf)", 223: "SME Support Programs (Monsha'at)",
+224: "Nitaqat & Saudization Planning",
 120: "Mudad Platform Registration", 122: "Establishment Data Update – Mudad", 123: "Mudad Subscription Renewal",
 45: "Establishment Data Update – Qiwa", 136: "Establishment Data Update – Investment",
 137: "Establishment Registration – ZATCA", 155: "Establishment Registration – SFDA",
@@ -257,6 +262,8 @@ SUBCATS = {
 "خدمات التأمينات الإجتماعية": ("GOSI Services", "users"),
 "خدمات منصة مدد": ("Mudad Services", "wallet"),
 "خدمات إدارة النفايات": ("Waste Management Services", "recycle"),
+"خدمات الالتزام البيئي": ("Environmental Compliance Services", "recycle"),
+"خدمات الاعتماد المهني": ("Professional Accreditation Services", "check"),
 "خدمات الزكاة والضريبة": ("Zakat & Tax Services", "receipt"),
 "خدمات وزارة الخارجية": ("Ministry of Foreign Affairs Services", "globe"),
 "خدمات الغذاء والدواء": ("Food & Drug (SFDA) Services", "flask"),
