@@ -16,7 +16,7 @@ const allowed = (Deno.env.get("STORE_ORIGINS") ?? "https://zypro.daftra.com")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const MODEL = Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
 const CATALOG_URL = Deno.env.get("CHAT_CATALOG_URL") ??
-  "https://cdn.jsdelivr.net/gh/zypro-sa/App@1ed99cfb732b21cb81e249c0cb7f25dea5d1faa2/store/daftra/i18n/chat_catalog.txt";
+  "https://cdn.jsdelivr.net/gh/zypro-sa/App@50efe0b0e7b8e4fcc695a6bd067a7a243f294b4e/store/daftra/i18n/chat_catalog.txt";
 
 function cors(origin: string | null): Record<string, string> {
   const ok = origin && allowed.includes(origin) ? origin : allowed[0];

@@ -7,6 +7,21 @@ from catcopy import CATCOPY
 
 HERE = os.path.dirname(__file__)
 products = json.load(open(os.path.join(HERE, "products.json")))
+# خدمات موقوفة في دفترة (غير نشطة): لا تظهر في المتجر ولا في دليل المساعد
+HIDDEN = {48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64,  # الأحوال المدنية (أفراد)
+          65, 66, 67, 68,                                                      # الجوازات السعودية
+          79, 80, 84, 87, 89,                                                  # المرور الشخصي
+          76, 151, 153,                                                        # عمالة منزلية وزيارات شخصية
+          82, 83,                                                              # خارج النطاق
+          92, 94,                                                              # بنود بسيطة
+          179, 180, 181, 182}                                                  # مدموجة في 168/170/171/173
+products = [p for p in products if p[0] not in HIDDEN]
+for _a in TAX:
+    for _m in _a[3]:
+        _m[2][:] = [[x[0], x[1], [i for i in x[2] if i not in HIDDEN]] for x in _m[2]]
+        _m[2][:] = [x for x in _m[2] if x[2]]
+    _a[3][:] = [m for m in _a[3] if m[2]]
+TAX[:] = [a for a in TAX if a[3]]
 COPY = {}
 for m in (copy1, copy2, copy3): COPY.update(m.C)
 
@@ -150,7 +165,7 @@ UI.update(cat_by_name)
 data = {
  "icons": ICONS,
  "nameEn": {str(k): v for k, v in NAMES_EN.items()},
- "nameAr": {str(k): v for k, v in NAMES_AR.items()},
+ "nameAr": {str(p[0]): NAMES_AR.get(p[0], p[1].strip()) for p in products},  # أسماء دفترة بالإنجليزية؛ المتجر يعرض الأسماء العربية من هنا
  "copy": {str(k): [v[0], v[1], v[2], v[3]] for k, v in COPY.items()},
  "catCopy": {str(k): list(v) for k, v in CATCOPY.items()},
  "subcats": {k: [v[0], v[1]] for k, v in SUBCATS.items()},

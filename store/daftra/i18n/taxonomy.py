@@ -47,13 +47,15 @@ TAX = [
    ("منصة بلدي", "Balady", [
      ("الرخص التجارية", "Commercial licenses", [28, 29, 30, 31, 32, 38]),
      ("التصاريح", "Permits", [33, 34, 35, 36, 37]),
+     ("رخص السكن الجماعي", "Collective housing licenses", [219]),
      ("خدمات أخرى", "Other services", [94, 95, 96]),
    ]),
  ]),
  ("وزارة التجارة", "Ministry of Commerce", "building", [
    ("السجل التجاري والشركات", "Commercial registry & companies", [
-     ("المؤسسات الفردية", "Sole proprietorships", [165, 166, 167, 168, 169, 170, 171, 172, 173, 174]),
-     ("الشركات", "Companies", [175, 176, 177, 178, 179, 180, 181, 182, 183, 184]),
+     ("المؤسسات الفردية", "Sole proprietorships", [165, 166, 167, 169, 172, 174]),
+     ("الشركات", "Companies", [175, 176, 177, 178, 183, 184]),
+     ("خدمات السجل للمؤسسات والشركات", "CR services for all entities", [168, 170, 171, 173]),
      ("خدمات أخرى", "Other services", [185, 186, 187]),
    ]),
  ]),
@@ -66,6 +68,7 @@ TAX = [
  ("هيئة الزكاة والضريبة والجمارك", "Zakat, Tax and Customs Authority (ZATCA)", "receipt", [
    ("الزكاة والضريبة", "Zakat & tax", [
      ("التسجيل والبيانات", "Registration & data", [137, 143, 144, 145, 149]),
+     ("الفوترة الإلكترونية", "E-invoicing", [216]),
      ("الإقرارات", "Returns", [138, 139, 140, 141]),
      ("الشهادات والاعتراضات", "Certificates & objections", [142, 146, 147, 148]),
    ]),
@@ -83,9 +86,20 @@ TAX = [
      ("المنتجات", "Products", [158, 159, 160, 161]),
    ]),
  ]),
- ("المركز الوطني لإدارة النفايات", "National Center for Waste Management (MWAN)", "recycle", [
-   ("تراخيص النفايات", "Waste licenses", [
-     ("التراخيص", "Licenses", [126, 127, 128, 129]),
+ ("الجهات البيئية", "Environmental authorities", "recycle", [
+   ("المركز الوطني للرقابة على الالتزام البيئي", "National Center for Environmental Compliance (NCEC)", [
+     ("التصاريح البيئية", "Environmental permits", [220, 221]),
+   ]),
+   ("المركز الوطني لإدارة النفايات", "National Center for Waste Management (MWAN)", [
+     ("تراخيص النفايات", "Waste licenses", [126, 127, 128, 129]),
+   ]),
+ ]),
+ ("الاعتماد المهني", "Professional accreditation", "check", [
+   ("الهيئة السعودية للمهندسين", "Saudi Council of Engineers (SCE)", [
+     ("الاعتماد المهني", "Professional accreditation", [217]),
+   ]),
+   ("الهيئة السعودية للتخصصات الصحية", "Saudi Commission for Health Specialties (SCFHS)", [
+     ("التصنيف والتسجيل المهني", "Classification & registration", [218]),
    ]),
  ]),
 ]

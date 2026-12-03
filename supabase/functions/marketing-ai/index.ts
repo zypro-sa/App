@@ -13,7 +13,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
 const FALLBACK = Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
 const CATALOG_URL = Deno.env.get("CHAT_CATALOG_URL") ??
-  "https://cdn.jsdelivr.net/gh/zypro-sa/App@1ed99cfb732b21cb81e249c0cb7f25dea5d1faa2/store/daftra/i18n/chat_catalog.txt";
+  "https://cdn.jsdelivr.net/gh/zypro-sa/App@50efe0b0e7b8e4fcc695a6bd067a7a243f294b4e/store/daftra/i18n/chat_catalog.txt";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
