@@ -639,17 +639,32 @@ class _DropdownRow<T> extends StatelessWidget {
       height: 50,
       child: Row(
         children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
-          DropdownButtonHideUnderline(
-            child: DropdownButton<T?>(
-              value: value,
-              hint: Text(emptyLabel, style: TextStyle(color: AppColors.muted)),
-              style: TextStyle(fontSize: 14, color: AppColors.muted),
-              items: [
-                if (allowEmpty) DropdownMenuItem<T?>(value: null, child: Text(emptyLabel)),
-                for (final e in items.entries) DropdownMenuItem<T?>(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: onChanged,
+          // العنوان لا ينكمش؛ القائمة تأخذ الباقي وتختصر الأسماء الطويلة (مثل أسماء العملاء) بدل أن تدفع العنوان خارج الشاشة
+          Text(label, style: const TextStyle(fontSize: 14), softWrap: false),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<T?>(
+                value: value,
+                isExpanded: true,
+                alignment: AlignmentDirectional.centerEnd,
+                hint: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(emptyLabel, style: TextStyle(color: AppColors.muted), overflow: TextOverflow.ellipsis),
+                ),
+                style: TextStyle(fontSize: 14, color: AppColors.muted),
+                selectedItemBuilder: (context) => [
+                  if (allowEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: Text(emptyLabel, overflow: TextOverflow.ellipsis)),
+                  for (final e in items.entries)
+                    Align(alignment: AlignmentDirectional.centerEnd, child: Text(e.value, overflow: TextOverflow.ellipsis, maxLines: 1)),
+                ],
+                items: [
+                  if (allowEmpty) DropdownMenuItem<T?>(value: null, child: Text(emptyLabel)),
+                  for (final e in items.entries)
+                    DropdownMenuItem<T?>(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis, maxLines: 1)),
+                ],
+                onChanged: onChanged,
+              ),
             ),
           ),
         ],
