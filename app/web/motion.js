@@ -349,7 +349,10 @@
           msg.textContent = (L.ready || 'Ready') + (ext === 'webm' ? ' · ' + (L.webmNote || '') : '');
           btns.innerHTML = '';
           var dl = btn(L.download || 'Download', true), sh = btn(L.share || 'Share', false), cl = btn(L.close || 'Close', false);
-          dl.onclick = function () { var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+          dl.onclick = function () {
+            if (window.zyproSaveBlob) { window.zyproSaveBlob(blob, name); return; }
+            var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+          };
           sh.onclick = function () {
             try {
               var f = new File([blob], name, { type: type });

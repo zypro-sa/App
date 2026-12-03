@@ -133,7 +133,26 @@
       for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       return new Blob([arr], { type: mime });
     }
+    // آيفون/آيباد: رابط التنزيل في تطبيق الشاشة الرئيسية يفتح الملف ويعيد تحميل التطبيق عند الرجوع
+    // (فيظهر قفل البصمة)، فنحفظ عبر نافذة المشاركة (حفظ في الصور/الملفات) بدلًا منه
+    window.zyproIsIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    window.zyproSaveBlob = async function (blob, name) {
+      if (window.zyproIsIOS) {
+        try {
+          var f = new File([blob], name, { type: blob.type });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return 'shared'; }
+        } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+      }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      return 'downloaded';
+    };
     window.zyproDownloadUrl = function (name, dataUrl) {
+      if (window.zyproIsIOS) { window.zyproSaveBlob(zyproBlob(dataUrl), name); return; }
       var a = document.createElement('a');
       a.href = URL.createObjectURL(zyproBlob(dataUrl));
       a.download = name;

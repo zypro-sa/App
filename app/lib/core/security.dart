@@ -67,6 +67,15 @@ class AuthPrefs {
     await appPrefs?.setString(_kSecret, sealed);
   }
 
+  // آخر مرة كان التطبيق ظاهرًا: إن أعاد النظام تحميل التطبيق (آيفون بعد المشاركة أو نقص الذاكرة)
+  // خلال دقائق لا نطلب البصمة من جديد، بنفس قاعدة الرجوع من الخلفية
+  static const _kLastActive = 'last_active_ms';
+  static Future<void> markActive() async => appPrefs?.setInt(_kLastActive, DateTime.now().millisecondsSinceEpoch);
+  static bool get recentlyActive {
+    final ms = appPrefs?.getInt(_kLastActive);
+    return ms != null && DateTime.now().millisecondsSinceEpoch - ms < const Duration(minutes: 5).inMilliseconds;
+  }
+
   static Future<void> clearBioLogin() async {
     await appPrefs?.remove(_kSecret);
     await appPrefs?.remove(_kBioEmail);
@@ -88,7 +97,7 @@ Future<void> applyStartupSecurity() async {
     } catch (_) {}
   }
   sessionFlag(set: true);
-  lockIfNeeded();
+  if (!AuthPrefs.recentlyActive) lockIfNeeded();
 }
 
 void lockIfNeeded() {

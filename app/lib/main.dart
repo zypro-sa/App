@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,11 +43,17 @@ class PersonalAssistantApp extends ConsumerStatefulWidget {
 class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> with WidgetsBindingObserver {
   String? _applied;
   DateTime? _hiddenAt;
+  Timer? _activeTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // نسجّل النشاط دوريًا حتى لو أغلق النظام الصفحة فجأة (آيفون عند نقص الذاكرة)
+    if (!appLocked.value) AuthPrefs.markActive();
+    _activeTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && !appLocked.value) AuthPrefs.markActive();
+    });
     // عند تسجيل الخروج يُرفع القفل
     Supabase.instance.client.auth.onAuthStateChange.listen((s) {
       if (s.session == null) appLocked.value = false;
@@ -57,6 +65,7 @@ class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> wit
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _hiddenAt ??= DateTime.now();
+      if (!appLocked.value) AuthPrefs.markActive();
     } else if (state == AppLifecycleState.resumed) {
       final at = _hiddenAt;
       _hiddenAt = null;
@@ -67,6 +76,7 @@ class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> wit
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _activeTimer?.cancel();
     super.dispose();
   }
 
