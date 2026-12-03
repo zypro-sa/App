@@ -162,12 +162,12 @@ NAMES_EN = {
 165: "Commercial Registration (CR) Issuance",
 166: "CR Deregistration",
 167: "CR Ownership Transfer",
-168: "CR Data Update",
+168: "CR Data Update (Sole Proprietorship / Company)",
 169: "CR Beneficial Owner Update",
-170: "Sole Proprietorship CR Suspension Removal",
-171: "Sole Proprietorship Operating Licenses Update",
+170: "CR Suspension Removal (Sole Proprietorship / Company)",
+171: "Operating Licenses Update (Sole Proprietorship / Company)",
 172: "CR Owner Data Update",
-173: "Sole Proprietorship Annual CR Confirmation",
+173: "Annual CR Confirmation (Sole Proprietorship / Company)",
 174: "Trade Name Assignment",
 175: "Company Incorporation",
 176: "Company Branch CR Deregistration",
@@ -201,6 +201,10 @@ NAMES_EN = {
 
 # Arabic display names where the Daftra name is ambiguous
 NAMES_AR = {
+168: "تحديث بيانات السجل التجاري (مؤسسة / شركة)",
+170: "رفع تعليق السجل التجاري (مؤسسة / شركة)",
+171: "تحديث بيانات الرخص التشغيلية (مؤسسة / شركة)",
+173: "التأكيد السنوي لبيانات السجل التجاري (مؤسسة / شركة)",
 3: "تسجيل الموردين – أرامكو السعودية",
 4: "تسجيل الموردين – سابك",
 5: "تسجيل الموردين – الهيئة الملكية للجبيل وينبع",

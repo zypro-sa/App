@@ -120,18 +120,18 @@ c(166, "نشطب السجل التجاري وننهي النشاط رسميًا.
   "We deregister your CR and formally close the business.", ["No outstanding obligations", "Deregistration request", "Certificate issued"])
 c(167, "ننقل ملكية السجل التجاري لمستفيد جديد.", ["التحقق من أهلية الطرفين", "تجهيز نموذج النقل", "التقديم ومتابعة الاعتماد"],
   "We transfer CR ownership to a new owner.", ["Both parties' eligibility", "Transfer form", "Submission and approval"])
-c(168, "نحدّث بيانات السجل كالعنوان الوطني والبريد والنشاط الفرعي.", ["مراجعة البيانات وتحديثها", "التقديم والمتابعة حتى الاعتماد"],
-  "We update CR data such as national address, email or secondary activity.", ["Data review and update", "Submission until approved"])
+c(168, "نحدّث بيانات السجل التجاري للمؤسسة أو الشركة، كالعنوان الوطني والبريد والنشاط الفرعي.", ["مراجعة البيانات وتحديثها", "التقديم والمتابعة حتى الاعتماد"],
+  "We update CR data for sole proprietorships or companies, such as national address, email or secondary activity.", ["Data review and update", "Submission until approved"])
 c(169, "نحدّث بيانات المفوضين أو المستفيدين الحقيقيين في السجل.", ["جمع المستندات الداعمة", "تقديم التحديثات", "إصدار الإشعار الرسمي"],
   "We update authorized persons or beneficial owners on the CR.", ["Supporting documents", "Updates submitted", "Official notice issued"])
-c(170, "نرفع الإيقاف المؤقت عن سجل المؤسسة.", ["تحديد سبب الإيقاف", "معالجته وتقديم الطلب", "المتابعة حتى الرفع"],
-  "We lift a temporary suspension on a sole proprietorship's CR.", ["Cause identified", "Resolved and requested", "Follow-up until lifted"])
-c(171, "نحدّث رخص التشغيل المرتبطة بسجل المؤسسة.", ["التحقق من صلاحية الرخص", "تقديم التحديثات", "الربط مع الجهات"],
-  "We update operating licenses linked to a sole proprietorship's CR.", ["License validity", "Updates submitted", "Linked with entities"])
+c(170, "نرفع الإيقاف المؤقت عن السجل التجاري للمؤسسة أو الشركة.", ["تحديد سبب الإيقاف", "معالجته وتقديم الطلب", "المتابعة حتى الرفع"],
+  "We lift a temporary suspension on a sole proprietorship or company CR.", ["Cause identified", "Resolved and requested", "Follow-up until lifted"])
+c(171, "نحدّث رخص التشغيل المرتبطة بالسجل التجاري للمؤسسة أو الشركة.", ["التحقق من صلاحية الرخص", "تقديم التحديثات", "الربط مع الجهات"],
+  "We update operating licenses linked to a sole proprietorship or company CR.", ["License validity", "Updates submitted", "Linked with entities"])
 c(172, "نحدّث بيانات مالك السجل التجاري.", ["تجهيز المستندات", "التقديم والمتابعة", "اعتماد التحديث"],
   "We update the CR owner's data.", ["Documents", "Submission and follow-up", "Update approved"])
-c(173, "نؤكد بيانات السجل السنوية الإلزامية للمؤسسة.", ["مراجعة البيانات وتحديثها", "التأكيد على المنصة", "إصدار إشعار الالتزام"],
-  "We complete the mandatory annual CR confirmation for sole proprietorships.", ["Data review", "Confirmation on the platform", "Compliance notice"])
+c(173, "نؤكد بيانات السجل التجاري السنوية الإلزامية للمؤسسة أو الشركة.", ["مراجعة البيانات وتحديثها", "التأكيد على المنصة", "إصدار إشعار الالتزام"],
+  "We complete the mandatory annual CR confirmation for sole proprietorships and companies.", ["Data review", "Confirmation on the platform", "Compliance notice"])
 c(174, "نتنازل عن الاسم التجاري لمستفيد آخر رسميًا.", ["تجهيز نموذج التنازل", "التقديم على المنصة", "إصدار إشعار الموافقة"],
   "We assign a trade name to another owner officially.", ["Assignment form", "Platform submission", "Approval notice"])
 c(175, "نؤسس شركتك بأي كيان نظامي حتى استلام السجل.", ["إعداد عقد التأسيس", "تحديد الشركاء والأنشطة", "التقديم واستلام السجل"],
