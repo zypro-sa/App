@@ -33,7 +33,7 @@ class _LockScreenState extends State<LockScreen> {
     if (res == 'ok') {
       appLocked.value = false;
     } else {
-      setState(() => _error = res.contains('NotAllowed') ? tr('لم يتم التحقق — حاول مرة أخرى') : tr('تعذّر التحقق على هذا الجهاز'));
+      setState(() => _error = res.contains('NotAllowed') ? tr('لم يتم التحقق — حاول مرة أخرى') : '${tr('تعذّر التحقق على هذا الجهاز')} (${res.replaceFirst('error:', '')})');
     }
     setState(() => _busy = false);
   }
