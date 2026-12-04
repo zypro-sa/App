@@ -329,7 +329,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       final r = await makeVideo(jsonEncode(cfg));
       if (!mounted) return;
       if (r.startsWith('error:')) {
-        showSnack(context, r.contains('unsupported') ? tr('متصفحك لا يدعم إنتاج الفيديو؛ جرّب أحدث Chrome أو Safari') : tr('تعذّر إنتاج الفيديو، حاول مرة أخرى'));
+        showSnack(context, r.contains('unsupported') ? tr('متصفحك لا يدعم إنتاج الفيديو؛ جرّب أحدث Chrome أو Safari') : '${tr('تعذّر إنتاج الفيديو، حاول مرة أخرى')} (${r.substring(6).trim()})');
       }
     } catch (e) {
       closeDialog();
