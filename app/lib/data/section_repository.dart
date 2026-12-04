@@ -590,6 +590,8 @@ class SectionRepository {
       'p256dh': keys['p256dh'],
       'auth': keys['auth'],
       if (userAgent != null) 'user_agent': userAgent,
+      // مصدر الاشتراك: يميّز التطبيق الحالي عن نسخ قديمة مثبتة من نطاق آخر
+      'origin': Uri.base.origin,
     }, onConflict: 'endpoint');
   }
 
