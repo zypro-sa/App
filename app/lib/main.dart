@@ -10,10 +10,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_settings.dart';
 import 'core/config.dart';
 import 'core/i18n.dart';
+import 'core/push/push.dart';
 import 'core/router.dart';
 import 'core/security.dart';
 import 'core/theme.dart';
 import 'data/repository.dart';
+import 'data/section_repository.dart';
 import 'features/auth/lock_screen.dart';
 
 Future<void> main() async {
@@ -56,8 +58,24 @@ class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> wit
     });
     // عند تسجيل الخروج يُرفع القفل
     Supabase.instance.client.auth.onAuthStateChange.listen((s) {
-      if (s.session == null) appLocked.value = false;
+      if (s.session == null) {
+        appLocked.value = false;
+      } else {
+        _refreshPush();
+      }
     });
+  }
+
+  bool _pushRefreshed = false;
+
+  /// يحدّث اشتراك إشعارات هذا الجهاز مرة عند الفتح (يسجّل مصدره)
+  Future<void> _refreshPush() async {
+    if (_pushRefreshed) return;
+    _pushRefreshed = true;
+    try {
+      final sub = await PushSupport.current();
+      if (sub != null) await ref.read(sectionRepoProvider).savePushSubscription(sub, null);
+    } catch (_) {}
   }
 
   // إعادة القفل بعد ٥ دقائق في الخلفية

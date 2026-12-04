@@ -13,5 +13,8 @@ class PushSupport {
   /// يجب استدعاؤها مباشرة من ضغطة زر، قبل أي await.
   static Future<String?> subscribe(String vapidPublicKey) => impl.subscribe(vapidPublicKey);
 
+  /// الاشتراك الحالي لهذا الجهاز إن كان الإذن ممنوحًا (دون طلب إذن)
+  static Future<String?> current() => impl.current();
+
   static Future<String?> unsubscribe() => impl.unsubscribe();
 }

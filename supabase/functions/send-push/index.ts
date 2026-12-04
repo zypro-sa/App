@@ -10,7 +10,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
-const APP_BASE = Deno.env.get("APP_BASE_URL") ?? "https://app.zypro.sa/";
+// النطاق الرسمي للتطبيق (لا نستخدم رابط github.io القديم حتى لو بقي في المتغيرات)
+const APP_ORIGIN = "https://app.zypro.sa";
+const APP_BASE = APP_ORIGIN + "/";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -33,11 +35,20 @@ Deno.serve(async (req) => {
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
 
-    const { data: subs, error } = await admin
+    let { data: subs, error } = await admin
       .from("push_subscriptions")
-      .select("id, endpoint, p256dh, auth")
+      .select("id, endpoint, p256dh, auth, origin")
       .eq("user_id", n.user_id);
     if (error) return json({ error: error.message }, 500);
+
+    // منع التكرار: اشتراكات من نطاق غير التطبيق الحالي (نسخة github.io القديمة) تُحذف.
+    // والاشتراكات القديمة بلا مصدر تُتجاهل إذا كان لنفس المستخدم اشتراك مُعرَّف على نفس خدمة الإشعار (نفس نوع الجهاز).
+    const appOrigin = APP_ORIGIN;
+    const host = (e: string) => { try { return new URL(e).host; } catch { return e; } };
+    const bad = (subs ?? []).filter((s) => s.origin && s.origin !== appOrigin);
+    if (bad.length) await admin.from("push_subscriptions").delete().in("id", bad.map((s) => s.id));
+    const knownHosts = new Set((subs ?? []).filter((s) => s.origin === appOrigin).map((s) => host(s.endpoint)));
+    subs = (subs ?? []).filter((s) => s.origin === appOrigin || (!s.origin && !knownHosts.has(host(s.endpoint))));
     if (!subs?.length) return json({ sent: 0, reason: "no devices" });
 
     // الرابط داخل التطبيق (التوجيه بعلامة #)

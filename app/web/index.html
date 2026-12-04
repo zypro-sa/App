@@ -67,6 +67,15 @@
       }
       return JSON.stringify(sub.toJSON());
     };
+    // الاشتراك الحالي دون طلب إذن (لتحديث بيانات الجهاز عند كل فتح)
+    window.zyproPushCurrent = async function () {
+      try {
+        if (!window.zyproPushSupported() || Notification.permission !== 'granted') return '';
+        var reg = await navigator.serviceWorker.ready;
+        var sub = await reg.pushManager.getSubscription();
+        return sub ? JSON.stringify(sub.toJSON()) : '';
+      } catch (e) { return ''; }
+    };
     window.zyproPushUnsubscribe = async function () {
       var reg = await navigator.serviceWorker.ready;
       var sub = await reg.pushManager.getSubscription();
