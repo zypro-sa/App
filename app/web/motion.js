@@ -273,7 +273,7 @@
 
   /* ---------- overlay UI ---------- */
   function overlay(L) {
-    var o = document.createElement('div');
+    var o = document.createElement('div'); o.id = 'zyv-ov';
     o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,15,20,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;font-family:' + FONT + ';color:#fff';
     o.innerHTML = '<div id="zyv-box" style="max-height:70vh;max-width:92vw;display:flex;align-items:center;justify-content:center"></div>'
       + '<div id="zyv-msg" style="font-size:16px;text-align:center;line-height:1.7"></div>'
@@ -298,6 +298,7 @@
 
   window.zyproMakeVideo = function (json) {
     return new Promise(function (resolve) {
+     try {
       var cfg; try { cfg = JSON.parse(json); } catch (e) { resolve('error:bad_config'); return; }
       var L = cfg.labels || {};
       if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { resolve('error:unsupported'); return; }
@@ -322,21 +323,36 @@
         return ac.decodeAudioData(b64ToBuf(b)).catch(function () { return null; });
       }))]).then(function (res) {
         if (cancelled) return;
+        var step = 'setup';
+        try {
         var wm = res[1], bufs = res[2];
         var mins = cfg.scenes.map(function (sc) { return sc.min || 2.5; });
         var durs = cfg.scenes.map(function (sc, i) { var b = bufs[i]; return Math.max(mins[i], b ? b.duration + 0.6 : 0); });
         var R = new Renderer(cfg, canvas, wm, durs);
-        var dest = ac.createMediaStreamDestination();
-        var mix = ac.createGain(); mix.gain.value = 1; mix.connect(dest);
+        step = 'audio';
+        var dest = null; try { dest = ac.createMediaStreamDestination(); } catch (e) { dest = null; }
+        var mix = ac.createGain(); mix.gain.value = 1; if (dest) mix.connect(dest);
         var snd = new Sound(ac, mix);
+        step = 'stream';
         // نلتقط كل إطار صراحةً (requestFrame) حتى لا يعتمد التسجيل على رسم الشاشة؛ وإلا 30 إطارًا/ث
         var stream = canvas.captureStream(0), vtrack = stream.getVideoTracks()[0];
         if (!vtrack || typeof vtrack.requestFrame !== 'function') { stream = canvas.captureStream(30); vtrack = null; }
-        dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
+        if (dest) dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
+        step = 'recorder';
         var types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
         var mime = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
-        try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: phone ? 5000000 : 8000000 } : undefined); }
-        catch (e) { ov.remove(); finish('error:recorder'); return; }
+        // بعض نسخ سفاري ترفض الخيارات؛ نجرّب بالترتيب: بالصيغة والجودة ← بالصيغة فقط ← بلا خيارات
+        var opts = [mime ? { mimeType: mime, videoBitsPerSecond: phone ? 5000000 : 8000000 } : null, mime ? { mimeType: mime } : null, undefined];
+        var recErr = null;
+        for (var oi = 0; oi < opts.length && !rec; oi++) {
+          if (opts[oi] === null) continue;
+          try { rec = opts[oi] ? new MediaRecorder(stream, opts[oi]) : new MediaRecorder(stream); } catch (e) { recErr = e; rec = null; }
+        }
+        if (!rec) { ov.remove(); finish('error:recorder ' + (recErr && (recErr.name || recErr.message) || '')); return; }
+        rec.onerror = function (e) {
+          if (cancelled) return; cancelled = true;
+          var er = e && (e.error || e); ov.remove(); finish('error:rec_run ' + (er && (er.name || er.message) || ''));
+        };
         var chunks = [];
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
         rec.onstop = function () {
@@ -377,7 +393,11 @@
             }
             if (bufs[i]) { var src = ac.createBufferSource(); src.buffer = bufs[i]; var g = ac.createGain(); g.gain.value = 1.1; src.connect(g).connect(mix); src.start(at + .25); }
           });
-          rec.start(250);
+          try { rec.start(250); }
+          catch (e) {
+            // بعض الأجهزة لا تدعم تقطيع التسجيل؛ نبدأ بدون مهلة
+            try { rec.start(); } catch (e2) { cancelled = true; ov.remove(); finish('error:rec_start ' + (e2.name || e2.message || '')); return; }
+          }
           msg.textContent = L.recording || 'Creating video…';
           // الإطارات بإيقاع الشاشة (requestAnimationFrame) لنعومة الحركة، وبمؤقّت فقط إن أُخفيت الصفحة
           // حتى لا يتعلّق التسجيل. نلتقط إطارًا كل ١/٣٠ ث بالضبط حسب ساعة الصوت.
@@ -403,8 +423,13 @@
             else { try { rec.stop(); } catch (e) {} }
           }
           frame();
-        });
-      }).catch(function (e) { ov.remove(); finish('error:' + (e && e.message || 'load')); });
+        }).catch(function (e) { cancelled = true; ov.remove(); finish('error:play ' + (e && (e.name || e.message) || '')); });
+        } catch (e) { cancelled = true; ov.remove(); finish('error:' + step + ' ' + (e && (e.name + ': ' + e.message) || '')); }
+      }).catch(function (e) { ov.remove(); finish('error:load ' + (e && e.message || '')); });
+     } catch (e) {
+      try { var o = document.getElementById('zyv-ov'); if (o) o.remove(); } catch (_) {}
+      resolve('error:init ' + (e && (e.name + ': ' + e.message) || ''));
+     }
     });
   };
 })();
