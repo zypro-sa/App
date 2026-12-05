@@ -233,7 +233,7 @@ NAMES_AR = {
 # English: disambiguate generic names too
 NAMES_EN.update({
 216: "E-Invoicing (FATOORA) Registration & Integration", 217: "Engineers Professional Accreditation – SCE",
-218: "Health Practitioners Classification & Registration – SCFHS", 219: "Collective Housing License Issuance / Renewal",
+218: "Health Practitioners Classification & Registration – SCFHS", 219: "Labor Accommodation License Issuance / Renewal",
 220: "Environmental Construction Permit – NCEC", 221: "Environmental Operating Permit Issuance / Renewal – NCEC",
 222: "Employment & Training Support Programs (HRDF – Hadaf)", 223: "SME Support Programs (Monsha'at)",
 224: "Nitaqat & Saudization Planning",
