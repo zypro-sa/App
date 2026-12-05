@@ -256,6 +256,8 @@ async function sync(db: SupabaseClient, dry: boolean) {
     const did = String(di.id);
     const st = String(di.source_type ?? "").toLowerCase();
     if (di.source_id && (st.includes("estimate") || st === "3")) convertedEstimates.add(String(di.source_id));
+    // الفاتورة المحوَّلة من عرض سعر تحمل رقمه في estimate_id
+    if (di.estimate_id && String(di.estimate_id) !== "0") convertedEstimates.add(String(di.estimate_id));
 
     const number = `DF-${String(di.no ?? did).trim()}`;
     const total = num(di.summary_total);
@@ -398,23 +400,30 @@ async function sync(db: SupabaseClient, dry: boolean) {
       seenQ.add(did);
       const number = `DFQ-${String(de.no ?? did).trim()}`;
       const date = day(de.date) ?? new Date().toISOString().slice(0, 10);
-      // هل تحوّل العرض لفاتورة؟ (١) الفاتورة تشير للعرض، (٢) حالة العرض في دفترة،
-      // (٣) فاتورة لنفس العميل بنفس المبلغ في تاريخ العرض أو بعده
+      // هل تحوّل العرض لفاتورة؟ (١) الفاتورة تشير للعرض (estimate_id)، (٢) حالة العرض في دفترة،
+      // (٣) فاتورة لنفس العميل بنفس المبلغ
       const total = num(de.summary_total);
       const estStatus = String(de.payment_status ?? de.status ?? "");
-      const bySource = convertedEstimates.has(did) ||
-        dInvoices.some((i) => String(i.source_id ?? "") === did && /estimate|quot/i.test(String(i.source_type ?? "")));
-      const byAmount = !bySource && dInvoices.find((i) =>
-        !isDraft(i) && String(i.client_id) === String(de.client_id) &&
-        Math.abs(num(i.summary_total) - total) < 1 && (day(i.date) ?? "") >= date);
-      const accepted = bySource || !!byAmount;
+      const fromEstimate = (i: Row) => !isDraft(i) && (String(i.estimate_id ?? "") === did ||
+        (String(i.source_id ?? "") === did && /estimate|quot|^3$/i.test(String(i.source_type ?? ""))));
+      const bySource = convertedEstimates.has(did) || dInvoices.some(fromEstimate);
+      // فاتورة لنفس العميل بنفس المبلغ: من ٣٠ يومًا قبل تاريخ العرض فأحدث
+      // (قد يُعدَّل تاريخ العرض بعد إصدار الفاتورة)
+      const from = addDays(date, -30);
+      const sameAmount = (i: Row) => !isDraft(i) && String(i.client_id) === String(de.client_id) &&
+        Math.abs(num(i.summary_total) - total) < 1;
+      const byAmount = !bySource && (dInvoices.find((i) => sameAmount(i) && (day(i.date) ?? "") >= date) ??
+        dInvoices.find((i) => sameAmount(i) && (day(i.date) ?? "") >= from));
+      // حالة العرض في دفترة: 5 = تم تحويله لفاتورة (0 مفتوح، 2 تمت مشاهدته)
+      const byStatus = estStatus === "5";
+      const accepted = bySource || !!byAmount || byStatus;
       // الفاتورة التي تحوّل إليها العرض (لربطها بالعرض وطلبه)
       const srcInv = bySource
-        ? dInvoices.find((i) => String(i.source_id ?? "") === did && !isDraft(i))
+        ? dInvoices.find(fromEstimate)
         : (byAmount || undefined);
       const status = accepted ? "accepted" : (date < monthAgo ? "expired" : "sent");
       r.details.push(`عرض ${number} (${total}): ${
-        bySource ? "تحوّل لفاتورة" : byAmount ? `تحوّل لفاتورة ${byAmount.no} (نفس المبلغ)` : status === "expired" ? "منتهٍ (أقدم من ٣٠ يومًا)" : "بانتظار الرد"
+        bySource ? "تحوّل لفاتورة" : byAmount ? `تحوّل لفاتورة ${byAmount.no} (نفس المبلغ)` : byStatus ? "تحوّل لفاتورة (حسب حالته في دفترة)" : status === "expired" ? "منتهٍ (أقدم من ٣٠ يومًا)" : "بانتظار الرد"
       } · حالته في دفترة: ${estStatus || "—"}`);
       const fields = {
         number, client_id: clientId, amount: Math.max(num(de.summary_total), 0), vat_amount: 0,
