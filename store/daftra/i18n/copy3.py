@@ -195,7 +195,7 @@ c(218, "نتولى التصنيف والتسجيل المهني للكوادر �
   ["Practitioner file and qualifications", "Credential verification follow-up", "Professional classification and registration", "Professional license renewal"])
 c(219, "نصدر رخصة السكن الجماعي لسكن العمالة أو نجددها عبر منصة بلدي وفق الاشتراطات البلدية.",
   ["مراجعة اشتراطات المبنى والسعة", "تجهيز المستندات وعقد الإيجار", "التقديم عبر بلدي ومتابعة الزيارة", "إصدار الرخصة أو تجديدها"],
-  "We issue or renew collective (labor) housing licenses on Balady in line with municipal requirements.",
+  "We issue or renew labor accommodation licenses on Balady in line with municipal requirements.",
   ["Building and capacity requirements review", "Documents and lease contract", "Balady application and inspection follow-up", "License issued or renewed"])
 c(220, "نستخرج التصريح البيئي للإنشاء من المركز الوطني للرقابة على الالتزام البيئي، من تصنيف النشاط حتى صدور التصريح.",
   ["استمارة التصنيف البيئي", "التنسيق مع مستشار بيئي مرخّص لدراسات الأثر وخطة الإدارة البيئية", "التقديم والرد على الملاحظات", "المتابعة حتى صدور التصريح"],

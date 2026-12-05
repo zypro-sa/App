@@ -47,7 +47,7 @@ TAX = [
    ("منصة بلدي", "Balady", [
      ("الرخص التجارية", "Commercial licenses", [28, 29, 30, 31, 32, 38]),
      ("التصاريح", "Permits", [33, 34, 35, 36, 37]),
-     ("رخص السكن الجماعي", "Collective housing licenses", [219]),
+     ("رخص السكن الجماعي", "Labor accommodation licenses", [219]),
      ("خدمات أخرى", "Other services", [94, 95, 96]),
    ]),
  ]),
