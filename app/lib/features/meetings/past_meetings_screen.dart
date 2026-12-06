@@ -11,6 +11,7 @@ import '../../data/repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart' show sectionAppBar;
 import 'meetings_screen.dart';
+import '../../core/auto_translate.dart';
 
 /// الاجتماعات السابقة: الأحدث أولًا، مع بحث وتصفية وتحميل تدريجي.
 class PastMeetingsScreen extends ConsumerStatefulWidget {
@@ -224,7 +225,7 @@ class _PastMeetingTile extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      child: AutoText(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     ),
                     if (m.status != MeetingStatus.scheduled) meetingStatusPill(m.status),
                   ],

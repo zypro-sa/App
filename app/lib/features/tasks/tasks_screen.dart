@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart' show runAction;
 import '../../widgets/people_picker.dart';
 import '../../core/i18n.dart';
+import '../../core/auto_translate.dart';
 
 /// ٣ · المهام
 class TasksScreen extends ConsumerStatefulWidget {
@@ -317,7 +318,7 @@ class TaskRow extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AutoText(
                     t.title,
                     style: TextStyle(
                       fontSize: 14,

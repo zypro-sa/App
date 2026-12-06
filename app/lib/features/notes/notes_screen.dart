@@ -8,6 +8,7 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
+import '../../core/auto_translate.dart';
 
 /// ملاحظة جديدة — يفتحها زر + في شاشة الملاحظات
 Future<void> showNewNote(BuildContext context) async {
@@ -178,7 +179,7 @@ class _NoteCard extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 10),
-            child: Text(n.content, style: const TextStyle(fontSize: 14, height: 1.7)),
+            child: AutoText(n.content, showSource: true, style: const TextStyle(fontSize: 14, height: 1.7)),
           ),
           if (n.convertedTaskId != null) ...[
             const SizedBox(height: 6),

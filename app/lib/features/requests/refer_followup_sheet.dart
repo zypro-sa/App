@@ -9,6 +9,7 @@ import '../../data/repository.dart';
 import '../../data/section_models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
+import '../../core/auto_translate.dart';
 
 /// إحالة الطلب إلى متابعة في شاشة «المتابعات» لدى المسؤول عنه
 Future<void> showReferFollowupSheet(BuildContext context, RequestDetail d) {
@@ -201,7 +202,7 @@ class RequestFollowupsCard extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(f.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          AutoText(f.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           Text(f.ownerName, style: TextStyle(fontSize: 12, color: AppColors.muted)),
                         ],
                       ),
@@ -225,7 +226,7 @@ class RequestFollowupsCard extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(f.title, style: TextStyle(fontSize: 13, color: AppColors.subtle)),
+                            AutoText(f.title, style: TextStyle(fontSize: 13, color: AppColors.subtle)),
                             if (f.outcome != null && f.outcome!.isNotEmpty)
                               Text(tr(f.outcome!), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                             Text(

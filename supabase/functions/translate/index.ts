@@ -1,0 +1,123 @@
+// الترجمة التلقائية لما يكتبه المستخدمون في التطبيق — تُنشر باسم: translate
+// مع إيقاف «Verify JWT» (توكنات التطبيق ES256)؛ الدالة تتحقق من المستخدم بنفسها.
+//
+// الأسرار: ANTHROPIC_API_KEY (مطلوب) · TRANSLATE_MODEL (اختياري، الافتراضي CHAT_MODEL أو claude-haiku-5-5)
+//
+// الطلب (POST): { target: "ar" | "en", texts: string[] }   (حتى ٤٠ نصًا، كل نص حتى ٤٠٠٠ حرف)
+// الرد:         { translations: (string | null)[] }        بنفس ترتيب texts
+//
+// كل ترجمة تُحفظ في جدول translations فلا يُترجم النص نفسه مرة أخرى لأي مستخدم.
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) =>
+  new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+
+async function sha256(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const tool = {
+  name: "translations",
+  description: "Return the translations in the same order as the input items.",
+  input_schema: {
+    type: "object",
+    properties: { items: { type: "array", items: { type: "string" } } },
+    required: ["items"],
+  },
+};
+
+async function translate(key: string, target: string, texts: string[]): Promise<string[]> {
+  const lang = target === "en" ? "English" : "Arabic (clear Modern Standard Arabic as used in Saudi business)";
+  const system = `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
+Translate every item into ${lang}.
+Rules:
+- Keep the meaning and tone; be concise and natural, not word-for-word.
+- Do NOT translate: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep them exactly as written.
+- Keep line breaks, bullet markers and numbering.
+- If an item is already in ${target === "en" ? "English" : "Arabic"} or has nothing to translate, return it unchanged.
+- Never add notes or explanations. Return the result only by calling the "translations" tool, with exactly ${texts.length} items in the same order.`;
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 4000,
+      system,
+      tools: [tool],
+      tool_choice: { type: "tool", name: "translations" },
+      messages: [{ role: "user", content: JSON.stringify(texts) }],
+    }),
+  });
+  if (!r.ok) throw new Error(`ai ${r.status} ${(await r.text()).slice(0, 300)}`);
+  const out = await r.json();
+  // deno-lint-ignore no-explicit-any
+  const use = (out.content ?? []).find((b: any) => b.type === "tool_use");
+  const items = Array.isArray(use?.input?.items) ? use.input.items : [];
+  if (items.length !== texts.length) throw new Error(`count ${items.length}/${texts.length}`);
+  return items.map((x: unknown) => String(x ?? "").trim());
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) return json({ error: "not_configured" }, 503);
+
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // أعضاء التطبيق فقط
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: auth, error: authErr } = await db.auth.getUser(token);
+  if (authErr || !auth.user) return json({ error: "unauthorized" }, 401);
+  const { data: me } = await db.from("profiles").select("is_active").eq("id", auth.user.id).single();
+  if (!me?.is_active) return json({ error: "forbidden" }, 403);
+
+  // deno-lint-ignore no-explicit-any
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const target = body?.target === "en" ? "en" : body?.target === "ar" ? "ar" : null;
+  if (!target) return json({ error: "bad_target" }, 400);
+  const texts: string[] = (Array.isArray(body?.texts) ? body.texts : [])
+    .slice(0, 40).map((t: unknown) => String(t ?? "").slice(0, 4000));
+  if (!texts.length) return json({ translations: [] });
+
+  const hashes = await Promise.all(texts.map((t) => sha256(target + "\n" + t)));
+  const out: (string | null)[] = texts.map(() => null);
+  const { data: cached } = await db.from("translations").select("hash, translated").in("hash", [...new Set(hashes)]);
+  const hit = new Map((cached ?? []).map((c) => [c.hash as string, c.translated as string]));
+  const miss: number[] = [];
+  hashes.forEach((h, i) => {
+    const v = hit.get(h);
+    if (v !== undefined) out[i] = v;
+    else if (texts[i].trim()) miss.push(i);
+  });
+
+  if (miss.length) {
+    // نترجم النصوص المختلفة فقط، على دفعات صغيرة
+    const uniq = [...new Map(miss.map((i) => [hashes[i], i])).values()];
+    for (let s = 0; s < uniq.length; s += 20) {
+      const part = uniq.slice(s, s + 20);
+      try {
+        const res = await translate(key, target, part.map((i) => texts[i]));
+        const rows = part.map((i, k) => ({ hash: hashes[i], target, translated: res[k] })).filter((r) => r.translated);
+        if (rows.length) await db.from("translations").upsert(rows, { onConflict: "hash" });
+        const byHash = new Map(rows.map((r) => [r.hash, r.translated]));
+        miss.forEach((i) => { if (byHash.has(hashes[i])) out[i] = byHash.get(hashes[i])!; });
+      } catch (e) {
+        console.error("translate", (e as Error).message);
+      }
+    }
+  }
+  return json({ translations: out });
+});

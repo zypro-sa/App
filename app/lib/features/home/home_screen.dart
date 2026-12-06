@@ -11,6 +11,7 @@ import '../../widgets/common.dart';
 import '../../widgets/display_toggles.dart';
 import '../quick_add/quick_add_sheet.dart';
 import '../../core/i18n.dart';
+import '../../core/auto_translate.dart';
 
 /// ١ · لوحة اليوم
 class HomeScreen extends ConsumerWidget {
@@ -256,7 +257,7 @@ class _NextMeeting extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Text(m.title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+          AutoText(m.title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
           Text(
             [m.clientName, m.location ?? m.type.label].whereType<String>().join(' · '),
             style: const TextStyle(color: Color(0xFFC9CBD3), fontSize: 13),
@@ -316,7 +317,7 @@ class _HomeTaskRow extends ConsumerWidget {
           },
         ),
         Expanded(
-          child: Text(
+          child: AutoText(
             t.title,
             style: TextStyle(
               fontSize: 14,
@@ -354,7 +355,7 @@ class _FollowupMini extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(f.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), maxLines: 2, overflow: TextOverflow.ellipsis),
+          AutoText(f.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),
     );

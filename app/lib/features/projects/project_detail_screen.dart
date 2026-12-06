@@ -12,6 +12,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../tasks/tasks_screen.dart' show TaskRow;
 import '../../core/i18n.dart';
+import '../../core/auto_translate.dart';
 
 /// ١٠ · تفاصيل المشروع
 class ProjectDetailScreen extends ConsumerStatefulWidget {
@@ -224,7 +225,7 @@ class _Milestones extends ConsumerWidget {
                           }
                         },
                       ),
-                      title: Text(
+                      title: AutoText(
                         list[i].title,
                         style: TextStyle(
                           fontSize: 14,
@@ -316,7 +317,7 @@ class _Requests extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('#${r.number}', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                              Text(r.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                              AutoText(r.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),

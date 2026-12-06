@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../widgets/common.dart';
+import '../../core/auto_translate.dart';
 
 /// إنهاء متابعة: نتيجة مختصرة، واختياريًا المتابعة التالية
 Future<void> showCompleteFollowupSheet(BuildContext context, FollowUp f) {
@@ -102,7 +103,7 @@ class _CompleteFollowupSheetState extends ConsumerState<_CompleteFollowupSheet> 
           children: [
             Text(tr('إنهاء المتابعة'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(widget.f.title, style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            AutoText(widget.f.title, style: TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 16),
             TextField(
               controller: _outcome,

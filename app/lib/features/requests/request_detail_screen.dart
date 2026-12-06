@@ -13,6 +13,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
 import 'refer_followup_sheet.dart';
+import '../../core/auto_translate.dart';
 
 /// تفاصيل الطلب: البيانات، شروط الدفع، والخطوات (تمت / لم تتم)
 class RequestDetailScreen extends ConsumerWidget {
@@ -147,7 +148,7 @@ class _Body extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(r.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.5)),
+              AutoText(r.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.5)),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -252,7 +253,7 @@ class _Body extends ConsumerWidget {
               children: [
                 Text(tr('التفاصيل'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
                 const SizedBox(height: 6),
-                Text(d.description!, style: const TextStyle(fontSize: 14, height: 1.7)),
+                AutoText(d.description!, showSource: true, style: const TextStyle(fontSize: 14, height: 1.7)),
               ],
             ),
           ),
@@ -356,7 +357,7 @@ class _Steps extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              AutoText(
                                 d.steps[i].title,
                                 style: TextStyle(
                                   fontSize: 14,
