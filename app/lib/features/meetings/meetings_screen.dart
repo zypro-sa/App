@@ -15,6 +15,7 @@ import '../../widgets/voice_input.dart';
 import '../../core/permissions.dart';
 import '../../widgets/people_picker.dart';
 import 'edit_meeting_sheet.dart';
+import '../../core/auto_translate.dart';
 
 /// ٤ · الاجتماعات
 class MeetingsScreen extends ConsumerStatefulWidget {
@@ -204,7 +205,7 @@ class _MeetingCardCompact extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(m.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+              Expanded(child: AutoText(m.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
               if (m.status != MeetingStatus.scheduled) _statusPill(m.status),
               MeetingActions(meeting: m),
             ],
@@ -251,7 +252,7 @@ class _MeetingCardExpanded extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(m.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          AutoText(m.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           if (m.clientName != null)
             Text(m.clientName!, style: TextStyle(fontSize: 13, color: AppColors.muted)),
           if (m.agenda.isNotEmpty) ...[

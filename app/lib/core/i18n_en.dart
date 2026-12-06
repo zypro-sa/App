@@ -1524,4 +1524,6 @@ const Map<String, String> enStrings = {
   'متصفحك لا يدعم إنتاج الفيديو؛ جرّب أحدث Chrome أو Safari': 'Your browser can\'t create videos; try the latest Chrome or Safari',
   'تعذّر إنتاج الفيديو، حاول مرة أخرى': 'Couldn\'t create the video, please try again',
   'إنشاء فيديو (موشن)': 'Create video (motion)',
+  'مترجم · عرض الأصل': 'Translated · Show original',
+  'عرض الترجمة': 'Show translation',
 };

@@ -9,6 +9,7 @@ import '../../data/repository.dart';
 import '../../widgets/common.dart';
 import '../../core/i18n.dart';
 import 'complete_followup_sheet.dart';
+import '../../core/auto_translate.dart';
 
 /// ٦ · المتابعات
 class FollowupsScreen extends ConsumerStatefulWidget {
@@ -131,7 +132,7 @@ class _FollowupCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(f.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          AutoText(f.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           if (f.relatedType == 'request' && f.relatedId != null)
             Align(
               alignment: AlignmentDirectional.centerStart,

@@ -11,6 +11,7 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart' show statusPill;
 import '../../core/i18n.dart';
+import '../../core/auto_translate.dart';
 
 /// ٢ · الطلبات
 class RequestsScreen extends ConsumerStatefulWidget {
@@ -133,7 +134,7 @@ class _RequestCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(r.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          AutoText(r.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           if (r.progress > 0) ...[
             const SizedBox(height: 10),
             ProgressLine(r.progress, color: r.isOverdue ? AppColors.danger : AppColors.accent),

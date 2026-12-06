@@ -9,6 +9,7 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
+import '../../core/auto_translate.dart';
 
 /// مركز الإشعارات
 class NotificationsScreen extends ConsumerWidget {
@@ -123,10 +124,10 @@ class _NotificationTile extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(n.title,
+                    AutoText(n.title,
                         style: TextStyle(fontSize: 14, fontWeight: n.isRead ? FontWeight.w500 : FontWeight.w700)),
                     if (n.body != null && n.body!.isNotEmpty)
-                      Text(n.body!, style: TextStyle(fontSize: 13, color: AppColors.subtle, height: 1.5)),
+                      AutoText(n.body!, style: TextStyle(fontSize: 13, color: AppColors.subtle, height: 1.5)),
                     const SizedBox(height: 2),
                     Text('${relativeDay(n.createdAt)} · ${formatTime(n.createdAt)}',
                         style: TextStyle(fontSize: 11, color: AppColors.muted)),
