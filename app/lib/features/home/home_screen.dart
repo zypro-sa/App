@@ -258,9 +258,13 @@ class _NextMeeting extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AutoText(m.title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
-          Text(
-            [m.clientName, m.location ?? m.type.label].whereType<String>().join(' · '),
-            style: const TextStyle(color: Color(0xFFC9CBD3), fontSize: 13),
+          AutoBuilder(
+            builder: (_) => Text(
+              [m.clientName, m.location != null ? AutoTranslate.tx(m.location!) : m.type.label]
+                  .whereType<String>()
+                  .join(' · '),
+              style: const TextStyle(color: Color(0xFFC9CBD3), fontSize: 13),
+            ),
           ),
           const SizedBox(height: 12),
           Row(
