@@ -14,7 +14,8 @@ import 'theme.dart';
 class AutoTranslate {
   AutoTranslate._();
 
-  static const _prefsKey = 'tr_cache_v2';
+  static const _prefsKey = 'tr_cache_v3';
+  static const _verKey = 'tr_cache_server_v';
   static const _maxStored = 1500;
 
   static final Map<String, String> _mem = {};
@@ -101,6 +102,13 @@ class AutoTranslate {
           .invoke('translate', body: {'target': target, 'texts': batch});
       final data = res.data is Map ? res.data as Map : const {};
       final out = (data['translations'] as List?) ?? const [];
+      // الخادم صحّح ترجمات محفوظة: نمسح ذاكرة الجهاز
+      final v = data['v'];
+      if (v is int && appPrefs?.getInt(_verKey) != v) {
+        appPrefs?.setInt(_verKey, v);
+        _mem.clear();
+        _failed.clear();
+      }
       for (var i = 0; i < batch.length; i++) {
         final k = _key(target, batch[i]);
         _pending.remove(k);

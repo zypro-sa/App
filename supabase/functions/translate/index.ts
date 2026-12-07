@@ -12,6 +12,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
 const RETRY_MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
+// يُرفع عند تصحيح ترجمات محفوظة، فيمسح التطبيق ذاكرته على الأجهزة
+const CACHE_VERSION = 2;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,6 +43,8 @@ Translate every item into ${lang}.
 Rules:
 - Keep the meaning and tone; be concise and natural, not word-for-word.
 - Do NOT translate the meaning of: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep Latin-script names as written and transliterate Arabic names into Latin letters when translating to English, but still translate all the other words around them (e.g. "الاجتماع مع م. عبدالله العجمي بشأن zypro" → "Meeting with Eng. Abdullah Al-Ajmi about zypro").
+- Place names (cities, districts, landmarks) are proper nouns: transliterate them, never translate their words literally. Examples: "رأس تنورة" → "Ras Tanura", "الجبيل" → "Jubail", "رأس الخير" → "Ras Al Khair", "الخبر" → "Al Khobar", "الدمام" → "Dammam", "بقيق" → "Buqayq", "حفر الباطن" → "Hafar Al Batin". An item may be just a place name; treat it as one.
+- The company name "Zypro" always stays "Zypro" (never "زيبرو").
 - Keep line breaks, bullet markers and numbering.
 - Every item written in ${target === "en" ? "Arabic" : "English"} MUST be translated into ${target === "en" ? "English" : "Arabic"}. Only return an item unchanged if it is already in ${target === "en" ? "English" : "Arabic"} or contains no words (numbers/codes only).
 - Never add notes or explanations. Output only the JSON array requested, with exactly ${texts.length} items in the same order.`;
@@ -139,5 +143,5 @@ Deno.serve(async (req) => {
       }
     }
   }
-  return json({ translations: out });
+  return json({ translations: out, v: CACHE_VERSION });
 });
