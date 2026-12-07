@@ -35,6 +35,14 @@ const tool = {
   },
 };
 
+// لغة النص: عربي أو إنجليزي حسب الحروف الغالبة
+function langOf(s: string): "ar" | "en" | null {
+  const ar = (s.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const en = (s.match(/[A-Za-z]/g) ?? []).length;
+  if (ar + en < 2) return null;
+  return ar >= en ? "ar" : "en";
+}
+
 async function translate(key: string, target: string, texts: string[]): Promise<string[]> {
   const lang = target === "en" ? "English" : "Arabic (clear Modern Standard Arabic as used in Saudi business)";
   const system = `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
@@ -43,7 +51,7 @@ Rules:
 - Keep the meaning and tone; be concise and natural, not word-for-word.
 - Do NOT translate: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep them exactly as written.
 - Keep line breaks, bullet markers and numbering.
-- If an item is already in ${target === "en" ? "English" : "Arabic"} or has nothing to translate, return it unchanged.
+- Every item written in ${target === "en" ? "Arabic" : "English"} MUST be translated into ${target === "en" ? "English" : "Arabic"}. Only return an item unchanged if it is already in ${target === "en" ? "English" : "Arabic"} or contains no words (numbers/codes only).
 - Never add notes or explanations. Return the result only by calling the "translations" tool, with exactly ${texts.length} items in the same order.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -109,8 +117,19 @@ Deno.serve(async (req) => {
     for (let s = 0; s < uniq.length; s += 20) {
       const part = uniq.slice(s, s + 20);
       try {
-        const res = await translate(key, target, part.map((i) => texts[i]));
-        const rows = part.map((i, k) => ({ hash: hashes[i], target, translated: res[k] })).filter((r) => r.translated);
+        let res = await translate(key, target, part.map((i) => texts[i]));
+        // ترجمة مقبولة: بلغة الهدف (أحيانًا يعيد النموذج النص كما هو)
+        const ok = (src: string, t: string) => !!t && (langOf(t) === target || langOf(src) === target || langOf(t) === null);
+        const bad = part.map((i, k) => (ok(texts[i], res[k]) ? -1 : k)).filter((k) => k >= 0);
+        if (bad.length) {
+          try {
+            const again = await translate(key, target, bad.map((k) => texts[part[k]]));
+            res = [...res];
+            bad.forEach((k, j) => { res[k] = again[j]; });
+          } catch (e) { console.error("translate retry", (e as Error).message); }
+        }
+        const rows = part.map((i, k) => ({ hash: hashes[i], target, translated: res[k] }))
+          .filter((r, k) => ok(texts[part[k]], r.translated));
         if (rows.length) await db.from("translations").upsert(rows, { onConflict: "hash" });
         const byHash = new Map(rows.map((r) => [r.hash, r.translated]));
         miss.forEach((i) => { if (byHash.has(hashes[i])) out[i] = byHash.get(hashes[i])!; });
