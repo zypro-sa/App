@@ -11,6 +11,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
+const RETRY_MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -25,16 +26,6 @@ async function sha256(s: string): Promise<string> {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const tool = {
-  name: "translations",
-  description: "Return the translations in the same order as the input items.",
-  input_schema: {
-    type: "object",
-    properties: { items: { type: "array", items: { type: "string" } } },
-    required: ["items"],
-  },
-};
-
 // لغة النص: عربي أو إنجليزي حسب الحروف الغالبة
 function langOf(s: string): "ar" | "en" | null {
   const ar = (s.match(/[\u0600-\u06FF]/g) ?? []).length;
@@ -43,34 +34,39 @@ function langOf(s: string): "ar" | "en" | null {
   return ar >= en ? "ar" : "en";
 }
 
-async function translate(key: string, target: string, texts: string[]): Promise<string[]> {
+async function translate(key: string, target: string, texts: string[], model = MODEL): Promise<string[]> {
   const lang = target === "en" ? "English" : "Arabic (clear Modern Standard Arabic as used in Saudi business)";
   const system = `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
 Translate every item into ${lang}.
 Rules:
 - Keep the meaning and tone; be concise and natural, not word-for-word.
-- Do NOT translate: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep them exactly as written.
+- Do NOT translate the meaning of: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep Latin-script names as written and transliterate Arabic names into Latin letters when translating to English, but still translate all the other words around them (e.g. "الاجتماع مع م. عبدالله العجمي بشأن zypro" → "Meeting with Eng. Abdullah Al-Ajmi about zypro").
 - Keep line breaks, bullet markers and numbering.
 - Every item written in ${target === "en" ? "Arabic" : "English"} MUST be translated into ${target === "en" ? "English" : "Arabic"}. Only return an item unchanged if it is already in ${target === "en" ? "English" : "Arabic"} or contains no words (numbers/codes only).
-- Never add notes or explanations. Return the result only by calling the "translations" tool, with exactly ${texts.length} items in the same order.`;
+- Never add notes or explanations. Output only the JSON array requested, with exactly ${texts.length} items in the same order.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       max_tokens: 4000,
       system,
-      tools: [tool],
-      tool_choice: { type: "tool", name: "translations" },
-      messages: [{ role: "user", content: JSON.stringify(texts) }],
+      messages: [{
+        role: "user",
+        content: `Translate each of these ${texts.length} items into ${target === "en" ? "English" : "Arabic"}:\n\n` +
+          texts.map((t, i) => `<item n="${i + 1}">\n${t}\n</item>`).join("\n") +
+          `\n\nReply with ONLY a JSON array of ${texts.length} strings (the translations, same order). No other text.`,
+      }],
     }),
   });
   if (!r.ok) throw new Error(`ai ${r.status} ${(await r.text()).slice(0, 300)}`);
   const out = await r.json();
   // deno-lint-ignore no-explicit-any
-  const use = (out.content ?? []).find((b: any) => b.type === "tool_use");
-  const items = Array.isArray(use?.input?.items) ? use.input.items : [];
-  if (items.length !== texts.length) throw new Error(`count ${items.length}/${texts.length}`);
+  const text = (out.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+  const m = text.match(/\[[\s\S]*\]/);
+  let items: unknown[] = [];
+  try { items = m ? JSON.parse(m[0]) : []; } catch { items = []; }
+  if (!Array.isArray(items) || items.length !== texts.length) throw new Error(`count ${items.length}/${texts.length}: ${text.slice(0, 120)}`);
   return items.map((x: unknown) => String(x ?? "").trim());
 }
 
@@ -111,6 +107,7 @@ Deno.serve(async (req) => {
     else if (texts[i].trim()) miss.push(i);
   });
 
+  console.log("translate", JSON.stringify({ target, n: texts.length, cached: texts.length - miss.length, miss: miss.length }));
   if (miss.length) {
     // نترجم النصوص المختلفة فقط، على دفعات صغيرة
     const uniq = [...new Map(miss.map((i) => [hashes[i], i])).values()];
@@ -123,11 +120,15 @@ Deno.serve(async (req) => {
         const bad = part.map((i, k) => (ok(texts[i], res[k]) ? -1 : k)).filter((k) => k >= 0);
         if (bad.length) {
           try {
-            const again = await translate(key, target, bad.map((k) => texts[part[k]]));
+            // إعادة المحاولة بنموذج أقوى
+            const again = await translate(key, target, bad.map((k) => texts[part[k]]), RETRY_MODEL);
             res = [...res];
             bad.forEach((k, j) => { res[k] = again[j]; });
           } catch (e) { console.error("translate retry", (e as Error).message); }
         }
+        part.forEach((i, k) => {
+          if (!ok(texts[i], res[k])) console.error("translate rejected", JSON.stringify({ src: texts[i].slice(0, 60), out: String(res[k]).slice(0, 60) }));
+        });
         const rows = part.map((i, k) => ({ hash: hashes[i], target, translated: res[k] }))
           .filter((r, k) => ok(texts[part[k]], r.translated));
         if (rows.length) await db.from("translations").upsert(rows, { onConflict: "hash" });
