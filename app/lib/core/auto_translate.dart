@@ -86,6 +86,9 @@ class AutoTranslate {
     return null;
   }
 
+  /// الترجمة إن توفرت، وإلا النص كما هو (تُطلب في الخلفية)
+  static String tx(String text) => lookup(text) ?? text;
+
   static Future<void> _flush() async {
     _timer = null;
     if (_queue.isEmpty) return;
@@ -118,6 +121,19 @@ class AutoTranslate {
     }
     version.value++;
   }
+}
+
+/// يعيد بناء ما بداخله عند وصول ترجمات جديدة؛ استخدم داخله AutoTranslate.tx() لأجزاء نص مركّب
+/// (مثل «العميل · المكان»).
+class AutoBuilder extends StatelessWidget {
+  const AutoBuilder({super.key, required this.builder});
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: AutoTranslate.version,
+        builder: (context, _, __) => builder(context),
+      );
 }
 
 /// نص يكتبه المستخدم ويظهر مترجمًا تلقائيًا حسب لغة التطبيق.

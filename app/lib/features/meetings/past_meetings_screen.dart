@@ -231,16 +231,18 @@ class _PastMeetingTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  [
-                    formatTime(m.startAt),
-                    m.type.label,
-                    if (m.clientName != null) m.clientName!,
-                    if ((m.location ?? '').isNotEmpty) m.location!,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                AutoBuilder(
+                  builder: (_) => Text(
+                    [
+                      formatTime(m.startAt),
+                      m.type.label,
+                      if (m.clientName != null) m.clientName!,
+                      if ((m.location ?? '').isNotEmpty) AutoTranslate.tx(m.location!),
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Row(
