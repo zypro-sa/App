@@ -11,6 +11,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
+const RETRY_MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -43,7 +44,7 @@ function langOf(s: string): "ar" | "en" | null {
   return ar >= en ? "ar" : "en";
 }
 
-async function translate(key: string, target: string, texts: string[]): Promise<string[]> {
+async function translate(key: string, target: string, texts: string[], model = MODEL): Promise<string[]> {
   const lang = target === "en" ? "English" : "Arabic (clear Modern Standard Arabic as used in Saudi business)";
   const system = `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
 Translate every item into ${lang}.
@@ -57,12 +58,16 @@ Rules:
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       max_tokens: 4000,
       system,
       tools: [tool],
       tool_choice: { type: "tool", name: "translations" },
-      messages: [{ role: "user", content: JSON.stringify(texts) }],
+      messages: [{
+        role: "user",
+        content: `Translate each of these ${texts.length} items into ${target === "en" ? "English" : "Arabic"}:\n\n` +
+          texts.map((t, i) => `<item n="${i + 1}">\n${t}\n</item>`).join("\n"),
+      }],
     }),
   });
   if (!r.ok) throw new Error(`ai ${r.status} ${(await r.text()).slice(0, 300)}`);
@@ -111,6 +116,7 @@ Deno.serve(async (req) => {
     else if (texts[i].trim()) miss.push(i);
   });
 
+  console.log("translate", JSON.stringify({ target, n: texts.length, cached: texts.length - miss.length, miss: miss.length }));
   if (miss.length) {
     // نترجم النصوص المختلفة فقط، على دفعات صغيرة
     const uniq = [...new Map(miss.map((i) => [hashes[i], i])).values()];
@@ -123,11 +129,15 @@ Deno.serve(async (req) => {
         const bad = part.map((i, k) => (ok(texts[i], res[k]) ? -1 : k)).filter((k) => k >= 0);
         if (bad.length) {
           try {
-            const again = await translate(key, target, bad.map((k) => texts[part[k]]));
+            // إعادة المحاولة بنموذج أقوى
+            const again = await translate(key, target, bad.map((k) => texts[part[k]]), RETRY_MODEL);
             res = [...res];
             bad.forEach((k, j) => { res[k] = again[j]; });
           } catch (e) { console.error("translate retry", (e as Error).message); }
         }
+        part.forEach((i, k) => {
+          if (!ok(texts[i], res[k])) console.error("translate rejected", JSON.stringify({ src: texts[i].slice(0, 60), out: String(res[k]).slice(0, 60) }));
+        });
         const rows = part.map((i, k) => ({ hash: hashes[i], target, translated: res[k] }))
           .filter((r, k) => ok(texts[part[k]], r.translated));
         if (rows.length) await db.from("translations").upsert(rows, { onConflict: "hash" });
