@@ -14,12 +14,12 @@ import 'theme.dart';
 class AutoTranslate {
   AutoTranslate._();
 
-  static const _prefsKey = 'tr_cache_v1';
+  static const _prefsKey = 'tr_cache_v2';
   static const _maxStored = 1500;
 
   static final Map<String, String> _mem = {};
   static final Set<String> _pending = {};
-  static final Set<String> _failed = {};
+  static final Map<String, DateTime> _failed = {}; // يُعاد المحاولة بعد دقيقة
   static final List<String> _queue = [];
   static Timer? _timer;
   static bool _loaded = false;
@@ -73,8 +73,12 @@ class AutoTranslate {
     _load();
     final k = _key(target, t);
     final hit = _mem[k];
-    if (hit != null) return hit;
-    if (!_pending.contains(k) && !_failed.contains(k)) {
+    // نتجاهل «ترجمة» بقيت بلغة الأصل (من نسخة سابقة)
+    if (hit != null && detect(hit) != lang) return hit;
+    if (hit != null) _mem.remove(k);
+    final f = _failed[k];
+    if (f != null && DateTime.now().difference(f) > const Duration(minutes: 1)) _failed.remove(k);
+    if (!_pending.contains(k) && !_failed.containsKey(k)) {
       _pending.add(k);
       _queue.add(t);
       _timer ??= Timer(const Duration(milliseconds: 60), _flush);
@@ -98,10 +102,10 @@ class AutoTranslate {
         final k = _key(target, batch[i]);
         _pending.remove(k);
         final v = i < out.length ? out[i] : null;
-        if (v is String && v.trim().isNotEmpty) {
+        if (v is String && v.trim().isNotEmpty && detect(v) != detect(batch[i])) {
           _mem[k] = v.trim();
         } else {
-          _failed.add(k);
+          _failed[k] = DateTime.now();
         }
       }
       _save();
@@ -109,7 +113,7 @@ class AutoTranslate {
       for (final t in batch) {
         final k = _key(target, t);
         _pending.remove(k);
-        _failed.add(k);
+        _failed[k] = DateTime.now();
       }
     }
     version.value++;
