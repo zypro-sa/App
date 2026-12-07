@@ -26,16 +26,6 @@ async function sha256(s: string): Promise<string> {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const tool = {
-  name: "translations",
-  description: "Return the translations in the same order as the input items.",
-  input_schema: {
-    type: "object",
-    properties: { items: { type: "array", items: { type: "string" } } },
-    required: ["items"],
-  },
-};
-
 // لغة النص: عربي أو إنجليزي حسب الحروف الغالبة
 function langOf(s: string): "ar" | "en" | null {
   const ar = (s.match(/[\u0600-\u06FF]/g) ?? []).length;
@@ -50,10 +40,10 @@ async function translate(key: string, target: string, texts: string[], model = M
 Translate every item into ${lang}.
 Rules:
 - Keep the meaning and tone; be concise and natural, not word-for-word.
-- Do NOT translate: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep them exactly as written.
+- Do NOT translate the meaning of: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep Latin-script names as written and transliterate Arabic names into Latin letters when translating to English, but still translate all the other words around them (e.g. "الاجتماع مع م. عبدالله العجمي بشأن zypro" → "Meeting with Eng. Abdullah Al-Ajmi about zypro").
 - Keep line breaks, bullet markers and numbering.
 - Every item written in ${target === "en" ? "Arabic" : "English"} MUST be translated into ${target === "en" ? "English" : "Arabic"}. Only return an item unchanged if it is already in ${target === "en" ? "English" : "Arabic"} or contains no words (numbers/codes only).
-- Never add notes or explanations. Return the result only by calling the "translations" tool, with exactly ${texts.length} items in the same order.`;
+- Never add notes or explanations. Output only the JSON array requested, with exactly ${texts.length} items in the same order.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
@@ -61,21 +51,22 @@ Rules:
       model,
       max_tokens: 4000,
       system,
-      tools: [tool],
-      tool_choice: { type: "tool", name: "translations" },
       messages: [{
         role: "user",
         content: `Translate each of these ${texts.length} items into ${target === "en" ? "English" : "Arabic"}:\n\n` +
-          texts.map((t, i) => `<item n="${i + 1}">\n${t}\n</item>`).join("\n"),
+          texts.map((t, i) => `<item n="${i + 1}">\n${t}\n</item>`).join("\n") +
+          `\n\nReply with ONLY a JSON array of ${texts.length} strings (the translations, same order). No other text.`,
       }],
     }),
   });
   if (!r.ok) throw new Error(`ai ${r.status} ${(await r.text()).slice(0, 300)}`);
   const out = await r.json();
   // deno-lint-ignore no-explicit-any
-  const use = (out.content ?? []).find((b: any) => b.type === "tool_use");
-  const items = Array.isArray(use?.input?.items) ? use.input.items : [];
-  if (items.length !== texts.length) throw new Error(`count ${items.length}/${texts.length}`);
+  const text = (out.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+  const m = text.match(/\[[\s\S]*\]/);
+  let items: unknown[] = [];
+  try { items = m ? JSON.parse(m[0]) : []; } catch { items = []; }
+  if (!Array.isArray(items) || items.length !== texts.length) throw new Error(`count ${items.length}/${texts.length}: ${text.slice(0, 120)}`);
   return items.map((x: unknown) => String(x ?? "").trim());
 }
 
