@@ -1,7 +1,7 @@
 // الترجمة التلقائية لما يكتبه المستخدمون في التطبيق — تُنشر باسم: translate
 // مع إيقاف «Verify JWT» (توكنات التطبيق ES256)؛ الدالة تتحقق من المستخدم بنفسها.
 //
-// الأسرار: ANTHROPIC_API_KEY (مطلوب) · TRANSLATE_MODEL (اختياري، الافتراضي CHAT_MODEL أو claude-haiku-5-5)
+// الأسرار: ANTHROPIC_API_KEY (مطلوب) · TRANSLATE_MODEL (اختياري، الافتراضي MARKETING_MODEL أو claude-sonnet-5-5)
 //
 // الطلب (POST): { target: "ar" | "en", texts: string[] }   (حتى ٤٠ نصًا، كل نص حتى ٤٠٠٠ حرف)
 // الرد:         { translations: (string | null)[] }        بنفس ترتيب texts
@@ -10,10 +10,11 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("CHAT_MODEL") ?? "claude-haiku-5-5";
-const RETRY_MODEL = Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
+// الجودة أهم من السرعة هنا (كل نص يُترجم مرة واحدة ثم يُحفظ)
+const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
+const RETRY_MODEL = MODEL;
 // يُرفع عند تصحيح ترجمات محفوظة، فيمسح التطبيق ذاكرته على الأجهزة
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,7 +42,10 @@ async function translate(key: string, target: string, texts: string[], model = M
   const system = `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
 Translate every item into ${lang}.
 Rules:
-- Keep the meaning and tone; be concise and natural, not word-for-word.
+- Translate the MEANING, not word by word. Write the way a native professional would naturally phrase it in an internal work app: short, clear, idiomatic. Restructure the sentence when needed and drop filler words that only exist in the source language.
+  Example: "اجتماع مع السيد اشرف من شركة Expertise بخصوص نقاش ترخيص عدد مكاتب ادارية" → "Meeting with Mr. Ashraf from Expertise to discuss licensing several administrative offices" (not "regarding discussion of the license for the number of administrative offices").
+  Example: "متابعة إصدار رخصة الدفاع المدني للمستودع" → "Follow up on the Civil Defense license for the warehouse".
+  Example (to Arabic): "Follow up with the client on missing documents" → "متابعة العميل بخصوص المستندات الناقصة".
 - Do NOT translate the meaning of: people's names, company and brand names, platform names (Qiwa, Balady, Absher, Muqeem, GOSI, ZATCA, Mudad, Najiz...), reference numbers, codes, emails, URLs, amounts and dates. Keep Latin-script names as written and transliterate Arabic names into Latin letters when translating to English, but still translate all the other words around them (e.g. "الاجتماع مع م. عبدالله العجمي بشأن zypro" → "Meeting with Eng. Abdullah Al-Ajmi about zypro").
 - Place names (cities, districts, landmarks) are proper nouns: transliterate them, never translate their words literally. Examples: "رأس تنورة" → "Ras Tanura", "الجبيل" → "Jubail", "رأس الخير" → "Ras Al Khair", "الخبر" → "Al Khobar", "الدمام" → "Dammam", "بقيق" → "Buqayq", "حفر الباطن" → "Hafar Al Batin". An item may be just a place name; treat it as one.
 - The company name "Zypro" always stays "Zypro" (never "زيبرو").
