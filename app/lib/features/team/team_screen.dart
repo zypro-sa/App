@@ -377,7 +377,8 @@ class MemberScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    if (editable)
+                    // المالك يعدّل بياناته هو أيضًا (الاسم والمسمى والجوال والبريد)
+                    if (editable || (isOwner && m.id == me?.id))
                       IconButton(
                         tooltip: tr('تعديل البيانات'),
                         icon: const Icon(Icons.edit_outlined),

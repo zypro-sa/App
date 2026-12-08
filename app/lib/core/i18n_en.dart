@@ -1526,4 +1526,5 @@ const Map<String, String> enStrings = {
   'إنشاء فيديو (موشن)': 'Create video (motion)',
   'مترجم · عرض الأصل': 'Translated · Show original',
   'عرض الترجمة': 'Show translation',
+  'أضف مسماك الوظيفي': 'Add your job title',
 };
