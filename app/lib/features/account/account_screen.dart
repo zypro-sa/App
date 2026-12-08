@@ -124,11 +124,28 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   value: p.email ?? '—',
                   onTap: () => showFormSheet(context, _ChangeEmailSheet(current: p.email ?? '')),
                 ),
-                FormRow(label: tr('المسمى الوظيفي'), value: p.jobTitle ?? '—', muted: p.jobTitle == null),
+                FormRow(
+                  label: tr('المسمى الوظيفي'),
+                  value: p.jobTitle ?? (p.role == UserRole.owner ? tr('أضف مسماك الوظيفي') : '—'),
+                  muted: p.jobTitle == null,
+                  // المالك يحدد مسماه بنفسه؛ بقية الأعضاء يحدده لهم المالك
+                  onTap: p.role != UserRole.owner
+                      ? null
+                      : () async {
+                          final v = await promptText(context, tr('المسمى الوظيفي'), initial: p.jobTitle ?? '');
+                          if (v == null || !context.mounted) return;
+                          if (await runAction(context, () => repo.adminUpdateMember(p.id, jobTitle: v.trim()),
+                              success: tr('حُفظ التعديل'))) {
+                            _refresh();
+                          }
+                        },
+                ),
                 FormRow(label: tr('الدور'), value: p.role.label),
               ]),
-              const SizedBox(height: 6),
-              Text(tr('المسمى الوظيفي والدور يحددهما المالك'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              if (p.role != UserRole.owner) ...[
+                const SizedBox(height: 6),
+                Text(tr('المسمى الوظيفي والدور يحددهما المالك'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ],
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => showFormSheet(context, const _ChangePasswordSheet()),
