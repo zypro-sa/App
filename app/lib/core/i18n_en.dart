@@ -298,7 +298,7 @@ const Map<String, String> enStrings = {
   'جارٍ الآن': 'Happening now',
   '{0} دقيقة · {1}': '{0} min · {1}',
   '{0} حضور': '{0} attendees',
-  'كتابة المحضر': 'Write minutes',
+  'كتابة المحضر': 'Record minutes',
   'تحويل القرارات لمهام: في المرحلة القادمة': 'Turning decisions into tasks: coming in the next phase',
   'تحويل القرارات لمهام': 'Turn decisions into tasks',
   'تم حفظ المحضر': 'Minutes saved',
