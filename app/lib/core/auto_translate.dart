@@ -42,6 +42,13 @@ class AutoTranslate {
     return ar >= en ? 'ar' : 'en';
   }
 
+  /// هل يحتاج النص ترجمة للغة [target]؟ للإنجليزية: أي كلمة عربية (حتى في نص مختلط مثل «شركة Zypro»)؛
+  /// للعربية: إذا كان النص إنجليزيًا في أغلبه.
+  static bool needs(String s, String target) {
+    if (target == 'en') return _arabic.hasMatch(s);
+    return detect(s) == 'en';
+  }
+
   static String _key(String target, String text) => '$target\u0001$text';
 
   static void _load() {
@@ -68,14 +75,13 @@ class AutoTranslate {
     if (!enabled) return null;
     final t = text.trim();
     if (t.isEmpty) return null;
-    final lang = detect(t);
     final target = L.code;
-    if (lang == null || lang == target) return null;
+    if (!needs(t, target)) return null;
     _load();
     final k = _key(target, t);
     final hit = _mem[k];
     // نتجاهل «ترجمة» بقيت بلغة الأصل (من نسخة سابقة)
-    if (hit != null && detect(hit) != lang) return hit;
+    if (hit != null && !needs(hit, target)) return hit;
     if (hit != null) _mem.remove(k);
     final f = _failed[k];
     if (f != null && DateTime.now().difference(f) > const Duration(minutes: 1)) _failed.remove(k);
@@ -113,7 +119,7 @@ class AutoTranslate {
         final k = _key(target, batch[i]);
         _pending.remove(k);
         final v = i < out.length ? out[i] : null;
-        if (v is String && v.trim().isNotEmpty && detect(v) != detect(batch[i])) {
+        if (v is String && v.trim().isNotEmpty && !needs(v, target)) {
           _mem[k] = v.trim();
         } else {
           _failed[k] = DateTime.now();
