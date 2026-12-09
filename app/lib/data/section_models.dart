@@ -679,7 +679,7 @@ class NotificationItem {
 /// أنواع التذكيرات التي يختارها العضو.
 class NotificationKinds {
   static List<(String, String, String)> get all => [
-    ('meeting_soon', tr('اجتماع قريب'), tr('قبل الاجتماع بحوالي ٣٠ دقيقة')),
+    ('meeting_soon', tr('اجتماع قريب'), tr('قبل الاجتماع بساعتين')),
     ('task_due', tr('ملخص المهام صباحًا'), tr('كل يوم ٨ ص: مهام اليوم والمتأخرة')),
     ('request_overdue', tr('الطلبات المتأخرة'), tr('كل يوم ٩ ص للطلبات التي تجاوزت موعدها')),
     ('followup_due', tr('المتابعات المستحقة'), tr('عند حلول موعد أي متابعة')),

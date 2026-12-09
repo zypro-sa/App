@@ -99,7 +99,7 @@ const Map<String, String> enStrings = {
   'عروض الأسعار': 'Quotes',
   'الفواتير': 'Invoices',
   'اجتماع قريب': 'Upcoming meeting',
-  'قبل الاجتماع بحوالي ٣٠ دقيقة': 'About 30 minutes before the meeting',
+  'قبل الاجتماع بساعتين': '2 hours before the meeting',
   'ملخص المهام صباحًا': 'Morning task summary',
   'كل يوم ٨ ص: مهام اليوم والمتأخرة': 'Daily at 8 AM: today\'s and overdue tasks',
   'الطلبات المتأخرة': 'Overdue requests',
