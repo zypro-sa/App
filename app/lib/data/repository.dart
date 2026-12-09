@@ -176,6 +176,38 @@ class Repository {
       .from('tasks')
       .update({'status': done ? 'done' : 'todo'}).eq('id', id);
 
+  /// تفاصيل مهمة واحدة (للعرض والتعديل)
+  Future<Map<String, dynamic>> taskDetail(String id) async {
+    final r = await _db
+        .from('tasks')
+        .select('id, title, description, priority, status, due_at, created_at, client_id, source_decision_id, '
+            'client:clients(name), request:requests(number, title), '
+            'creator:profiles!tasks_assigned_by_id_fkey(name)')
+        .eq('id', id)
+        .single();
+    return Map<String, dynamic>.from(r);
+  }
+
+  Future<void> updateTask(String id, {
+    required String title,
+    String? description,
+    String? clientId,
+    DateTime? dueAt,
+    required Priority priority,
+  }) => _db.from('tasks').update({
+        'title': title,
+        'description': (description ?? '').trim().isEmpty ? null : description!.trim(),
+        'client_id': clientId,
+        'due_at': dueAt == null ? null : _iso(dueAt),
+        'priority': priority.db,
+      }).eq('id', id);
+
+  /// حذف مهمة (تنتقل لسلة المحذوفات)
+  Future<void> deleteTask(String id) => _db.from('tasks').update({
+        'deleted_at': DateTime.now().toUtc().toIso8601String(),
+        'deleted_by': _uid,
+      }).eq('id', id);
+
   /// [assigneeIds]: المسندة إليهم (فارغة = أنا). الأول هو المسؤول الأول.
   Future<void> createTask({
     required String title,
