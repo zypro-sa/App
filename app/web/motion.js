@@ -304,7 +304,28 @@
       if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { resolve('error:unsupported'); return; }
       var ov = overlay(L), box = ov.querySelector('#zyv-box'), msg = ov.querySelector('#zyv-msg'), btns = ov.querySelector('#zyv-btns');
       var cancelled = false, rec = null, ac = null;
-      function finish(r) { try { if (ac) ac.close(); } catch (e) {} window.__zyAc = null; resolve(r); }
+      // إبقاء الشاشة مضاءة أثناء الإنتاج: قفل الشاشة يوقف التطبيق فيتلف التسجيل
+      var wake = null;
+      function keepAwake() {
+        try { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {}); } catch (e) {}
+      }
+      function releaseAwake() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
+      keepAwake();
+      var recording = false;
+      function onVis() {
+        if (document.hidden && recording && !cancelled) {
+          // خرج المستخدم أو قُفلت الشاشة أثناء التسجيل: التسجيل لن يكتمل بشكل صحيح
+          cancelled = true; recording = false;
+          try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
+          ov.remove(); finish('error:interrupted');
+        }
+      }
+      document.addEventListener('visibilitychange', onVis);
+      function finish(r) {
+        document.removeEventListener('visibilitychange', onVis);
+        releaseAwake();
+        try { if (ac) ac.close(); } catch (e) {} window.__zyAc = null; resolve(r);
+      }
       var cancel = btn(L.cancel || 'Cancel', false);
       cancel.onclick = function () { cancelled = true; try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {} ov.remove(); finish('cancelled'); };
       btns.appendChild(cancel);
@@ -356,6 +377,8 @@
         var chunks = [];
         rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
         rec.onstop = function () {
+          recording = false;
+          releaseAwake();
           if (cancelled) return;
           var type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
           var blob = new Blob(chunks, { type: type }), url = URL.createObjectURL(blob), name = (cfg.fileName || 'zypro-video') + '.' + ext;
@@ -393,11 +416,10 @@
             }
             if (bufs[i]) { var src = ac.createBufferSource(); src.buffer = bufs[i]; var g = ac.createGain(); g.gain.value = 1.1; src.connect(g).connect(mix); src.start(at + .25); }
           });
-          try { rec.start(250); }
-          catch (e) {
-            // بعض الأجهزة لا تدعم تقطيع التسجيل؛ نبدأ بدون مهلة
-            try { rec.start(); } catch (e2) { cancelled = true; ov.remove(); finish('error:rec_start ' + (e2.name || e2.message || '')); return; }
-          }
+          // بدون تقطيع (timeslice): سفاري يكتب MP4 مقسّمًا فتقرأ برامج المشاركة أول جزء فقط (٣ ثوانٍ)
+          try { rec.start(); }
+          catch (e2) { cancelled = true; ov.remove(); finish('error:rec_start ' + (e2.name || e2.message || '')); return; }
+          recording = true;
           msg.textContent = L.recording || 'Creating video…';
           // الإطارات بإيقاع الشاشة (requestAnimationFrame) لنعومة الحركة، وبمؤقّت فقط إن أُخفيت الصفحة
           // حتى لا يتعلّق التسجيل. نلتقط إطارًا كل ١/٣٠ ث بالضبط حسب ساعة الصوت.

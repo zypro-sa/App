@@ -1527,4 +1527,5 @@ const Map<String, String> enStrings = {
   'مترجم · عرض الأصل': 'Translated · Show original',
   'عرض الترجمة': 'Show translation',
   'أضف مسماك الوظيفي': 'Add your job title',
+  'توقّف إنتاج الفيديو لأن الشاشة قُفلت أو خرجت من التطبيق؛ أعد المحاولة وأبقِ الشاشة مفتوحة': 'Video creation stopped because the screen locked or you left the app. Try again and keep the screen on.',
 };
