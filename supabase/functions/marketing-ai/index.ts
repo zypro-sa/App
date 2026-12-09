@@ -178,7 +178,8 @@ ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية و�
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
       model, max_tokens: 1500, system: [...sys, ...vSys], tools: [isVideo ? videoTool : tool],
-      tool_choice: { type: "tool", name: isVideo ? "video" : "post" },
+      // بعض النماذج الأحدث لا تقبل إجبار أداة بعينها؛ «auto» مع أداة واحدة وتعليمات صريحة يكفي
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: user }],
     }),
   });
@@ -197,7 +198,16 @@ ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية و�
   }
   const out = await r.json();
   // deno-lint-ignore no-explicit-any
-  const use = (out.content ?? []).find((b: any) => b.type === "tool_use");
+  let use = (out.content ?? []).find((b: any) => b.type === "tool_use");
+  // إن ردّ النموذج نصًا بدل الأداة نعيد المحاولة بالنموذج الاحتياطي
+  if (!use && FALLBACK !== MODEL) {
+    const r2 = await call(FALLBACK);
+    if (r2.ok) {
+      const o2 = await r2.json();
+      // deno-lint-ignore no-explicit-any
+      use = (o2.content ?? []).find((b: any) => b.type === "tool_use");
+    }
+  }
   if (!use) return json({ error: "ai_empty" }, 502);
   const i = use.input ?? {};
   if (isVideo) {
