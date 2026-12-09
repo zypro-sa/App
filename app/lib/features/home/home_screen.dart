@@ -12,6 +12,8 @@ import '../../widgets/display_toggles.dart';
 import '../quick_add/quick_add_sheet.dart';
 import '../../core/i18n.dart';
 import '../../core/auto_translate.dart';
+import '../../widgets/forms.dart' show showFormSheet;
+import '../tasks/task_detail_sheet.dart';
 
 /// ١ · لوحة اليوم
 class HomeScreen extends ConsumerWidget {
@@ -337,12 +339,19 @@ class _HomeTaskRow extends ConsumerWidget {
           },
         ),
         Expanded(
-          child: AutoText(
-            t.title,
-            style: TextStyle(
-              fontSize: 14,
-              color: t.isDone ? AppColors.muted : AppColors.ink,
-              decoration: t.isDone ? TextDecoration.lineThrough : null,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => showFormSheet(context, TaskDetailSheet(task: t)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: AutoText(
+                t.title,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: t.isDone ? AppColors.muted : AppColors.ink,
+                  decoration: t.isDone ? TextDecoration.lineThrough : null,
+                ),
+              ),
             ),
           ),
         ),

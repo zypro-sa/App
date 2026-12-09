@@ -7,10 +7,11 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../widgets/common.dart';
-import '../../widgets/forms.dart' show runAction;
+import '../../widgets/forms.dart' show runAction, showFormSheet;
 import '../../widgets/people_picker.dart';
 import '../../core/i18n.dart';
 import '../../core/auto_translate.dart';
+import 'task_detail_sheet.dart';
 
 /// ٣ · المهام
 class TasksScreen extends ConsumerStatefulWidget {
@@ -313,7 +314,10 @@ class TaskRow extends ConsumerWidget {
             },
           ),
           Expanded(
-            child: Padding(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => showFormSheet(context, TaskDetailSheet(task: t)),
+              child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,6 +337,7 @@ class TaskRow extends ConsumerWidget {
                   ],
                 ],
               ),
+            ),
             ),
           ),
           if (canReassign)
