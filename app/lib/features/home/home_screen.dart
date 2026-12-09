@@ -260,12 +260,28 @@ class _NextMeeting extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AutoText(m.title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          // العميل والمكان في سطرين واضحين بأيقونة وعنوان لكل منهما
           AutoBuilder(
-            builder: (_) => Text(
-              [m.clientName, m.location != null ? AutoTranslate.tx(m.location!) : m.type.label]
-                  .whereType<String>()
-                  .join(' · '),
-              style: const TextStyle(color: Color(0xFFC9CBD3), fontSize: 13),
+            builder: (_) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (m.clientName != null)
+                  _MeetingInfoLine(icon: Icons.business_outlined, label: tr('العميل'), value: m.clientName!),
+                _MeetingInfoLine(
+                  icon: switch (m.type) {
+                    MeetingType.online => Icons.videocam_outlined,
+                    MeetingType.call => Icons.call_outlined,
+                    _ => Icons.place_outlined,
+                  },
+                  label: m.type == MeetingType.inPerson ? tr('المكان') : tr('النوع'),
+                  value: (m.location ?? '').trim().isNotEmpty
+                      ? (m.type == MeetingType.inPerson
+                          ? AutoTranslate.tx(m.location!)
+                          : '${m.type.label} · ${AutoTranslate.tx(m.location!)}')
+                      : m.type.label,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -369,6 +385,37 @@ class _FollowupMini extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           AutoText(f.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    );
+  }
+}
+
+/// سطر معلومة في بطاقة الاجتماع القادم: أيقونة + عنوان صغير + القيمة
+class _MeetingInfoLine extends StatelessWidget {
+  const _MeetingInfoLine({required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: const Color(0xFF9EA1AD)),
+          const SizedBox(width: 6),
+          Text('$label: ', style: const TextStyle(color: Color(0xFF9EA1AD), fontSize: 13)),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );
