@@ -14,7 +14,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const MODEL = Deno.env.get("TRANSLATE_MODEL") ?? Deno.env.get("MARKETING_MODEL") ?? "claude-sonnet-5-5";
 const RETRY_MODEL = MODEL;
 // يُرفع عند تصحيح ترجمات محفوظة، فيمسح التطبيق ذاكرته على الأجهزة
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -50,6 +50,7 @@ Rules:
 - Place names (cities, districts, landmarks) are proper nouns: transliterate them, never translate their words literally. Examples: "رأس تنورة" → "Ras Tanura", "الجبيل" → "Jubail", "رأس الخير" → "Ras Al Khair", "الخبر" → "Al Khobar", "الدمام" → "Dammam", "بقيق" → "Buqayq", "حفر الباطن" → "Hafar Al Batin". An item may be just a place name; treat it as one.
 - The company name "Zypro" always stays "Zypro" (never "زيبرو").
 - Keep line breaks, bullet markers and numbering.
+- Items may mix Arabic and English (e.g. "شركة Zypro" → "Zypro company"); translate every Arabic word when translating to English.
 - Every item written in ${target === "en" ? "Arabic" : "English"} MUST be translated into ${target === "en" ? "English" : "Arabic"}. Only return an item unchanged if it is already in ${target === "en" ? "English" : "Arabic"} or contains no words (numbers/codes only).
 - Never add notes or explanations. Output only the JSON array requested, with exactly ${texts.length} items in the same order.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -124,7 +125,10 @@ Deno.serve(async (req) => {
       try {
         let res = await translate(key, target, part.map((i) => texts[i]));
         // ترجمة مقبولة: بلغة الهدف (أحيانًا يعيد النموذج النص كما هو)
-        const ok = (src: string, t: string) => !!t && (langOf(t) === target || langOf(src) === target || langOf(t) === null);
+        // للإنجليزية: لا تبقى أي كلمة عربية (نصوص مختلطة مثل «شركة Zypro»)؛ للعربية: النتيجة عربية في أغلبها
+        const ok = (src: string, t: string) => !!t && (target === "en"
+          ? !/[\u0600-\u06FF]/.test(t)
+          : (langOf(t) === "ar" || langOf(src) === "ar" || langOf(t) === null));
         const bad = part.map((i, k) => (ok(texts[i], res[k]) ? -1 : k)).filter((k) => k >= 0);
         if (bad.length) {
           try {
