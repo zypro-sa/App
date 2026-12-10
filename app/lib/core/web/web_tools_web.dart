@@ -49,9 +49,6 @@ external JSPromise<JSString> _share(JSString title, JSString text);
 @JS('zyproPrintHtml')
 external void _print(JSString html);
 
-@JS('zyproPrintReport')
-external void _printReport(JSString html);
-
 @JS('zyproFullscreen')
 external void _fullscreen(JSBoolean on);
 
@@ -73,14 +70,6 @@ void printHtml(String html) {
   try {
     _print(html.toJS);
   } catch (_) {}
-}
-
-void printReport(String html) {
-  try {
-    _printReport(html.toJS);
-  } catch (_) {
-    printHtml(html);
-  }
 }
 
 void fullscreen(bool on) {

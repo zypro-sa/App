@@ -7,7 +7,7 @@ void downloadText(String name, String text, {String mime = 'text/csv;charset=utf
 /// تنزيل ملف من data URL (صورة PNG مثلًا).
 void downloadDataUrl(String name, String dataUrl) => impl.downloadUrl(name, dataUrl);
 
-/// مشاركة صورة عبر نافذة المشاركة في الجوال، أو تنزيلها إن لم تتوفر. يعيد shared | downloaded | cancelled | failed.
+/// مشاركة ملف (صورة أو PDF حسب data URL) عبر نافذة المشاركة في الجوال، أو تنزيله إن لم تتوفر. يعيد shared | downloaded | cancelled | failed.
 Future<String> shareImage(String name, String dataUrl, String text) => impl.shareFile(name, dataUrl, text);
 
 /// تهيئة الصوت فور ضغط الزر (قبل أي انتظار) — شرط المتصفحات لتشغيل الصوت لاحقًا.
@@ -22,9 +22,6 @@ Future<String> shareText(String title, String text) => impl.share(title, text);
 /// فتح نافذة الطباعة لصفحة HTML (للحفظ PDF).
 void printHtml(String html) => impl.printHtml(html);
 
-/// فتح تقرير HTML في نافذة مستقلة مع زر «طباعة أو حفظ PDF» وطباعة تلقائية بعد تحميل الخطوط.
-/// إن منع المتصفح النوافذ المنبثقة يُطبع من إطار مخفي كما في [printHtml].
-void printReport(String html) => impl.printReport(html);
 
 /// ملء الشاشة (لشاشة المكتب).
 void setFullscreen(bool on) => impl.fullscreen(on);

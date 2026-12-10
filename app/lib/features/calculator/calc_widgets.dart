@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
+import '../../core/web/web_tools.dart';
 import '../../widgets/common.dart';
+import 'calc_report.dart';
 import 'calc_text.dart';
 import 'engine/rules.dart';
 
@@ -48,7 +52,7 @@ class NumField extends StatelessWidget {
       controller: controller,
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩.,٫]'))],
-      decoration: InputDecoration(labelText: label, suffixText: suffix, hintText: hint),
+      decoration: InputDecoration(labelText: label, suffixText: suffix, helperText: hint, helperMaxLines: 2),
       onChanged: (_) => onChanged?.call(),
     );
   }
@@ -253,6 +257,63 @@ Future<(String, String?)?> askStudySave(BuildContext context, String suggested, 
   );
 }
 
+/// عنوان خطوة داخل نموذج المدخلات.
+class StepTitle extends StatelessWidget {
+  const StepTitle(this.number, this.title, {super.key});
+  final String number;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 10),
+      child: Row(children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+          child: Text(number, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.accentText)),
+        ),
+        const SizedBox(width: 8),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+      ]),
+    );
+  }
+}
+
+/// يظهر مكان النتيجة إلى أن تكتمل الحقول المطلوبة.
+class InputsGuide extends StatelessWidget {
+  const InputsGuide(this.missing, {super.key});
+  final List<String> missing;
+
+  @override
+  Widget build(BuildContext context) {
+    return CardBox(
+      color: AppColors.neutralSoft,
+      borderColor: AppColors.line,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.edit_note, color: AppColors.muted, size: 28),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('أدخل البيانات لتظهر النتيجة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 4),
+                Text(tr('المطلوب: {0}', [missing.join('، ')]), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ErrorsCard extends StatelessWidget {
   const ErrorsCard(this.errors, {super.key});
   final List<String> errors;
@@ -268,4 +329,63 @@ class ErrorsCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// ينشئ ملف PDF للتقرير ثم يعرض نافذة صغيرة فيها زر «مشاركة أو حفظ أو طباعة».
+/// الزر يفتح نافذة المشاركة في الجوال (حفظ في الملفات، طباعة، واتساب…) أو ينزّل الملف،
+/// ويبقى المستخدم داخل التطبيق.
+Future<void> exportReportPdf(BuildContext context, CalcReport report) async {
+  final String dataUrl;
+  final String name = reportFileName(report);
+  try {
+    final fonts = await loadPdfFonts();
+    final bytes = await buildCalcPdf(report, fonts);
+    dataUrl = 'data:application/pdf;base64,${base64Encode(bytes)}';
+  } catch (e) {
+    if (context.mounted) showSnack(context, tr('تعذّر إنشاء ملف PDF'));
+    return;
+  }
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Icon(Icons.picture_as_pdf_outlined, color: AppColors.urgent, size: 32),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('التقرير جاهز'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                  Text(name, style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                ],
+              ),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            icon: const Icon(Icons.ios_share),
+            label: Text(tr('مشاركة أو حفظ أو طباعة')),
+            onPressed: () async {
+              final res = await shareImage(name, dataUrl, report.title);
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              if (res == 'downloaded' && context.mounted) showSnack(context, tr('تم تنزيل الملف'));
+              if (res == 'failed' && context.mounted) showSnack(context, tr('تعذّر فتح نافذة المشاركة'));
+            },
+          ),
+          const SizedBox(height: 6),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إغلاق'))),
+        ],
+      ),
+    ),
+  );
 }
