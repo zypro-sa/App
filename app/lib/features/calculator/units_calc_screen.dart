@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
-import '../../core/web/web_tools.dart';
 import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
@@ -26,13 +25,13 @@ class UnitsCalcScreen extends ConsumerStatefulWidget {
 
 class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   BuildingKind _kind = BuildingKind.apartments;
-  bool _annex = true;
+  bool _annex = false;
   bool _attached = false;
   bool _detailed = false;
-  final _land = TextEditingController(text: '600');
-  final _typical = TextEditingController(text: '3');
-  final _unit = TextEditingController(text: '90');
-  final _services = TextEditingController(text: '15');
+  final _land = TextEditingController();
+  final _typical = TextEditingController();
+  final _unit = TextEditingController();
+  final _services = TextEditingController();
   final _parking = TextEditingController();
   final _frontage = TextEditingController();
   final _localCap = TextEditingController();
@@ -73,11 +72,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       }
       _saved = s;
     }
-    if (_vertices.isEmpty) {
-      for (final v in const [('0', '0', '3'), ('20', '0', '2'), ('20', '30', '2'), ('0', '30', '2')]) {
-        _vertices.add(_Vertex(v.$1, v.$2, v.$3));
-      }
-    }
   }
 
   @override
@@ -117,7 +111,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       landArea: numOf(_land) ?? 0,
       floors: floors,
       unitArea: _kind == BuildingKind.villa ? 1 : (numOf(_unit) ?? 0),
-      servicesRatio: (numOf(_services) ?? 0) / 100,
+      servicesRatio: (numOf(_services) ?? _defaultServices) / 100,
       availableParking: intOf(_parking),
       frontage: numOf(_frontage),
       villaAttached: _attached,
@@ -126,6 +120,17 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       edgeSetbacks: _usePolygon ? [for (final v in _vertices) numOf(v.setback) ?? 0] : null,
     );
   }
+
+  static const _defaultServices = 15.0;
+
+  /// الحقول المطلوبة الناقصة قبل إظهار النتيجة.
+  List<String> _missing() => [
+        if (!_usePolygon && (numOf(_land) ?? 0) <= 0) tr('مساحة الأرض'),
+        if (_detailed && _irregular && _vertices.length < 3) tr('ثلاثة رؤوس على الأقل لشكل الأرض'),
+        if (_usePolygon && _vertices.any((v) => numOf(v.x) == null || numOf(v.y) == null)) tr('إحداثيات رؤوس الأرض'),
+        if (_kind != BuildingKind.villa && intOf(_typical) == null) tr('عدد الأدوار المتكررة'),
+        if (_kind != BuildingKind.villa && (numOf(_unit) ?? 0) <= 0) tr('مساحة نموذج الوحدة'),
+      ];
 
   bool get _usePolygon => _detailed && _irregular && _vertices.length >= 3;
 
@@ -157,7 +162,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
 
   void _report(UnitsInput input, UnitsResult r, LoadedRules lr) {
     final villa = input.kind == BuildingKind.villa;
-    printReport(calcReportHtml(CalcReport(
+    exportReportPdf(context, CalcReport(
       title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة الوحدات السكنية'),
       kindLabel: tr('حاسبة الوحدات السكنية'),
       headline: tr('{0} وحدة', [r.units]),
@@ -203,7 +208,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         ]),
       ],
       checks: r.checks,
-    )));
+    ));
   }
 
   @override
@@ -225,15 +230,17 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         final input = _input(rules);
         final r = calculateUnits(input, rules);
         final villa = _kind == BuildingKind.villa;
+        final missing = _missing();
+        final show = missing.isEmpty && r.ok;
         return Scaffold(
           appBar: sectionAppBar(tr('حاسبة الوحدات السكنية'), subtitle: tr('حسب المساحة والمواقف'), actions: [
-            if (r.ok)
+            if (show)
               IconButton(
                 tooltip: tr('تقرير PDF'),
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 onPressed: () => _report(input, r, lr),
               ),
-            if (r.ok)
+            if (show)
               IconButton(
                 tooltip: tr('حفظ الدراسة'),
                 icon: const Icon(Icons.save_outlined),
@@ -243,7 +250,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
             children: [
-              if (r.ok)
+              if (show)
                 ResultHero(
                   value: fmtNum(r.units),
                   unit: villa ? tr('وحدة (دور مستقل)') : tr('وحدة سكنية'),
@@ -254,6 +261,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                       Pill(tr('عجز {0} موقفًا', [r.parkingDeficit]), fg: AppColors.urgent, bg: AppColors.urgentSoft),
                   ],
                 )
+              else if (missing.isNotEmpty)
+                InputsGuide(missing)
               else
                 ErrorsCard(r.errors),
               const SizedBox(height: 14),
@@ -261,6 +270,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    StepTitle('1', tr('نوع المبنى')),
                     SegmentedButton<BuildingKind>(
                       showSelectedIcon: false,
                       segments: [
@@ -269,7 +279,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                       selected: {_kind},
                       onSelectionChanged: (s) => setState(() => _kind = s.first),
                     ),
-                    const SizedBox(height: 14),
+                    StepTitle('2', tr('الأرض')),
                     FieldGrid([
                       if (_usePolygon)
                         InputDecorator(
@@ -277,29 +287,12 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                           child: Text('${fmtNum(input.effectiveLand)} ${tr('م²')}'),
                         )
                       else
-                        NumField(_land, tr('مساحة الأرض'), suffix: tr('م²'), onChanged: () => setState(() {})),
-                      if (!villa)
-                        NumField(_typical, tr('الأدوار المتكررة فوق الأرضي'), decimal: false,
+                        NumField(_land, tr('مساحة الأرض *'), suffix: tr('م²'), hint: tr('من الصك أو الكروكي'),
                             onChanged: () => setState(() {})),
-                      if (!villa)
-                        NumField(_unit, tr('المساحة الإجمالية لنموذج الوحدة'), suffix: tr('م²'),
-                            onChanged: () => setState(() {})),
-                      NumField(_services, tr('خصم الخدمات والجدران المشتركة'), suffix: '%',
-                          hint: tr('افتراض من المستخدم'), onChanged: () => setState(() {})),
-                      NumField(_parking, tr('المواقف المتاحة'), decimal: false, hint: tr('اتركه فارغًا إن لم يُعرف'),
-                          onChanged: () => setState(() {})),
                       if (villa)
-                        NumField(_frontage, tr('عرض واجهة القطعة'), suffix: tr('م'), onChanged: () => setState(() {})),
-                      if (!villa)
-                        NumField(_localCap, tr('حد عددي محلي معتمد'), decimal: false, hint: tr('اختياري'),
+                        NumField(_frontage, tr('عرض واجهة القطعة'), suffix: tr('م'), hint: tr('لفصل الأدوار'),
                             onChanged: () => setState(() {})),
                     ]),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr('ملحق علوي')),
-                      value: _annex,
-                      onChanged: (v) => setState(() => _annex = v),
-                    ),
                     if (villa)
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -307,6 +300,32 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                         value: _attached,
                         onChanged: (v) => setState(() => _attached = v),
                       ),
+                    StepTitle('3', tr('المبنى')),
+                    if (!villa)
+                      FieldGrid([
+                        NumField(_typical, tr('الأدوار المتكررة فوق الأرضي *'), decimal: false,
+                            hint: tr('حسب المخطط المعتمد'), onChanged: () => setState(() {})),
+                      ]),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('ملحق علوي')),
+                      value: _annex,
+                      onChanged: (v) => setState(() => _annex = v),
+                    ),
+                    StepTitle('4', villa ? tr('المواقف') : tr('الوحدة والمواقف')),
+                    FieldGrid([
+                      if (!villa)
+                        NumField(_unit, tr('المساحة الإجمالية لنموذج الوحدة *'), suffix: tr('م²'),
+                            hint: tr('مثال: شقة غرفتين'), onChanged: () => setState(() {})),
+                      NumField(_services, tr('خصم الخدمات والجدران المشتركة'), suffix: '%',
+                          hint: tr('إن تُرك فارغًا: {0}%', [fmtNum(_defaultServices)]), onChanged: () => setState(() {})),
+                      NumField(_parking, tr('المواقف المتاحة'), decimal: false, hint: tr('اختياري'),
+                          onChanged: () => setState(() {})),
+                      if (!villa)
+                        NumField(_localCap, tr('حد عددي محلي معتمد'), decimal: false, hint: tr('اختياري'),
+                            onChanged: () => setState(() {})),
+                    ]),
+                    StepTitle('5', tr('خيارات متقدمة')),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(tr('الحساب التفصيلي')),
@@ -320,7 +339,12 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                         title: Text(tr('أرض غير منتظمة (من رؤوس المضلع)')),
                         subtitle: Text(tr('إحداثيات الرؤوس بالمتر من كروكي المساحة، وارتداد كل ضلع')),
                         value: _irregular,
-                        onChanged: (v) => setState(() => _irregular = v),
+                        onChanged: (v) => setState(() {
+                          _irregular = v;
+                          while (v && _vertices.length < 3) {
+                            _vertices.add(_Vertex('', '', ''));
+                          }
+                        }),
                       ),
                     if (_detailed && _irregular) ..._polygonEditor(input),
                     if (_detailed)
@@ -338,7 +362,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                   ],
                 ),
               ),
-              if (r.ok) ...[
+              if (show) ...[
                 const SizedBox(height: 14),
                 KeyValueCard(tr('تفصيل الأدوار'), [
                   for (final f in r.floors)

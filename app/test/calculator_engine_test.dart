@@ -1,5 +1,9 @@
 // اختبارات القبول من وثيقة متطلبات الحاسبة العقارية (القسم 07).
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:personal_assistant/features/calculator/calc_report.dart';
 import 'package:personal_assistant/features/calculator/engine/collective_engine.dart';
 import 'package:personal_assistant/features/calculator/engine/polygon.dart';
@@ -308,28 +312,43 @@ void main() {
     });
   });
 
-  test('تقرير الدراسة يهرّب النصوص ولا يعرض المراجع', () {
+  test('تقرير PDF يُنشأ بخطوط عربية مضمّنة', () async {
+    pw.Font font(String w) =>
+        pw.Font.ttf(ByteData.sublistView(File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytesSync()));
+    final fonts = PdfFonts(font('Regular'), font('Bold'));
     final r = calculateUnits(
-      UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70),
+      UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
       rules,
     );
-    final html = calcReportHtml(CalcReport(
-      title: 'دراسة <اختبار>',
+    final report = CalcReport(
+      title: 'دراسة أرض حي الدانة',
       kindLabel: 'حاسبة الوحدات السكنية',
-      headline: '22 وحدة',
-      governing: 'المساحة',
-      tables: const [ReportTable('المدخلات', ['البند', 'القيمة'], [['مساحة الأرض', '600 م²']])],
-      checks: r.checks,
-      clientName: 'عميل',
-    ), now: DateTime(2026, 12, 10));
-    expect(html, startsWith('<!DOCTYPE html>'));
-    expect(html, contains('dir="rtl"'));
-    expect(html, contains('&lt;اختبار&gt;'));
-    expect(html, contains('2026/12/10'));
-    expect(html, contains('600 م²'));
-    expect(html, contains('window.print()'));
-    expect(html, contains('@media print'));
-    expect(html, isNot(contains('momah.gov.sa')));
-    expect(html, endsWith('</html>'));
+      headline: '${r.units} وحدة',
+      governing: 'القيد الحاكم: المواقف · المساحة تسمح بـ ${r.unitsByArea}',
+      warnings: const ['نتيجة تقديرية: المساحة داخل الارتدادات غير مُدخلة.'],
+      tables: [
+        const ReportTable('المدخلات', ['البند', 'القيمة'], [['مساحة الأرض', '600 م²'], ['المواقف المتاحة', '20']]),
+        ReportTable('تفصيل الحساب', ['الدور', 'المسطح المسموح', 'الصافي', 'الوحدات', 'الباقي'], [
+          for (final f in r.floors)
+            [f.input.name, '${f.allowedArea}', f.netArea.toStringAsFixed(1), '${f.units}', f.remainder.toStringAsFixed(1)],
+        ]),
+      ],
+      checks: [...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks],
+      studyNumber: '3F9A12C0',
+      clientName: 'مؤسسة أفنار للعقارات والمقاولات',
+      preparedBy: 'المالك',
+    );
+    final bytes = await buildCalcPdf(report, fonts, now: DateTime(2026, 12, 10));
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(bytes.length, greaterThan(5000));
+    expect(reportFileName(report), 'Zypro-3F9A12C0.pdf');
+    final dump = Platform.environment['CALC_PDF_DUMP'];
+    if (dump != null && dump.isNotEmpty) File(dump).writeAsBytesSync(bytes);
+  });
+
+
+  test('مسافة رفيعة بعد الراء قبل المسافة في PDF', () {
+    expect(pdfText('غير مستوفى'), 'غير\u2009 مستوفى');
+    expect(pdfText('مساحة الأرض'), 'مساحة الأرض');
   });
 }

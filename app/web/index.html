@@ -171,7 +171,8 @@
     };
     window.zyproShareFile = async function (name, dataUrl, text) {
       try {
-        var file = new File([zyproBlob(dataUrl)], name, { type: 'image/png' });
+        var mime = (/^data:([^;,]+)/.exec(dataUrl) || [])[1] || 'image/png';
+        var file = new File([zyproBlob(dataUrl)], name, { type: mime });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], text: text });
           return 'shared';
@@ -197,32 +198,6 @@
         try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {}
         setTimeout(function () { f.remove(); }, 60000);
       }, 500);
-    };
-    // تقرير في نافذة مستقلة: يظهر للمستخدم مع زر الطباعة، ويُطبع تلقائيًا بعد تحميل الخطوط.
-    window.zyproPrintReport = function (html) {
-      var w = null;
-      try { w = window.open('', '_blank'); } catch (e) { w = null; }
-      if (!w || !w.document) { window.zyproPrintHtml(html); return; }
-      w.document.open(); w.document.write(html); w.document.close();
-      var printed = false;
-      var go = function () {
-        if (printed) return; printed = true;
-        try { w.focus(); w.print(); } catch (e) {}
-      };
-      var waited = 0;
-      var poll = function () {
-        waited += 100;
-        var d = null;
-        try { d = w.document; } catch (e) {}
-        if (!d || waited >= 3000) { go(); return; }
-        if (d.readyState !== 'complete') { setTimeout(poll, 100); return; }
-        try {
-          if (d.fonts && d.fonts.ready) { d.fonts.ready.then(function () { setTimeout(go, 200); }); return; }
-        } catch (e) {}
-        setTimeout(go, 200);
-      };
-      setTimeout(poll, 100);
-      setTimeout(go, 4000);
     };
     window.zyproFullscreen = function (on) {
       try {
