@@ -41,19 +41,30 @@ void main() {
       expect(r.floors.last.area, closeTo(216, 1e-6)); // الملحق (50% + 10%) × 360
       expect(r.residentialUnits, 18);
       expect(r.parkingRequired, 27);
-      expect(r.parkingAvailable, 0);
-      expect(r.parkingDeficit, 27);
+      expect(r.setbacks.first.parking, 3); // ارتداد 4 م: مواقف موازية 20 ÷ 6
+      expect(r.streetSpaces, 3);
+      expect(r.parkingAvailable, 3);
+      expect(r.parkingDeficit, 24);
       expect(r.basementFloorsToCover, 2); // 20 موقفًا لكل دور قبو
       final b = calculateUnits(res(basement: 1), rules);
       expect(b.residentialUnits, 18); // المواقف لا تُنقص الوحدات
-      expect(b.parkingAvailable, 20);
-      expect(b.parkingDeficit, 7);
+      expect(b.parkingAvailable, 23);
+      expect(b.parkingDeficit, 4);
       expect(b.basementFloorsToCover, 1);
       expect(r.totalArea, closeTo(360 * 4 + 216, 1e-6));
     });
 
+    test('مواقف الارتداد العمودية حسب طول الضلع المقابل للشارع', () {
+      const b = Boundary(kind: street, length: 20, streetWidth: 30);
+      expect(autoSetback(b, rules), 6);
+      expect(streetParking(b, 6, rules), 8); // 20 ÷ 2.5
+      expect(streetParking(const Boundary(kind: neighbor, length: 20), 6, rules), 0);
+      expect(setbackBasis(b, rules).$1, contains('الحد الأقصى'));
+    });
+
     test('نسبة 100% تتقيد بالارتدادات', () {
       final r = calculateUnits(res(ratio: 1), rules);
+      expect(r.ratioArea, closeTo(600, 1e-6));
       expect(r.floors.first.area, closeTo(384, 1e-6));
       expect(r.floors.first.limitedBySetback, isTrue);
     });
@@ -111,7 +122,7 @@ void main() {
       expect(r.groundSpaces, 12); // 360 ÷ 30
       expect(r.unitCounts[SpaceUse.offices], 6);
       expect(r.parkingRequired, 16); // 720 ÷ 45
-      expect(r.parkingDeficit, 4);
+      expect(r.parkingDeficit, 1); // 12 أرضي + 3 في الارتداد
     });
 
     test('صناعي: بلا خيارات إضافية ولا حساب مواقف', () {
@@ -126,7 +137,7 @@ void main() {
       expect(r.floors.length, 1);
       expect(r.unitCounts[SpaceUse.industrial], 1);
       expect(r.parkingLines.single.required, isNull);
-      expect(r.parkingAvailable, 0);
+      expect(r.parkingAvailable, 3);
     });
 
     test('المدخلات الناقصة والقيم الخاطئة', () {
@@ -197,7 +208,7 @@ void main() {
       final back = UnitsInput.fromJson(res(basement: 1).toJson());
       expect(back.city, 'الجبيل');
       expect(back.boundaries[0].streetWidth, 20);
-      expect(calculateUnits(back, rules).parkingDeficit, 7);
+      expect(calculateUnits(back, rules).parkingDeficit, 4);
       final old = UnitsInput.fromJson({
         'kind': 'mixed',
         'land_area': 600,

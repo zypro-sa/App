@@ -246,11 +246,47 @@ enum SpaceUse {
 }
 
 class SetbackResult {
-  const SetbackResult(this.index, this.boundary, this.setback, {required this.manual});
+  const SetbackResult(this.index, this.boundary, this.setback,
+      {required this.manual, this.basis = '', this.basisArgs = const [], this.parking = 0});
   final int index;
   final Boundary boundary;
   final double setback;
   final bool manual; // أدخله المستخدم
+  final String basis; // أساس الارتداد النظامي، بمواضع {0}
+  final List<Object?> basisArgs;
+  final int parking; // مواقف في الارتداد المقابل للشارع
+}
+
+/// أساس الارتداد النظامي للضلع.
+(String, List<Object?>) setbackBasis(Boundary b, RuleSet rules) {
+  switch (b.kind) {
+    case BoundaryKind.street:
+      final w = b.streetWidth ?? 0;
+      final v = w * rules.v(RuleCodes.sbStreetFraction);
+      final min = rules.v(RuleCodes.sbStreetMin);
+      final max = rules.v(RuleCodes.sbStreetMax);
+      final frac = '1/${(1 / rules.v(RuleCodes.sbStreetFraction)).round()}';
+      if (v < min) return ('{0} عرض الشارع = {1} م، والحد الأدنى {2} م', [frac, fmtArg(v), fmtArg(min)]);
+      if (v > max) return ('{0} عرض الشارع = {1} م، والحد الأقصى {2} م', [frac, fmtArg(v), fmtArg(max)]);
+      return ('{0} عرض الشارع {1} م', [frac, fmtArg(w)]);
+    case BoundaryKind.neighbor:
+      return ('الحد الأدنى جهة الجار', const []);
+    case BoundaryKind.walkway:
+      return ('الحد الأدنى جهة ممر المشاة', const []);
+    case BoundaryKind.park:
+      return ('الحد الأدنى جهة الحديقة أو الساحة', const []);
+    case null:
+      return ('', const []);
+  }
+}
+
+/// مواقف الارتداد المقابل للشارع حسب طول الضلع: عمودية إن سمح عمق الارتداد، وإلا موازية.
+int streetParking(Boundary b, double setback, RuleSet rules) {
+  if (b.kind != BoundaryKind.street) return 0;
+  final w = rules.v(RuleCodes.parkStallWidth);
+  if (setback + 1e-9 >= rules.v(RuleCodes.parkStallDepth)) return floorSafe(b.length / w);
+  if (setback + 1e-9 >= w) return floorSafe(b.length / rules.v(RuleCodes.parkParallelLength));
+  return 0;
 }
 
 class FloorResult {
@@ -298,6 +334,8 @@ class UnitsResult {
     required this.parkingAvailable,
     required this.basementSpaces,
     required this.groundSpaces,
+    this.streetSpaces = 0,
+    this.ratioArea = 0,
     required this.parkingDeficit,
     required this.basementFloorsToCover,
     required this.estimated,
@@ -326,6 +364,8 @@ class UnitsResult {
   final int parkingAvailable;
   final int basementSpaces;
   final int groundSpaces;
+  final int streetSpaces; // مواقف الارتداد المقابل للشارع
+  final double ratioArea; // مسطح الدور حسب نسبة البناء قبل قيد الارتدادات
   final int parkingDeficit;
   final int? basementFloorsToCover; // أدوار قبو تقريبية تغطي العجز
   final bool estimated;
@@ -354,6 +394,7 @@ class UnitsResult {
         'residential_units': residentialUnits,
         'parking_required': parkingRequired,
         'parking_available': parkingAvailable,
+        'street_parking': streetSpaces,
         'parking_deficit': parkingDeficit,
         'estimated': estimated,
       };
@@ -461,11 +502,14 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final u = use!;
 
   // ١. الارتدادات والمساحة داخلها
-  final setbacks = <SetbackResult>[
-    for (var k = 0; k < i.boundaries.length; k++)
-      SetbackResult(k, i.boundaries[k], i.boundaries[k].setback ?? autoSetback(i.boundaries[k], rules),
-          manual: i.boundaries[k].setback != null),
-  ];
+  final setbacks = <SetbackResult>[];
+  for (var k = 0; k < i.boundaries.length; k++) {
+    final b = i.boundaries[k];
+    final sb = b.setback ?? autoSetback(b, rules);
+    final basis = setbackBasis(b, rules);
+    setbacks.add(SetbackResult(k, b, sb,
+        manual: b.setback != null, basis: basis.$1, basisArgs: basis.$2, parking: streetParking(b, sb, rules)));
+  }
   final buildable = insetFromSides(i.landArea, i.boundaries, [for (final s in setbacks) s.setback]);
   final byRatio = i.landArea * i.buildRatio;
   final limited = buildable < byRatio;
@@ -557,7 +601,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final perBasement = floorSafe(i.landArea / parkingM2PerSpace);
   final basementSpaces = i.hasBasement ? perBasement * i.basementFloors : 0;
   final groundSpaces = floors.first.use == SpaceUse.parking ? floors.first.units : 0;
-  final available = basementSpaces + groundSpaces;
+  final streetSpaces = setbacks.fold<int>(0, (s, x) => s + x.parking);
+  final available = basementSpaces + groundSpaces + streetSpaces;
   final deficit = required > available ? required - available : 0;
   final toCover = deficit > 0 && perBasement > 0 ? ceilSafe(deficit / perBasement) : null;
 
@@ -580,9 +625,16 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
       detailAr: deficit == 0 ? '' : 'العجز {0} موقفًا',
       detailArgs: [deficit],
     ),
-    if (available > 0)
-      CalcCheck('المواقف المتاحة تقديرية', CheckStatus.unverified,
+    if (streetSpaces > 0)
+      CalcCheck('مواقف الارتداد حسب طول الضلع المقابل للشارع', CheckStatus.unverified,
+          detailAr: 'موقف كل {0} م، دون خصم مداخل المبنى', detailArgs: [fmtArg(rules.v(RuleCodes.parkStallWidth))]),
+    if (basementSpaces + groundSpaces > 0)
+      CalcCheck('مواقف القبو والأرضي تقديرية', CheckStatus.unverified,
           detailAr: 'حُسبت بـ {0} م² للموقف مع الممرات', detailArgs: [fmtArg(parkingM2PerSpace)]),
+    if (limited)
+      CalcCheck('مسطح الدور مقيد بالارتدادات', CheckStatus.unverified,
+          detailAr: 'النسبة تسمح بـ {0} م² والمساحة داخل الارتدادات {1} م²',
+          detailArgs: [fmtArg(byRatio), fmtArg(buildable)]),
     if (counts.containsKey(SpaceUse.offices))
       const CalcCheck('مواقف المكاتب بمعدل المساحات التجارية', CheckStatus.unverified),
     if (u == LandUse.industrial)
@@ -614,6 +666,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     parkingAvailable: available,
     basementSpaces: basementSpaces,
     groundSpaces: groundSpaces,
+    streetSpaces: streetSpaces,
+    ratioArea: byRatio,
     parkingDeficit: deficit,
     basementFloorsToCover: toCover,
     estimated: !rectCheck || !rules.allApproved(codes),

@@ -203,6 +203,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   }
 
   String _floorName(FloorResult f) => tr(f.name, [f.number]);
+  String _basis(SetbackResult s) => tr(s.basis, s.basisArgs);
   String _sideName(SetbackResult s) => s.boundary.direction == null
       ? tr('الضلع {0}', [s.index + 1])
       : tr(s.boundary.direction!.labelAr);
@@ -258,18 +259,22 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             [tr('ميزانين'), tr('ثلث مساحة المحلات')],
           if (i.hasAnnex) [tr('نسبة بناء الملحق'), '${fmtNum((i.annexRatio ?? 0) * 100)}%'],
         ]),
-        ReportTable(tr('الارتدادات'), [tr('الاتجاه'), tr('يحده'), tr('الطول'), tr('الارتداد')], [
+        ReportTable(tr('الارتدادات النظامية'),
+            [tr('الاتجاه'), tr('يحده'), tr('الطول'), tr('الارتداد'), tr('الأساس'), tr('مواقف')], [
           for (final s in r.setbacks)
             [
               _sideName(s),
               _sideKind(s),
               '${fmtNum(s.boundary.length)} ${tr('م')}',
               '${fmtNum(s.setback)} ${tr('م')}',
+              _basis(s),
+              s.parking > 0 ? '${s.parking}' : '—',
             ],
-          [tr('شكل الأرض'), _shape(r, i), '', ''],
-          [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2'],
+          [tr('شكل الأرض'), _shape(r, i), '', '', '', ''],
+          [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2', '', ''],
         ]),
         ReportTable(tr('مسطحات البناء والوحدات'), [tr('الدور'), tr('الاستخدام'), tr('المسطح'), tr('الوحدات')], [
+          [tr('المسطح حسب نسبة البناء'), '', fmtNum(r.ratioArea), ''],
           for (final f in r.floors)
             [
               _floorName(f) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
@@ -286,6 +291,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             [tr(l.use.labelAr), '${l.units}', l.required?.toString() ?? tr('حسب اشتراطات النشاط')],
           [tr('إجمالي المطلوب'), '', '${r.parkingRequired}'],
           [tr('المتاح (تقدير)'), '', '${r.parkingAvailable}'],
+          if (r.streetSpaces > 0) [tr('منها مواقف الارتداد'), '', '${r.streetSpaces}'],
+          if (r.basementSpaces > 0) [tr('منها القبو'), '', '${r.basementSpaces}'],
+          if (r.groundSpaces > 0) [tr('منها الأرضي'), '', '${r.groundSpaces}'],
           [tr('العجز'), '', '${r.parkingDeficit}'],
           if (r.basementFloorsToCover != null)
             [tr('لتغطية العجز'), '', tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])],
@@ -504,6 +512,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 ),
               (tr('إجمالي المواقف المطلوبة'), fmtNum(r.parkingRequired)),
               (tr('المواقف المتاحة (تقدير)'), fmtNum(r.parkingAvailable)),
+              if (r.streetSpaces > 0) (tr('منها مواقف الارتداد'), fmtNum(r.streetSpaces)),
               if (r.basementSpaces > 0) (tr('منها القبو'), fmtNum(r.basementSpaces)),
               if (r.groundSpaces > 0) (tr('منها الأرضي'), fmtNum(r.groundSpaces)),
               (tr('العجز'), r.parkingDeficit > 0 ? tr('{0} موقف', [r.parkingDeficit]) : tr('لا يوجد')),
@@ -511,16 +520,21 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 (tr('لتغطية العجز'), tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])),
             ]),
             const SizedBox(height: 14),
-            KeyValueCard(tr('الارتدادات'), [
+            KeyValueCard(tr('الارتدادات النظامية'), [
               for (final s in r.setbacks)
                 (
                   '${_sideName(s)} · ${_sideKind(s)}',
-                  '${fmtNum(s.setback)} ${tr('م')}',
+                  [
+                    '${fmtNum(s.setback)} ${tr('م')}',
+                    if (_basis(s).isNotEmpty) _basis(s),
+                    if (s.parking > 0) tr('{0} موقف', [s.parking]),
+                  ].join(' · '),
                 ),
               (tr('المساحة داخل الارتدادات'), '${fmtNum(r.buildableArea)} $m2'),
             ]),
             const SizedBox(height: 14),
             KeyValueCard(tr('مسطحات البناء'), [
+              (tr('المسطح حسب نسبة البناء'), '${fmtNum(r.ratioArea)} $m2'),
               for (final f in r.floors)
                 (
                   _floorName(f),
