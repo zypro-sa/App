@@ -2059,4 +2059,7 @@ const Map<String, String> enStrings = {
   'الارتداد جهة ممر المشاة': 'Walkway setback',
   'الارتداد جهة الحديقة أو الساحة': 'Park or square setback',
   'الارتدادات ومسطحات البناء وعدد الوحدات والمواقف المطلوبة': 'Setbacks, built areas, unit count and required parking',
+  'اختر المدينة أولًا': 'Choose the city first',
+  'حي آخر': 'Other district',
+  'اسم الحي *': 'District name *',
 };

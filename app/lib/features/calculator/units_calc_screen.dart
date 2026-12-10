@@ -9,6 +9,7 @@ import '../../widgets/forms.dart';
 import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
+import 'engine/districts.dart';
 import 'engine/rules.dart';
 import 'engine/units_engine.dart';
 
@@ -24,6 +25,8 @@ class UnitsCalcScreen extends ConsumerStatefulWidget {
 class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   LandUse? _use;
   String? _city;
+  String? _districtChoice; // اسم من القائمة، أو [_otherDistrict]
+  static const _otherDistrict = '__other__';
   final _district = TextEditingController();
   final _street = TextEditingController();
   final _land = TextEditingController();
@@ -53,7 +56,13 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       final i = UnitsInput.fromJson(s.inputs);
       _use = i.use;
       _city = easternCities.contains(i.city) ? i.city : null;
-      _district.text = i.district;
+      final list = easternDistricts[_city] ?? const <String>[];
+      if (list.contains(i.district)) {
+        _districtChoice = i.district;
+      } else if (i.district.isNotEmpty) {
+        _districtChoice = _otherDistrict;
+        _district.text = i.district;
+      }
       _street.text = i.street;
       _land.text = i.landArea > 0 ? fmtNum(i.landArea, digits: 2) : '';
       for (final b in i.boundaries) {
@@ -95,13 +104,16 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   }
 
   bool get _opts => _use?.hasOptions ?? false;
+  String get _districtName => _districtChoice == null
+      ? ''
+      : (_districtChoice == _otherDistrict ? _district.text.trim() : _districtChoice!);
   bool get _shopsGround => (_use?.hasShops ?? false) && !(_opts && _groundParking);
   int get _upper => (intOf(_floors) ?? 0) - 1 + (_opts && _annex ? 1 : 0);
 
   UnitsInput _input() => UnitsInput(
         use: _use,
         city: _city ?? '',
-        district: _district.text.trim(),
+        district: _districtName,
         street: _street.text.trim(),
         landArea: numOf(_land) ?? 0,
         boundaries: [
@@ -138,7 +150,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     return [
       if (u == null) tr('نوع الاستخدام'),
       if (_city == null) tr('المدينة'),
-      if (_district.text.trim().isEmpty) tr('الحي'),
+      if (_districtName.isEmpty) tr('الحي'),
       if (_street.text.trim().isEmpty) tr('الشارع'),
       if (empty(_land)) tr('مساحة الأرض'),
       if (!sidesOk) tr('حدود الأرض: ما يحد كل ضلع وطوله وعرض الشارع'),
@@ -353,13 +365,33 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     decoration: InputDecoration(labelText: tr('المدينة *')),
                     hint: Text(tr('اختر')),
                     items: [for (final c in easternCities) DropdownMenuItem(value: c, child: Text(tr(c)))],
-                    onChanged: (v) => setState(() => _city = v),
+                    onChanged: (v) => setState(() {
+                      if (v != _city) _districtChoice = null;
+                      _city = v;
+                    }),
                   ),
-                  TextField(
-                    controller: _district,
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('district-$_city'),
+                    value: _districtChoice,
+                    isExpanded: true,
+                    menuMaxHeight: 420,
                     decoration: InputDecoration(labelText: tr('الحي *')),
-                    onChanged: (_) => up(),
+                    hint: Text(_city == null ? tr('اختر المدينة أولًا') : tr('اختر')),
+                    items: _city == null
+                        ? const []
+                        : [
+                            for (final d in easternDistricts[_city] ?? const <String>[])
+                              DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: _otherDistrict, child: Text(tr('حي آخر'))),
+                          ],
+                    onChanged: _city == null ? null : (v) => setState(() => _districtChoice = v),
                   ),
+                  if (_districtChoice == _otherDistrict)
+                    TextField(
+                      controller: _district,
+                      decoration: InputDecoration(labelText: tr('اسم الحي *')),
+                      onChanged: (_) => up(),
+                    ),
                   TextField(
                     controller: _street,
                     decoration: InputDecoration(labelText: tr('الشارع *'), helperText: tr('اسم الشارع أو رقمه')),
