@@ -2062,4 +2062,13 @@ const Map<String, String> enStrings = {
   'اختر المدينة أولًا': 'Choose the city first',
   'حي آخر': 'Other district',
   'اسم الحي *': 'District name *',
+  'الاتجاه *': 'Direction *',
+  'شمال': 'North',
+  'شرق': 'East',
+  'جنوب': 'South',
+  'غرب': 'West',
+  'حدود الأرض: اتجاه كل ضلع وما يحده وطوله وعرض الشارع': 'Land boundaries: direction of each side, what borders it, its length and the street width',
+  'نسبة بناء الملحق *': 'Annex building ratio *',
+  'نسبة بناء الملحق': 'Annex building ratio',
+  'نسبة بناء الملحق بين 1% و100%': 'Annex building ratio between 1% and 100%',
 };
