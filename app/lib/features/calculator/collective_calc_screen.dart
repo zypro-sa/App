@@ -190,7 +190,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         : r.governing == null
             ? ''
             : tr('القيد الحاكم: {0}', [tr(r.governing!.labelAr)]);
-    printHtml(calcReportHtml(CalcReport(
+    printReport(calcReportHtml(CalcReport(
       title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة السكن الجماعي'),
       kindLabel: tr('السكن الجماعي للأفراد'),
       headline: tr('{0} فرد', [r.capacity]),
@@ -198,7 +198,6 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       studyNumber: _saved?.number,
       clientName: _saved?.clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
-      ruleSetVersion: lr.rules.version,
       warnings: [
         if (r.partial) tr('نتيجة جزئية: بعض القيود غير معروفة، ولا تُعامل كصفر.'),
         if (!lr.rules.allApproved(r.ruleCodes)) tr('بعض القواعد المستخدمة غير معتمدة.'),
@@ -231,8 +230,6 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         ]),
       ],
       checks: r.checks,
-      rules: lr.rules,
-      ruleCodes: r.ruleCodes,
     )));
   }
 
@@ -443,8 +440,9 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                 ]),
                 const SizedBox(height: 14),
                 ChecksCard(r.checks),
-                const SizedBox(height: 14),
-                SourcesCard(rules, r.ruleCodes, fromServer: lr.fromServer),
+                const SizedBox(height: 10),
+                Text(tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.'),
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ],
             ],
           ),

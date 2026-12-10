@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
@@ -217,87 +216,6 @@ class ChecksCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// القواعد المستخدمة ومصادرها وحالتها.
-class SourcesCard extends StatelessWidget {
-  const SourcesCard(this.rules, this.codes, {super.key, this.fromServer = true});
-  final RuleSet rules;
-  final Iterable<String> codes;
-  final bool fromServer;
-
-  @override
-  Widget build(BuildContext context) {
-    final used = [for (final c in codes) rules.rule(c)];
-    final sources = {for (final r in used) r.sourceCode};
-    return CardBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(tr('القواعد المستخدمة ومصادرها'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-          if (!fromServer)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(tr('تعذّر تحميل القواعد من الخادم؛ استُخدمت القواعد المضمّنة في التطبيق'),
-                  style: TextStyle(fontSize: 13, color: AppColors.waiting)),
-            ),
-          const SizedBox(height: 6),
-          for (final r in used)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${tr(r.labelAr)}: ${_value(r)}'),
-                        Text(r.pages.isEmpty ? tr('رقم الصفحة غير مثبت') : tr('ص {0}', [r.pages]),
-                            style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  RuleStatusPill(r.status),
-                ],
-              ),
-            ),
-          const Divider(height: 20),
-          for (final s in sources)
-            if (ruleSources[s] != null)
-              InkWell(
-                onTap: () => launchUrl(Uri.parse(ruleSources[s]!.url), mode: LaunchMode.externalApplication),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(children: [
-                    Icon(Icons.open_in_new, size: 16, color: AppColors.accentText),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(tr(ruleSources[s]!.titleAr),
-                          style: TextStyle(fontSize: 13, color: AppColors.accentText)),
-                    ),
-                  ]),
-                ),
-              ),
-          const SizedBox(height: 4),
-          Text(tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
-        ],
-      ),
-    );
-  }
-
-  static String _value(Rule r) => switch (r.unit) {
-        'ratio' => '${fmtNum(r.value * 100)}%',
-        'm2' => '${fmtNum(r.value)} ${tr('م²')}',
-        'm' => '${fmtNum(r.value)} ${tr('م')}',
-        'm2/person' => '${fmtNum(r.value)} ${tr('م² للفرد')}',
-        'm2/space' => '${fmtNum(r.value)} ${tr('م² لكل موقف')}',
-        'm2/tree' => '${fmtNum(r.value)} ${tr('م² لكل شجرة')}',
-        'persons/space' => tr('موقف لكل {0} فردًا', [fmtNum(r.value)]),
-        'spaces/unit' => tr('{0} موقف لكل وحدة', [fmtNum(r.value)]),
-        _ => fmtNum(r.value),
-      };
 }
 
 /// يطلب عنوان الدراسة والعميل (اختياري) قبل حفظها.

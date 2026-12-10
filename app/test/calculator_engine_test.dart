@@ -314,7 +314,7 @@ void main() {
     });
   });
 
-  test('تقرير الدراسة يهرّب النصوص ويحوي المراجع', () {
+  test('تقرير الدراسة يهرّب النصوص ولا يعرض المراجع', () {
     final r = calculateUnits(
       UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70),
       rules,
@@ -324,15 +324,18 @@ void main() {
       kindLabel: 'حاسبة الوحدات السكنية',
       headline: '22 وحدة',
       governing: 'المساحة',
-      tables: const [],
+      tables: const [ReportTable('المدخلات', ['البند', 'القيمة'], [['مساحة الأرض', '600 م²']])],
       checks: r.checks,
-      rules: rules,
-      ruleCodes: r.ruleCodes,
       clientName: 'عميل',
     ), now: DateTime(2026, 12, 10));
+    expect(html, startsWith('<!DOCTYPE html>'));
     expect(html, contains('dir="rtl"'));
     expect(html, contains('&lt;اختبار&gt;'));
     expect(html, contains('2026/12/10'));
-    expect(html, contains('momah.gov.sa'));
+    expect(html, contains('600 م²'));
+    expect(html, contains('window.print()'));
+    expect(html, contains('@media print'));
+    expect(html, isNot(contains('momah.gov.sa')));
+    expect(html, endsWith('</html>'));
   });
 }

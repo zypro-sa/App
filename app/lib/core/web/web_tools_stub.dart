@@ -1,6 +1,8 @@
 void download(String name, String text, String mime) {}
 Future<String> share(String title, String text) async => 'failed';
 void printHtml(String html) {}
+
+void printReport(String html) {}
 void fullscreen(bool on) {}
 bool sessionFlag(bool set) => true;
 Future<bool> bioAvailable() async => false;
