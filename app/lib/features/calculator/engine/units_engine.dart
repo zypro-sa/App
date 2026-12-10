@@ -1,17 +1,16 @@
 // حاسبة الوحدات السكنية — دوال نقية بلا واجهة ولا قاعدة بيانات.
-// وثيقة المتطلبات: القسمان 01 و02.
+// نوعان: مبنى سكني، ومبنى سكني تجاري (الأرضي محلات). خيارات: قبو للمواقف، وميزانين للمحلات.
 import 'polygon.dart';
 import 'rules.dart';
 
 enum BuildingKind {
-  apartments('apartments', 'عمارة سكنية'),
-  villa('villa', 'فيلا (فصل الأدوار)');
+  residential('residential', 'مبنى سكني'),
+  mixed('mixed', 'مبنى سكني تجاري');
 
   const BuildingKind(this.db, this.labelAr);
   final String db;
   final String labelAr;
-  static BuildingKind from(String? v) =>
-      BuildingKind.values.firstWhere((k) => k.db == v, orElse: () => BuildingKind.apartments);
+  static BuildingKind from(String? v) => v == 'mixed' ? BuildingKind.mixed : BuildingKind.residential;
 }
 
 enum FloorKind { ground, typical, annex }
@@ -49,6 +48,9 @@ class FloorInput {
       );
 }
 
+/// تقدير مواقف القبو عند عدم إدخال عددها: مساحة الموقف مع الممرات (تقدير تصميمي، ليس اشتراطًا).
+const basementM2PerSpace = 30.0;
+
 class UnitsInput {
   const UnitsInput({
     required this.kind,
@@ -57,47 +59,47 @@ class UnitsInput {
     required this.unitArea,
     this.servicesRatio = 0.15,
     this.availableParking,
-    this.frontage,
-    this.villaAttached = false,
     this.localUnitCap,
     this.landPolygon,
     this.edgeSetbacks,
+    this.basementFloors = 0,
+    this.basementSpaces,
+    this.mezzanine = false,
+    this.mezzanineFireSystem = false,
+    this.shops,
   });
   final BuildingKind kind;
   final double landArea;
   final List<FloorInput> floors;
   final double unitArea; // المساحة الإجمالية لنموذج الوحدة
-  final double servicesRatio; // خصم الخدمات والجدران المشتركة (افتراض المستخدم)
-  final int? availableParking; // null = غير معروف
-  final double? frontage; // للفلل
-  final bool villaAttached;
+  final double servicesRatio; // خصم الخدمات والجدران المشتركة
+  final int? availableParking; // مواقف سطحية/أرضية؛ null = غير معروف
   final int? localUnitCap; // حد عددي محلي معتمد إن وجد
   final List<Pt>? landPolygon; // رؤوس الأرض غير المنتظمة بالمتر
   final List<double>? edgeSetbacks; // ارتداد كل ضلع (الضلع i من الرأس i إلى التالي)
+  final int basementFloors; // 0 = بلا قبو
+  final int? basementSpaces; // مواقف القبو من التصميم؛ null = تقدير
+  final bool mezzanine; // ميزانين فوق المحلات (سكني تجاري)
+  final bool mezzanineFireSystem; // نظام إطفاء آلي وإنذار معتمد يرفع الميزانين إلى النصف
+  final int? shops; // عدد المحلات (موقف لكل محل على الأقل)
 
+  bool get mixed => kind == BuildingKind.mixed;
   bool get hasPolygon => (landPolygon?.length ?? 0) >= 3;
 
   /// مساحة الأرض: من المضلع إن أُدخل، وإلا القيمة المدخلة.
   double get effectiveLand => hasPolygon ? polygonArea(landPolygon!) : landArea;
 
-  /// يبني الأدوار في الحساب السريع من القواعد.
-  static List<FloorInput> quickFloors(BuildingKind kind, RuleSet rules,
-      {int typicalFloors = 3, bool annex = true}) {
-    if (kind == BuildingKind.villa) {
-      return [
-        FloorInput(name: 'الدور الأرضي', kind: FloorKind.ground, ratio: rules.v(RuleCodes.villaGroundRatio)),
-        FloorInput(name: 'الدور الأول', kind: FloorKind.typical, ratio: rules.v(RuleCodes.villaFirstRatio)),
-        if (annex)
-          FloorInput(name: 'الملحق العلوي', kind: FloorKind.annex, ratio: rules.v(RuleCodes.villaAnnexRatio)),
+  /// يبني الأدوار من القواعد: الأرضي (سكني أو محلات)، والمتكرر، والملحق.
+  static List<FloorInput> quickFloors(BuildingKind kind, RuleSet rules, {int typicalFloors = 3, bool annex = true}) => [
+        FloorInput(
+          name: kind == BuildingKind.mixed ? 'الدور الأرضي (محلات)' : 'الدور الأرضي',
+          kind: FloorKind.ground,
+          ratio: rules.v(RuleCodes.bldGroundRatio),
+        ),
+        for (var i = 1; i <= typicalFloors; i++)
+          FloorInput(name: 'الدور المتكرر $i', kind: FloorKind.typical, ratio: rules.v(RuleCodes.bldTypicalRatio)),
+        if (annex) FloorInput(name: 'الملحق العلوي', kind: FloorKind.annex, ratio: rules.v(RuleCodes.bldAnnexRatio)),
       ];
-    }
-    return [
-      FloorInput(name: 'الدور الأرضي', kind: FloorKind.ground, ratio: rules.v(RuleCodes.bldGroundRatio)),
-      for (var i = 1; i <= typicalFloors; i++)
-        FloorInput(name: 'الدور المتكرر $i', kind: FloorKind.typical, ratio: rules.v(RuleCodes.bldTypicalRatio)),
-      if (annex) FloorInput(name: 'الملحق العلوي', kind: FloorKind.annex, ratio: rules.v(RuleCodes.bldAnnexRatio)),
-    ];
-  }
 
   Map<String, dynamic> toJson() => {
         'kind': kind.db,
@@ -106,11 +108,14 @@ class UnitsInput {
         'unit_area': unitArea,
         'services_ratio': servicesRatio,
         'available_parking': availableParking,
-        'frontage': frontage,
-        'villa_attached': villaAttached,
         'local_unit_cap': localUnitCap,
         'land_polygon': landPolygon == null ? null : [for (final p in landPolygon!) p.toJson()],
         'edge_setbacks': edgeSetbacks,
+        'basement_floors': basementFloors,
+        'basement_spaces': basementSpaces,
+        'mezzanine': mezzanine,
+        'mezzanine_fire_system': mezzanineFireSystem,
+        'shops': shops,
       };
 
   factory UnitsInput.fromJson(Map<String, dynamic> m) => UnitsInput(
@@ -122,24 +127,29 @@ class UnitsInput {
         unitArea: (m['unit_area'] as num?)?.toDouble() ?? 0,
         servicesRatio: (m['services_ratio'] as num?)?.toDouble() ?? 0.15,
         availableParking: (m['available_parking'] as num?)?.toInt(),
-        frontage: (m['frontage'] as num?)?.toDouble(),
-        villaAttached: m['villa_attached'] == true,
         localUnitCap: (m['local_unit_cap'] as num?)?.toInt(),
         landPolygon: (m['land_polygon'] as List?)
             ?.map((e) => Pt.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
         edgeSetbacks: (m['edge_setbacks'] as List?)?.map((e) => (e as num).toDouble()).toList(),
+        basementFloors: (m['basement_floors'] as num?)?.toInt() ?? 0,
+        basementSpaces: (m['basement_spaces'] as num?)?.toInt(),
+        mezzanine: m['mezzanine'] == true,
+        mezzanineFireSystem: m['mezzanine_fire_system'] == true,
+        shops: (m['shops'] as num?)?.toInt(),
       );
 }
 
 class FloorResult {
-  const FloorResult(this.input, this.allowedArea, this.netArea, this.units, this.remainder, this.limitedBySetback);
+  const FloorResult(this.input, this.allowedArea, this.netArea, this.units, this.remainder, this.limitedBySetback,
+      {this.commercial = false});
   final FloorInput input;
   final double allowedArea;
   final double netArea;
   final int units;
   final double remainder;
   final bool limitedBySetback;
+  final bool commercial; // أرضي المحلات لا يدخل في عدد الوحدات
 }
 
 enum UnitsLimit { area, parking, local, none }
@@ -159,20 +169,32 @@ class UnitsResult {
     required this.checks,
     required this.ruleCodes,
     required this.errors,
+    this.commercialArea = 0,
+    this.mezzanineArea = 0,
+    this.commercialParking = 0,
+    this.basementSpaces = 0,
+    this.basementEstimated = false,
+    this.parkingAvailable,
   });
   final List<FloorResult> floors;
-  final double grossArea;
+  final double grossArea; // المسطح السكني
   final double netArea;
   final int unitsByArea;
   final int? unitsByParking; // null إن لم تُعرف المواقف المتاحة
   final int units;
   final UnitsLimit limit;
-  final int parkingRequired;
+  final int parkingRequired; // سكني + تجاري للعدد النهائي
   final int? parkingDeficit;
-  final bool estimated; // تقديرية: قواعد غير معتمدة أو شكل الأرض غير محقق
+  final bool estimated;
   final List<CalcCheck> checks;
   final List<String> ruleCodes;
   final List<String> errors;
+  final double commercialArea; // الأرضي التجاري (بدون الميزانين)
+  final double mezzanineArea;
+  final int commercialParking;
+  final int basementSpaces;
+  final bool basementEstimated;
+  final int? parkingAvailable; // سطحي + قبو
 
   bool get ok => errors.isEmpty;
 
@@ -185,6 +207,11 @@ class UnitsResult {
         'limit': limit.name,
         'parking_required': parkingRequired,
         'parking_deficit': parkingDeficit,
+        'parking_available': parkingAvailable,
+        'commercial_area': commercialArea,
+        'mezzanine_area': mezzanineArea,
+        'commercial_parking': commercialParking,
+        'basement_spaces': basementSpaces,
         'estimated': estimated,
         'floors': [
           for (final f in floors)
@@ -202,19 +229,25 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   }
   if (i.unitArea <= 0) errors.add('أدخل مساحة نموذج الوحدة');
   if (i.servicesRatio < 0 || i.servicesRatio >= 1) errors.add('نسبة الخدمات يجب أن تكون بين 0% و99%');
-  if ((i.availableParking ?? 0) < 0) errors.add('عدد المواقف لا يكون سالبًا');
+  if ((i.availableParking ?? 0) < 0 || (i.basementSpaces ?? 0) < 0 || i.basementFloors < 0 || (i.shops ?? 0) < 0) {
+    errors.add('القيم لا تكون سالبة');
+  }
   if (i.floors.isEmpty) errors.add('أضف دورًا واحدًا على الأقل');
   for (final f in i.floors) {
     if (f.ratio < 0 || (f.setbackArea ?? 0) < 0 || (f.directArea ?? 0) < 0) {
       errors.add('قيم الأدوار لا تكون سالبة');
+      break;
     }
   }
-  final villa = i.kind == BuildingKind.villa;
-  final codes = villa
-      ? [RuleCodes.villaGroundRatio, RuleCodes.villaFirstRatio, RuleCodes.villaAnnexRatio,
-         RuleCodes.villaFrontageDetached, RuleCodes.villaFrontageAttached, RuleCodes.villaParkingSmallPlot]
-      : [RuleCodes.bldGroundRatio, RuleCodes.bldTypicalRatio, RuleCodes.bldAnnexRatio, RuleCodes.bldParkingPerUnit];
-  codes.add(RuleCodes.unitMinNet);
+  final codes = <String>[
+    RuleCodes.bldGroundRatio,
+    RuleCodes.bldTypicalRatio,
+    RuleCodes.bldAnnexRatio,
+    RuleCodes.bldParkingPerUnit,
+    RuleCodes.unitMinNet,
+    if (i.mixed) RuleCodes.commM2PerSpace,
+    if (i.mixed && i.mezzanine) i.mezzanineFireSystem ? RuleCodes.mezzanineRatioFire : RuleCodes.mezzanineRatio,
+  ];
 
   if (errors.isNotEmpty) {
     return UnitsResult(
@@ -247,45 +280,45 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
         }
       }
     }
-    final net = allowed * (1 - i.servicesRatio);
+    final commercial = i.mixed && f.kind == FloorKind.ground;
+    final net = commercial ? allowed : allowed * (1 - i.servicesRatio);
     // لا تُجمع بواقي الأدوار
-    final units = villa ? 0 : floorSafe(net / i.unitArea);
-    floors.add(FloorResult(f, allowed, net, units, villa ? net : net - units * i.unitArea, bySetback));
+    final units = commercial ? 0 : floorSafe(net / i.unitArea);
+    floors.add(FloorResult(f, allowed, net, units, commercial ? 0 : net - units * i.unitArea, bySetback,
+        commercial: commercial));
     below = allowed;
   }
-  final gross = floors.fold<double>(0, (s, f) => s + f.allowedArea);
-  final netTotal = floors.fold<double>(0, (s, f) => s + f.netArea);
-  final checks = <CalcCheck>[];
-  final minNet = rules.v(RuleCodes.unitMinNet);
+  final residential = floors.where((f) => !f.commercial);
+  final gross = residential.fold<double>(0, (s, f) => s + f.allowedArea);
+  final netTotal = residential.fold<double>(0, (s, f) => s + f.netArea);
+  final byArea = residential.fold<int>(0, (s, f) => s + f.units);
 
-  int byArea;
-  int parkingRequired;
+  // ٢. المحلات والميزانين: موقف لكل 45 م² تجاري، وموقف لكل محل على الأقل
+  final double commercialArea =
+      i.mixed ? floors.where((f) => f.commercial).fold<double>(0, (s, f) => s + f.allowedArea) : 0.0;
+  final double mezzRatio = i.mixed && i.mezzanine
+      ? rules.v(i.mezzanineFireSystem ? RuleCodes.mezzanineRatioFire : RuleCodes.mezzanineRatio)
+      : 0.0;
+  final mezzArea = commercialArea * mezzRatio;
+  int commercialParking = 0;
+  if (i.mixed) {
+    commercialParking = ceilSafe((commercialArea + mezzArea) / rules.v(RuleCodes.commM2PerSpace));
+    if ((i.shops ?? 0) > commercialParking) commercialParking = i.shops!;
+  }
+
+  // ٣. المواقف المتاحة: سطحية + القبو (العدد المدخل، أو تقدير بكامل مسطح الأرض)
+  final basementEstimated = i.basementFloors > 0 && i.basementSpaces == null;
+  final int basement = i.basementFloors <= 0
+      ? 0
+      : (i.basementSpaces ?? i.basementFloors * floorSafe(land / basementM2PerSpace));
+  final int? available =
+      (i.availableParking == null && i.basementFloors <= 0) ? null : (i.availableParking ?? 0) + basement;
+
+  final perUnit = rules.v(RuleCodes.bldParkingPerUnit);
   int? byParking;
-  if (villa) {
-    // كل دور وحدة مستقلة بشرط الواجهة والموافقة؛ وإلا فيلا واحدة
-    final minFront = rules.v(i.villaAttached ? RuleCodes.villaFrontageAttached : RuleCodes.villaFrontageDetached);
-    final CheckStatus frontStatus;
-    if (i.frontage == null) {
-      frontStatus = CheckStatus.unverified;
-    } else {
-      frontStatus = i.frontage! >= minFront ? CheckStatus.met : CheckStatus.unmet;
-    }
-    checks.add(CalcCheck('واجهة القطعة {0} م على الأقل لفصل الأدوار', frontStatus,
-        args: [minFront.toStringAsFixed(0)],
-        ruleCode: i.villaAttached ? RuleCodes.villaFrontageAttached : RuleCodes.villaFrontageDetached));
-    checks.add(const CalcCheck('موافقة الأمانة أو البلدية ومدخل مستقل لكل وحدة', CheckStatus.unverified));
-    final eligible = floors.where((f) => f.netArea >= minNet).length;
-    byArea = frontStatus == CheckStatus.unmet ? 1 : (eligible == 0 ? 1 : eligible);
-    final small = rules.v(RuleCodes.villaParkingSmallPlot);
-    parkingRequired = byArea > 1 ? byArea : (land <= small ? 1 : 2);
-    byParking = i.availableParking == null
-        ? null
-        : (byArea > 1 ? i.availableParking! : (i.availableParking! >= parkingRequired ? 1 : 0));
-  } else {
-    byArea = floors.fold<int>(0, (s, f) => s + f.units);
-    final perUnit = rules.v(RuleCodes.bldParkingPerUnit);
-    byParking = i.availableParking == null ? null : floorSafe(i.availableParking! / perUnit);
-    parkingRequired = 0; // يُحسب بعد معرفة العدد النهائي
+  if (available != null) {
+    final left = available - commercialParking;
+    byParking = left <= 0 ? 0 : floorSafe(left / perUnit);
   }
 
   var units = byArea;
@@ -298,40 +331,49 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     units = i.localUnitCap!;
     limit = UnitsLimit.local;
   }
-  if (!villa) parkingRequired = ceilSafe(units * rules.v(RuleCodes.bldParkingPerUnit));
-  final requiredForAreaLimit =
-      villa ? parkingRequired : ceilSafe(byArea * rules.v(RuleCodes.bldParkingPerUnit));
-  final deficit = i.availableParking == null
-      ? null
-      : (requiredForAreaLimit - i.availableParking!).clamp(0, 1 << 30).toInt();
+  final parkingRequired = ceilSafe(units * perUnit) + commercialParking;
+  final requiredForArea = ceilSafe(byArea * perUnit) + commercialParking;
+  int? deficit;
+  if (available != null) deficit = requiredForArea - available > 0 ? requiredForArea - available : 0;
 
-  if (!villa) {
-    checks.add(CalcCheck(
+  // ٤. التحقق
+  final minNet = rules.v(RuleCodes.unitMinNet);
+  final checks = <CalcCheck>[
+    CalcCheck(
       'مساحة نموذج الوحدة لا تقل عن مجموع أصغر الفراغات ({0} م² صافي)',
       i.unitArea >= minNet ? CheckStatus.met : CheckStatus.unmet,
       args: [minNet.toStringAsFixed(1)],
       detailAr: 'تضاف الجدران والممرات الداخلية؛ هذا ليس حدًا نظاميًا لمساحة الشقة',
       ruleCode: RuleCodes.unitMinNet,
-    ));
-  }
-  checks.add(CalcCheck(
-    'المواقف المتاحة تكفي العدد حسب المساحة',
-    i.availableParking == null ? CheckStatus.unverified : (deficit == 0 ? CheckStatus.met : CheckStatus.unmet),
-    detailAr: deficit == null || deficit == 0 ? '' : 'العجز {0} موقفًا',
-    detailArgs: [deficit],
-  ));
-  if (i.hasPolygon && polyInset == null) {
-    checks.add(const CalcCheck('الأرض غير محدّبة', CheckStatus.unverified,
-        detailAr: 'لا تُحسب الارتدادات آليًا لهذا الشكل؛ أدخل المساحة داخل الارتدادات لكل دور'));
-  }
-  checks.add(CalcCheck(
-    'الشكل الهندسي والارتدادات',
-    anySetbackKnown ? CheckStatus.met : CheckStatus.unverified,
-    detailAr: anySetbackKnown ? '' : 'لم تُدخل المساحة داخل الارتدادات؛ النتيجة تقديرية',
-  ));
-  checks.add(const CalcCheck('عدد الأدوار والارتفاع حسب المخطط المعتمد', CheckStatus.unverified));
+    ),
+    CalcCheck(
+      'المواقف المتاحة تكفي العدد حسب المساحة',
+      available == null ? CheckStatus.unverified : (deficit == 0 ? CheckStatus.met : CheckStatus.unmet),
+      detailAr: deficit == null || deficit == 0 ? '' : 'العجز {0} موقفًا',
+      detailArgs: [deficit],
+    ),
+    if (basementEstimated)
+      CalcCheck('مواقف القبو تقديرية', CheckStatus.unverified,
+          detailAr: 'حُسبت بـ {0} م² للموقف مع الممرات؛ أدخل العدد من التصميم',
+          detailArgs: [fmtArg(basementM2PerSpace)]),
+    if (i.mixed && i.mezzanine)
+      CalcCheck(
+        i.mezzanineFireSystem ? 'الميزانين نصف مساحة المحلات' : 'الميزانين ثلث مساحة المحلات',
+        i.mezzanineFireSystem ? CheckStatus.unverified : CheckStatus.met,
+        detailAr: i.mezzanineFireSystem ? 'بشرط نظام إطفاء آلي وإنذار صوتي معتمد' : '',
+        ruleCode: i.mezzanineFireSystem ? RuleCodes.mezzanineRatioFire : RuleCodes.mezzanineRatio,
+      ),
+    if (i.hasPolygon && polyInset == null)
+      const CalcCheck('الأرض غير محدّبة', CheckStatus.unverified,
+          detailAr: 'لا تُحسب الارتدادات آليًا لهذا الشكل؛ أدخل المساحة داخل الارتدادات لكل دور'),
+    CalcCheck(
+      'الشكل الهندسي والارتدادات',
+      anySetbackKnown ? CheckStatus.met : CheckStatus.unverified,
+      detailAr: anySetbackKnown ? '' : 'لم تُدخل المساحة داخل الارتدادات؛ النتيجة تقديرية',
+    ),
+    const CalcCheck('عدد الأدوار والارتفاع حسب المخطط المعتمد', CheckStatus.unverified),
+  ];
 
-  final estimated = !anySetbackKnown || !rules.allApproved(codes);
   return UnitsResult(
     floors: floors,
     grossArea: gross,
@@ -342,9 +384,17 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     limit: limit,
     parkingRequired: parkingRequired,
     parkingDeficit: deficit,
-    estimated: estimated,
+    estimated: !anySetbackKnown || basementEstimated || !rules.allApproved(codes),
     checks: checks,
     ruleCodes: codes,
     errors: const [],
+    commercialArea: commercialArea,
+    mezzanineArea: mezzArea,
+    commercialParking: commercialParking,
+    basementSpaces: basement,
+    basementEstimated: basementEstimated,
+    parkingAvailable: available,
   );
 }
+
+String fmtArg(double v) => v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);

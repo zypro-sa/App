@@ -46,13 +46,10 @@ class RuleCodes {
   static const bldTypicalRatio = 'bld.typical_ratio';
   static const bldAnnexRatio = 'bld.annex_ratio';
   static const bldParkingPerUnit = 'bld.parking_per_unit';
-  static const villaGroundRatio = 'villa.ground_ratio';
-  static const villaFirstRatio = 'villa.first_ratio';
-  static const villaAnnexRatio = 'villa.annex_ratio';
-  static const villaFrontageDetached = 'villa.frontage_detached';
-  static const villaFrontageAttached = 'villa.frontage_attached';
-  static const villaParkingSmallPlot = 'villa.parking_small_plot_max';
   static const unitMinNet = 'unit.min_net_area';
+  static const commM2PerSpace = 'comm.m2_per_space';
+  static const mezzanineRatio = 'comm.mezzanine_ratio';
+  static const mezzanineRatioFire = 'comm.mezzanine_ratio_fire';
 
   // السكن الجماعي (الدليل الرسمي، سبتمبر 2025)
   static const chSleepArea = 'ch.sleep_area_per_person';
@@ -91,8 +88,14 @@ const sourceCollective = RuleSource(
   'الشروط الصحية والفنية والسلامة للمساكن الجماعية للأفراد (سبتمبر 2025، أم القرى 1447/2/14هـ)',
   'https://momah.gov.sa/sites/default/files/2025-09/dlyl%20alshrwt%20alshyt%20walfnyt%20walslamt%20v3%2009.01.25.pdf',
 );
+const sourceMezzanine = RuleSource(
+  'momah_commercial_definitions',
+  'تعريف دور الميزانين في الاشتراطات البلدية للأنشطة التجارية (وزارة البلديات والإسكان)',
+  'https://momah.gov.sa/sites/default/files/2024-12/office_rules.pdf',
+);
 const ruleSources = {
   'momah_residential_1446': sourceResidential,
+  'momah_commercial_definitions': sourceMezzanine,
   'momah_collective_2025': sourceCollective,
 };
 
@@ -105,12 +108,9 @@ const defaultRules = <Rule>[
   Rule(RuleCodes.bldTypicalRatio, 0.75, 'ratio', 'نسبة بناء الأدوار المتكررة للعمائر', _r),
   Rule(RuleCodes.bldAnnexRatio, 0.70, 'ratio', 'الملحق العلوي من مساحة الدور أسفله', _r),
   Rule(RuleCodes.bldParkingPerUnit, 1.5, 'spaces/unit', 'مواقف لكل شقة', _r),
-  Rule(RuleCodes.villaGroundRatio, 0.75, 'ratio', 'نسبة بناء الدور الأرضي للفلل', _r),
-  Rule(RuleCodes.villaFirstRatio, 0.75, 'ratio', 'نسبة بناء الدور الأول للفلل', _r),
-  Rule(RuleCodes.villaAnnexRatio, 0.70, 'ratio', 'ملحق الفيلا من مساحة الدور أسفله', _r),
-  Rule(RuleCodes.villaFrontageDetached, 12, 'm', 'أدنى واجهة لفصل أدوار الفيلا المنفصلة', _r),
-  Rule(RuleCodes.villaFrontageAttached, 10, 'm', 'أدنى واجهة لفصل أدوار الفيلا المتصلة', _r),
-  Rule(RuleCodes.villaParkingSmallPlot, 400, 'm2', 'حد الأرض لموقف واحد للفيلا (موقفان فوقه)', _r),
+  Rule(RuleCodes.commM2PerSpace, 45, 'm2/space', 'موقف لكل مساحة تجارية (وموقف لكل محل على الأقل)', _r),
+  Rule(RuleCodes.mezzanineRatio, 1 / 3, 'ratio', 'الميزانين من مساحة الدور الموجود به', 'momah_commercial_definitions'),
+  Rule(RuleCodes.mezzanineRatioFire, 0.5, 'ratio', 'الميزانين مع نظام إطفاء آلي وإنذار معتمد', 'momah_commercial_definitions'),
   Rule(RuleCodes.unitMinNet, 25.5, 'm2', 'مجموع أصغر الفراغات: مجلس + نوم + مطبخ + حمام', _r),
   Rule(RuleCodes.chSleepArea, 4, 'm2/person', 'أدنى مساحة نوم للفرد', _c, pages: '13، 47'),
   Rule(RuleCodes.chMaxPerRoom, 10, 'persons', 'أقصى عدد في غرفة النوم', _c, pages: '13، 47'),

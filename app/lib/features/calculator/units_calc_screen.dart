@@ -24,17 +24,21 @@ class UnitsCalcScreen extends ConsumerStatefulWidget {
 }
 
 class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
-  BuildingKind _kind = BuildingKind.apartments;
+  BuildingKind _kind = BuildingKind.residential;
   bool _annex = false;
-  bool _attached = false;
+  bool _basement = false;
+  bool _mezzanine = false;
+  bool _fireSystem = false;
   bool _detailed = false;
   final _land = TextEditingController();
   final _typical = TextEditingController();
   final _unit = TextEditingController();
   final _services = TextEditingController();
   final _parking = TextEditingController();
-  final _frontage = TextEditingController();
   final _localCap = TextEditingController();
+  final _basementFloors = TextEditingController();
+  final _basementSpaces = TextEditingController();
+  final _shops = TextEditingController();
   final List<TextEditingController> _setbacks = [];
   final List<TextEditingController> _direct = [];
   bool _irregular = false;
@@ -52,9 +56,13 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       _unit.text = fmtNum(i.unitArea);
       _services.text = fmtNum(i.servicesRatio * 100);
       _parking.text = i.availableParking?.toString() ?? '';
-      _frontage.text = i.frontage == null ? '' : fmtNum(i.frontage);
       _localCap.text = i.localUnitCap?.toString() ?? '';
-      _attached = i.villaAttached;
+      _basement = i.basementFloors > 0;
+      _basementFloors.text = i.basementFloors > 0 ? '${i.basementFloors}' : '';
+      _basementSpaces.text = i.basementSpaces?.toString() ?? '';
+      _mezzanine = i.mezzanine;
+      _fireSystem = i.mezzanineFireSystem;
+      _shops.text = i.shops?.toString() ?? '';
       _annex = i.floors.any((f) => f.kind == FloorKind.annex);
       _typical.text = '${i.floors.where((f) => f.kind == FloorKind.typical).length}';
       for (final f in i.floors) {
@@ -76,7 +84,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
 
   @override
   void dispose() {
-    for (final c in [_land, _typical, _unit, _services, _parking, _frontage, _localCap, ..._setbacks, ..._direct]) {
+    for (final c in [_land, _typical, _unit, _services, _parking, _localCap, _basementFloors, _basementSpaces, _shops, ..._setbacks, ..._direct]) {
       c.dispose();
     }
     for (final v in _vertices) {
@@ -110,12 +118,15 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       kind: _kind,
       landArea: numOf(_land) ?? 0,
       floors: floors,
-      unitArea: _kind == BuildingKind.villa ? 1 : (numOf(_unit) ?? 0),
+      unitArea: numOf(_unit) ?? 0,
       servicesRatio: (numOf(_services) ?? _defaultServices) / 100,
       availableParking: intOf(_parking),
-      frontage: numOf(_frontage),
-      villaAttached: _attached,
       localUnitCap: intOf(_localCap),
+      basementFloors: _basement ? (intOf(_basementFloors) ?? 0).clamp(0, 10).toInt() : 0,
+      basementSpaces: _basement ? intOf(_basementSpaces) : null,
+      mezzanine: _kind == BuildingKind.mixed && _mezzanine,
+      mezzanineFireSystem: _kind == BuildingKind.mixed && _mezzanine && _fireSystem,
+      shops: _kind == BuildingKind.mixed ? intOf(_shops) : null,
       landPolygon: _usePolygon ? [for (final v in _vertices) Pt(numOf(v.x) ?? 0, numOf(v.y) ?? 0)] : null,
       edgeSetbacks: _usePolygon ? [for (final v in _vertices) numOf(v.setback) ?? 0] : null,
     );
@@ -128,8 +139,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         if (!_usePolygon && (numOf(_land) ?? 0) <= 0) tr('مساحة الأرض'),
         if (_detailed && _irregular && _vertices.length < 3) tr('ثلاثة رؤوس على الأقل لشكل الأرض'),
         if (_usePolygon && _vertices.any((v) => numOf(v.x) == null || numOf(v.y) == null)) tr('إحداثيات رؤوس الأرض'),
-        if (_kind != BuildingKind.villa && intOf(_typical) == null) tr('عدد الأدوار المتكررة'),
-        if (_kind != BuildingKind.villa && (numOf(_unit) ?? 0) <= 0) tr('مساحة نموذج الوحدة'),
+        if (intOf(_typical) == null) tr('عدد الأدوار المتكررة'),
+        if ((numOf(_unit) ?? 0) <= 0) tr('مساحة نموذج الوحدة'),
+        if (_basement && (intOf(_basementFloors) ?? 0) <= 0) tr('عدد أدوار القبو'),
       ];
 
   bool get _usePolygon => _detailed && _irregular && _vertices.length >= 3;
@@ -161,7 +173,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   }
 
   void _report(UnitsInput input, UnitsResult r, LoadedRules lr) {
-    final villa = input.kind == BuildingKind.villa;
     exportReportPdf(context, CalcReport(
       title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة الوحدات السكنية'),
       kindLabel: tr('حاسبة الوحدات السكنية'),
@@ -171,7 +182,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       clientName: _saved?.clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
       warnings: [
-        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات غير مُدخلة.'),
+        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات أو مواقف القبو غير مُدخلة.'),
         if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
       ],
       tables: [
@@ -179,10 +190,14 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           [tr('نوع المبنى'), tr(input.kind.labelAr)],
           [tr('مساحة الأرض'), '${fmtNum(input.effectiveLand)} ${tr('م²')}'],
           if (input.hasPolygon) [tr('شكل الأرض'), tr('مضلع من {0} رؤوس', [input.landPolygon!.length])],
-          if (!villa) [tr('المساحة الإجمالية لنموذج الوحدة'), '${fmtNum(input.unitArea)} ${tr('م²')}'],
+          [tr('الأدوار المتكررة فوق الأرضي'), '${input.floors.where((f) => f.kind == FloorKind.typical).length}'],
+          [tr('ملحق علوي'), input.floors.any((f) => f.kind == FloorKind.annex) ? tr('نعم') : tr('لا')],
+          [tr('قبو'), input.basementFloors > 0 ? tr('{0} دور', [input.basementFloors]) : tr('لا')],
+          if (input.mixed) [tr('ميزانين'), input.mezzanine ? (input.mezzanineFireSystem ? tr('نصف مساحة المحلات') : tr('ثلث مساحة المحلات')) : tr('لا')],
+          if (input.mixed && input.shops != null) [tr('عدد المحلات'), '${input.shops}'],
+          [tr('المساحة الإجمالية لنموذج الوحدة'), '${fmtNum(input.unitArea)} ${tr('م²')}'],
           [tr('خصم الخدمات والجدران المشتركة'), '${fmtNum(input.servicesRatio * 100)}%'],
-          [tr('المواقف المتاحة'), input.availableParking?.toString() ?? tr('غير معروف')],
-          if (input.frontage != null) [tr('عرض واجهة القطعة'), '${fmtNum(input.frontage)} ${tr('م')}'],
+          [tr('المواقف السطحية'), input.availableParking?.toString() ?? tr('غير معروف')],
           if (input.localUnitCap != null) [tr('حد عددي محلي معتمد'), '${input.localUnitCap}'],
         ]),
         ReportTable(tr('تفصيل الحساب'), [tr('الدور'), tr('المسطح المسموح'), tr('الصافي'), tr('الوحدات'), tr('الباقي')], [
@@ -191,18 +206,22 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               floorName(f.input.name) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
               fmtNum(f.allowedArea),
               fmtNum(f.netArea),
-              villa ? '—' : '${f.units}',
-              villa ? '—' : fmtNum(f.remainder),
+              f.commercial ? tr('محلات') : '${f.units}',
+              f.commercial ? '—' : fmtNum(f.remainder),
             ],
+          if (input.mixed && r.mezzanineArea > 0) [tr('الميزانين'), fmtNum(r.mezzanineArea), '', tr('محلات'), ''],
           [tr('الإجمالي'), fmtNum(r.grossArea), fmtNum(r.netArea), '${r.unitsByArea}', ''],
         ]),
         ReportTable(tr('المطلوب والمتوفر والعجز'), [tr('البند'), tr('المطلوب'), tr('المتوفر'), tr('العجز')], [
           [
             tr('مواقف السيارات'),
             '${r.parkingRequired}',
-            input.availableParking?.toString() ?? tr('غير معروف'),
+            r.parkingAvailable?.toString() ?? tr('غير معروف'),
             r.parkingDeficit?.toString() ?? '—',
           ],
+          if (input.mixed) [tr('منها للمحلات'), '${r.commercialParking}', '', ''],
+          if (r.basementSpaces > 0)
+            [r.basementEstimated ? tr('مواقف القبو (تقدير)') : tr('مواقف القبو'), '', '${r.basementSpaces}', ''],
           [tr('العدد حسب المساحة'), '${r.unitsByArea}', '', ''],
           [tr('العدد حسب المواقف'), r.unitsByParking?.toString() ?? tr('غير معروف'), '', ''],
         ]),
@@ -229,7 +248,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         final rules = lr.rules;
         final input = _input(rules);
         final r = calculateUnits(input, rules);
-        final villa = _kind == BuildingKind.villa;
+        final mixed = _kind == BuildingKind.mixed;
         final missing = _missing();
         final show = missing.isEmpty && r.ok;
         return Scaffold(
@@ -253,7 +272,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               if (show)
                 ResultHero(
                   value: fmtNum(r.units),
-                  unit: villa ? tr('وحدة (دور مستقل)') : tr('وحدة سكنية'),
+                  unit: tr('وحدة سكنية'),
                   subtitle: _limitText(r),
                   badges: [
                     if (r.estimated) Pill(tr('نتيجة تقديرية'), fg: AppColors.waiting, bg: AppColors.waitingSoft),
@@ -289,43 +308,68 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                       else
                         NumField(_land, tr('مساحة الأرض *'), suffix: tr('م²'), hint: tr('من الصك أو الكروكي'),
                             onChanged: () => setState(() {})),
-                      if (villa)
-                        NumField(_frontage, tr('عرض واجهة القطعة'), suffix: tr('م'), hint: tr('لفصل الأدوار'),
-                            onChanged: () => setState(() {})),
                     ]),
-                    if (villa)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(tr('فيلا متصلة أو شبه متصلة')),
-                        value: _attached,
-                        onChanged: (v) => setState(() => _attached = v),
-                      ),
                     StepTitle('3', tr('المبنى')),
-                    if (!villa)
-                      FieldGrid([
-                        NumField(_typical, tr('الأدوار المتكررة فوق الأرضي *'), decimal: false,
-                            hint: tr('حسب المخطط المعتمد'), onChanged: () => setState(() {})),
-                      ]),
+                    FieldGrid([
+                      NumField(_typical, tr('الأدوار المتكررة فوق الأرضي *'), decimal: false,
+                          hint: tr('حسب المخطط المعتمد'), onChanged: () => setState(() {})),
+                    ]),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(tr('ملحق علوي')),
+                      subtitle: Text(tr('70% من مساحة الدور أسفله')),
                       value: _annex,
                       onChanged: (v) => setState(() => _annex = v),
                     ),
-                    StepTitle('4', villa ? tr('المواقف') : tr('الوحدة والمواقف')),
+                    StepTitle('4', tr('الخيارات')),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('قبو')),
+                      subtitle: Text(tr('للمواقف، بكامل مسطح الأرض')),
+                      value: _basement,
+                      onChanged: (v) => setState(() => _basement = v),
+                    ),
+                    if (_basement)
+                      FieldGrid([
+                        NumField(_basementFloors, tr('عدد أدوار القبو *'), decimal: false, onChanged: () => setState(() {})),
+                        NumField(_basementSpaces, tr('مواقف القبو'), decimal: false,
+                            hint: tr('إن تُرك فارغًا: تقدير {0} م² للموقف', [fmtNum(basementM2PerSpace)]),
+                            onChanged: () => setState(() {})),
+                      ]),
+                    if (mixed) ...[
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('ميزانين')),
+                        subtitle: Text(tr('فوق المحلات: ثلث مساحة الدور')),
+                        value: _mezzanine,
+                        onChanged: (v) => setState(() => _mezzanine = v),
+                      ),
+                      if (_mezzanine)
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(tr('نظام إطفاء آلي وإنذار صوتي معتمد')),
+                          subtitle: Text(tr('يسمح بالميزانين حتى نصف مساحة الدور')),
+                          value: _fireSystem,
+                          onChanged: (v) => setState(() => _fireSystem = v ?? false),
+                        ),
+                      FieldGrid([
+                        NumField(_shops, tr('عدد المحلات'), decimal: false, hint: tr('موقف لكل محل على الأقل'),
+                            onChanged: () => setState(() {})),
+                      ]),
+                    ],
+                    StepTitle('5', tr('الوحدة والمواقف')),
                     FieldGrid([
-                      if (!villa)
-                        NumField(_unit, tr('المساحة الإجمالية لنموذج الوحدة *'), suffix: tr('م²'),
-                            hint: tr('مثال: شقة غرفتين'), onChanged: () => setState(() {})),
+                      NumField(_unit, tr('المساحة الإجمالية لنموذج الوحدة *'), suffix: tr('م²'),
+                          hint: tr('مثال: شقة غرفتين'), onChanged: () => setState(() {})),
                       NumField(_services, tr('خصم الخدمات والجدران المشتركة'), suffix: '%',
                           hint: tr('إن تُرك فارغًا: {0}%', [fmtNum(_defaultServices)]), onChanged: () => setState(() {})),
-                      NumField(_parking, tr('المواقف المتاحة'), decimal: false, hint: tr('اختياري'),
+                      NumField(_parking, tr('المواقف السطحية'), decimal: false, hint: tr('خارج القبو، اختياري'),
                           onChanged: () => setState(() {})),
-                      if (!villa)
-                        NumField(_localCap, tr('حد عددي محلي معتمد'), decimal: false, hint: tr('اختياري'),
-                            onChanged: () => setState(() {})),
+                      NumField(_localCap, tr('حد عددي محلي معتمد'), decimal: false, hint: tr('اختياري'),
+                          onChanged: () => setState(() {})),
                     ]),
-                    StepTitle('5', tr('خيارات متقدمة')),
+                    StepTitle('6', tr('خيارات متقدمة')),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(tr('الحساب التفصيلي')),
@@ -368,19 +412,25 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                   for (final f in r.floors)
                     (
                       floorName(f.input.name),
-                      villa
-                          ? tr('{0} م² · صافي {1}', [fmtNum(f.allowedArea), fmtNum(f.netArea)])
-                          : tr('{0} م² · {1} وحدة · باقٍ {2} م²',
-                              [fmtNum(f.allowedArea), f.units, fmtNum(f.remainder)]) +
-                              (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
+                      (f.commercial
+                              ? tr('{0} م² · محلات', [fmtNum(f.allowedArea)])
+                              : tr('{0} م² · {1} وحدة · باقٍ {2} م²',
+                                  [fmtNum(f.allowedArea), f.units, fmtNum(f.remainder)])) +
+                          (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
                     ),
+                  if (r.mezzanineArea > 0) (tr('الميزانين'), tr('{0} م² · محلات', [fmtNum(r.mezzanineArea)])),
                 ]),
                 const SizedBox(height: 14),
                 KeyValueCard(tr('الملخص'), [
-                  (tr('إجمالي المسطحات'), '${fmtNum(r.grossArea)} ${tr('م²')}'),
+                  (tr('المسطح السكني'), '${fmtNum(r.grossArea)} ${tr('م²')}'),
+                  if (mixed) (tr('المسطح التجاري'), '${fmtNum(r.commercialArea + r.mezzanineArea)} ${tr('م²')}'),
                   (tr('الصافي'), '${fmtNum(r.netArea)} ${tr('م²')}'),
                   (tr('العدد حسب المساحة'), fmtNum(r.unitsByArea)),
                   (tr('العدد حسب المواقف'), r.unitsByParking == null ? tr('غير معروف') : fmtNum(r.unitsByParking)),
+                  (tr('المواقف المتاحة'), r.parkingAvailable == null ? tr('غير معروف') : fmtNum(r.parkingAvailable)),
+                  if (r.basementSpaces > 0)
+                    (r.basementEstimated ? tr('منها القبو (تقدير)') : tr('منها القبو'), fmtNum(r.basementSpaces)),
+                  if (mixed) (tr('مواقف المحلات'), fmtNum(r.commercialParking)),
                   (tr('المواقف المطلوبة للعدد النهائي'), fmtNum(r.parkingRequired)),
                   if (r.parkingDeficit != null) (tr('العجز للوصول لعدد المساحة'), fmtNum(r.parkingDeficit)),
                 ]),

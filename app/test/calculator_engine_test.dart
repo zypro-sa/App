@@ -24,7 +24,7 @@ void main() {
   group('الوحدات السكنية', () {
     test('اختبار 01: 2055 م²، 22 وحدة قبل المواقف، 13 وحدة عند 20 موقفًا', () {
       final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70),
+        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70),
         rules,
       );
       expect(r.ok, isTrue);
@@ -35,7 +35,7 @@ void main() {
       expect(r.limit, UnitsLimit.area);
 
       final p = calculateUnits(
-        UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
+        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
         rules,
       );
       expect(p.units, 13);
@@ -45,7 +45,7 @@ void main() {
 
     test('بواقي الأدوار لا تُجمع كوحدة إضافية', () {
       final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70),
+        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70),
         rules,
       );
       // مجموع الصافي 1746.75 ÷ 70 = 24.9 لو جُمعت البواقي
@@ -56,7 +56,7 @@ void main() {
     test('اختبار 02: المساحة داخل الارتدادات 300 والنسبة تسمح بـ390 ← 300', () {
       final r = calculateUnits(
         const UnitsInput(
-          kind: BuildingKind.apartments,
+          kind: BuildingKind.residential,
           landArea: 600,
           floors: [FloorInput(name: 'أرضي', kind: FloorKind.ground, ratio: 0.65, setbackArea: 300)],
           unitArea: 70,
@@ -69,7 +69,7 @@ void main() {
 
     test('بدون شكل الأرض تظهر النتيجة تقديرية', () {
       final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70),
+        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70),
         rules,
       );
       expect(r.estimated, isTrue);
@@ -77,27 +77,56 @@ void main() {
 
     test('اختبار 07: القيم السالبة والقسمة على صفر', () {
       final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.apartments, landArea: -1, floors: example01(), unitArea: 0),
+        UnitsInput(kind: BuildingKind.residential, landArea: -1, floors: example01(), unitArea: 0),
         rules,
       );
       expect(r.ok, isFalse);
       expect(r.units, 0);
     });
 
-    test('الفيلا: واجهة أقل من 12 م = وحدة واحدة', () {
-      final floors = UnitsInput.quickFloors(BuildingKind.villa, rules);
-      final narrow = calculateUnits(
-        UnitsInput(kind: BuildingKind.villa, landArea: 400, floors: floors, unitArea: 1, frontage: 11),
+    test('سكني تجاري: الأرضي محلات، والميزانين ثلث، ومواقف المحلات لكل 45 م²', () {
+      final floors = UnitsInput.quickFloors(BuildingKind.mixed, rules, typicalFloors: 3, annex: true);
+      final r = calculateUnits(
+        UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, mezzanine: true, shops: 5),
         rules,
       );
-      expect(narrow.units, 1);
-      expect(narrow.parkingRequired, 1);
-      final wide = calculateUnits(
-        UnitsInput(kind: BuildingKind.villa, landArea: 400, floors: floors, unitArea: 1, frontage: 15),
+      expect(r.ok, isTrue);
+      expect(r.floors.first.commercial, isTrue);
+      expect(r.floors.first.units, 0);
+      expect(r.commercialArea, closeTo(390, 1e-6));
+      expect(r.mezzanineArea, closeTo(130, 1e-6));
+      expect(r.commercialParking, 12); // 520 ÷ 45 = 11.6 ← 12
+      expect(r.unitsByArea, 18); // 5 + 5 + 5 + 3 بلا الأرضي
+      expect(r.parkingRequired, 12 + 27);
+      final fire = calculateUnits(
+        UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, mezzanine: true,
+            mezzanineFireSystem: true, shops: 20),
         rules,
       );
-      expect(wide.units, 3);
-      expect(wide.parkingRequired, 3);
+      expect(fire.mezzanineArea, closeTo(195, 1e-6));
+      expect(fire.commercialParking, 20); // عدد المحلات أكبر
+    });
+
+    test('القبو: تقدير المواقف بكامل مسطح الأرض أو العدد المدخل', () {
+      final floors = UnitsInput.quickFloors(BuildingKind.mixed, rules, typicalFloors: 3, annex: true);
+      final est = calculateUnits(
+        UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, basementFloors: 1),
+        rules,
+      );
+      expect(est.basementSpaces, 20); // 600 ÷ 30
+      expect(est.basementEstimated, isTrue);
+      expect(est.estimated, isTrue);
+      expect(est.commercialParking, 9); // 390 ÷ 45 = 8.7 ← 9
+      expect(est.unitsByParking, 7); // (20 − 9) ÷ 1.5
+      expect(est.units, 7);
+      final given = calculateUnits(
+        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70,
+            basementFloors: 2, basementSpaces: 30, availableParking: 3),
+        rules,
+      );
+      expect(given.parkingAvailable, 33);
+      expect(given.units, 22);
+      expect(given.parkingDeficit, 0);
     });
 
     test('قاعدة غير معتمدة تجعل النتيجة تقديرية', () {
@@ -105,14 +134,14 @@ void main() {
         for (final f in example01())
           FloorInput(name: f.name, kind: f.kind, ratio: f.ratio, setbackArea: 10000),
       ];
-      final input = UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: floors, unitArea: 70);
+      final input = UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: floors, unitArea: 70);
       expect(calculateUnits(input, rules).estimated, isFalse); // القواعد المضمّنة معتمدة
       final draft = RuleSet([for (final x in defaultRules) x.copyWith(status: RuleStatus.underReview)]);
       expect(calculateUnits(input, draft).estimated, isTrue);
     });
 
     test('الإدخال يُحفظ ويُستعاد', () {
-      final i = UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20);
+      final i = UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20);
       final back = UnitsInput.fromJson(i.toJson());
       expect(calculateUnits(back, rules).units, 13);
     });
@@ -290,7 +319,7 @@ void main() {
     test('المضلع يقيّد مسطح الأدوار في المحرك', () {
       final r = calculateUnits(
         UnitsInput(
-          kind: BuildingKind.apartments,
+          kind: BuildingKind.residential,
           landArea: 0,
           landPolygon: rect,
           edgeSetbacks: const [3, 2, 2, 2],
@@ -305,7 +334,7 @@ void main() {
       expect(r.floors[1].limitedBySetback, isTrue);
       expect(r.floors.last.allowedArea, closeTo(280, 1e-6)); // الملحق 70% من 400
       final back = UnitsInput.fromJson(UnitsInput(
-        kind: BuildingKind.apartments, landArea: 0, landPolygon: rect, edgeSetbacks: const [3, 2, 2, 2],
+        kind: BuildingKind.residential, landArea: 0, landPolygon: rect, edgeSetbacks: const [3, 2, 2, 2],
         floors: example01(), unitArea: 70).toJson());
       expect(back.effectiveLand, 600);
       expect(back.edgeSetbacks, [3, 2, 2, 2]);
@@ -317,7 +346,7 @@ void main() {
         pw.Font.ttf(ByteData.sublistView(File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytesSync()));
     final fonts = PdfFonts(font('Regular'), font('Bold'));
     final r = calculateUnits(
-      UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
+      UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
       rules,
     );
     final report = CalcReport(
