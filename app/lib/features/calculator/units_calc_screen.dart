@@ -42,8 +42,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   final _basementFloors = TextEditingController();
   bool _groundParking = false;
   bool _mezzanine = false;
-  bool _fireSystem = false;
   bool _annex = false;
+  final _annexRatio = TextEditingController();
   CalcStudy? _saved;
 
   static const _defaultServices = 15.0;
@@ -66,8 +66,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       _street.text = i.street;
       _land.text = i.landArea > 0 ? fmtNum(i.landArea, digits: 2) : '';
       for (final b in i.boundaries) {
-        _sides.add(_Side(b.kind, b.length > 0 ? fmtNum(b.length, digits: 2) : '',
-            b.streetWidth == null ? '' : fmtNum(b.streetWidth), b.setback == null ? '' : fmtNum(b.setback, digits: 2)));
+        _sides.add(_Side(b.direction, b.kind, b.length > 0 ? fmtNum(b.length, digits: 2) : '',
+            b.streetWidth == null ? '' : fmtNum(b.streetWidth)));
       }
       _ratio.text = i.buildRatio > 0 ? fmtNum(i.buildRatio * 100) : '';
       _floors.text = i.floors > 0 ? '${i.floors}' : '';
@@ -80,12 +80,12 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       _basementFloors.text = i.basementFloors > 0 ? '${i.basementFloors}' : '';
       _groundParking = i.groundParking;
       _mezzanine = i.mezzanine;
-      _fireSystem = i.mezzanineFireSystem;
       _annex = i.annex;
+      _annexRatio.text = i.annexRatio == null ? '' : fmtNum(i.annexRatio! * 100);
       _saved = s;
     }
     while (_sides.length < 4) {
-      _sides.add(_Side(null, '', '', ''));
+      _sides.add(_Side(null, null, '', ''));
     }
   }
 
@@ -93,7 +93,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   void dispose() {
     for (final c in [
       _district, _street, _land, _ratio, _floors, _resUnit, _shopUnit, _officeUnit, _indUnit, _services,
-      _basementFloors,
+      _basementFloors, _annexRatio,
     ]) {
       c.dispose();
     }
@@ -101,6 +101,11 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       s.dispose();
     }
     super.dispose();
+  }
+
+  double? _pct(TextEditingController c) {
+    final v = numOf(c);
+    return v == null ? null : v / 100;
   }
 
   bool get _opts => _use?.hasOptions ?? false;
@@ -122,7 +127,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               kind: s.kind,
               length: numOf(s.length) ?? 0,
               streetWidth: s.kind == BoundaryKind.street ? numOf(s.width) : null,
-              setback: numOf(s.setback),
+              direction: s.direction,
             ),
         ],
         buildRatio: (numOf(_ratio) ?? 0) / 100,
@@ -135,8 +140,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         basementFloors: _opts && _basement ? (intOf(_basementFloors) ?? 0).clamp(0, 10).toInt() : 0,
         groundParking: _opts && _groundParking,
         mezzanine: _shopsGround && _mezzanine,
-        mezzanineFireSystem: _shopsGround && _mezzanine && _fireSystem,
         annex: _opts && _annex,
+        annexRatio: _opts && _annex ? _pct(_annexRatio) : null,
       );
 
   /// الحقول المطلوبة الناقصة قبل إظهار النتيجة.
@@ -144,8 +149,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     final u = _use;
     bool empty(TextEditingController c) => (numOf(c) ?? 0) <= 0;
     final sidesOk = _sides.length >= 3 &&
-        _sides.every((s) => s.kind != null && !empty(s.length) &&
-            (s.kind != BoundaryKind.street || !empty(s.width) || numOf(s.setback) != null));
+        _sides.every((s) => s.direction != null && s.kind != null && !empty(s.length) &&
+            (s.kind != BoundaryKind.street || !empty(s.width)));
     final mixedOffices = u == LandUse.mixed && !empty(_officeUnit);
     return [
       if (u == null) tr('نوع الاستخدام'),
@@ -153,7 +158,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       if (_districtName.isEmpty) tr('الحي'),
       if (_street.text.trim().isEmpty) tr('الشارع'),
       if (empty(_land)) tr('مساحة الأرض'),
-      if (!sidesOk) tr('حدود الأرض: ما يحد كل ضلع وطوله وعرض الشارع'),
+      if (!sidesOk) tr('حدود الأرض: اتجاه كل ضلع وما يحده وطوله وعرض الشارع'),
       if (empty(_ratio)) tr('نسبة البناء'),
       if (empty(_floors)) tr('عدد الأدوار'),
       if (u == LandUse.residential && empty(_resUnit)) tr('مساحة الوحدة السكنية'),
@@ -162,6 +167,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       if (u == LandUse.commercial && _upper > 0 && empty(_officeUnit)) tr('مساحة الوحدة الإدارية'),
       if (u == LandUse.industrial && empty(_indUnit)) tr('مساحة الوحدة الصناعية'),
       if (_opts && _basement && empty(_basementFloors)) tr('عدد أدوار القبو'),
+      if (_opts && _annex && empty(_annexRatio)) tr('نسبة بناء الملحق'),
     ];
   }
 
@@ -197,6 +203,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   }
 
   String _floorName(FloorResult f) => tr(f.name, [f.number]);
+  String _sideName(SetbackResult s) => s.boundary.direction == null
+      ? tr('الضلع {0}', [s.index + 1])
+      : tr(s.boundary.direction!.labelAr);
   String _sideKind(SetbackResult s) => s.boundary.kind == BoundaryKind.street
       ? tr('شارع {0} م', [fmtNum(s.boundary.streetWidth)])
       : tr(s.boundary.kind?.labelAr ?? '');
@@ -246,16 +255,16 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           if (i.hasBasement) [tr('قبو مواقف'), tr('{0} دور', [i.basementFloors])],
           if (i.hasGroundParking) [tr('أرضي مواقف'), tr('نعم')],
           if (i.hasMezzanine)
-            [tr('ميزانين'), i.mezzanineFireSystem ? tr('نصف مساحة المحلات') : tr('ثلث مساحة المحلات')],
-          if (i.hasAnnex) [tr('ملحق علوي'), tr('نعم')],
+            [tr('ميزانين'), tr('ثلث مساحة المحلات')],
+          if (i.hasAnnex) [tr('نسبة بناء الملحق'), '${fmtNum((i.annexRatio ?? 0) * 100)}%'],
         ]),
-        ReportTable(tr('الارتدادات'), [tr('الضلع'), tr('يحده'), tr('الطول'), tr('الارتداد')], [
+        ReportTable(tr('الارتدادات'), [tr('الاتجاه'), tr('يحده'), tr('الطول'), tr('الارتداد')], [
           for (final s in r.setbacks)
             [
-              '${s.index + 1}',
+              _sideName(s),
               _sideKind(s),
               '${fmtNum(s.boundary.length)} ${tr('م')}',
-              '${fmtNum(s.setback)} ${tr('م')}${s.manual ? tr(' (مدخل)') : ''}',
+              '${fmtNum(s.setback)} ${tr('م')}',
             ],
           [tr('شكل الأرض'), _shape(r, i), '', ''],
           [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2'],
@@ -339,9 +348,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 if (r.estimated) Pill(tr('نتيجة تقديرية'), fg: AppColors.waiting, bg: AppColors.waitingSoft),
               ],
             )
-          else if (missing.isNotEmpty)
-            InputsGuide(missing)
-          else
+          else if (missing.isEmpty)
             ErrorsCard(r.errors),
           const SizedBox(height: 14),
           CardBox(
@@ -406,7 +413,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 Row(
                   children: [
                     TextButton.icon(
-                      onPressed: () => setState(() => _sides.add(_Side(null, '', '', ''))),
+                      onPressed: () => setState(() => _sides.add(_Side(null, null, '', ''))),
                       icon: const Icon(Icons.add),
                       label: Text(tr('إضافة ضلع')),
                     ),
@@ -472,14 +479,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                       value: _mezzanine,
                       onChanged: (v) => setState(() => _mezzanine = v),
                     ),
-                    if (_mezzanine)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(tr('نظام إطفاء آلي وإنذار صوتي معتمد')),
-                        value: _fireSystem,
-                        onChanged: (v) => setState(() => _fireSystem = v ?? false),
-                      ),
                   ],
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -487,6 +486,10 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     value: _annex,
                     onChanged: (v) => setState(() => _annex = v),
                   ),
+                  if (_annex)
+                    FieldGrid([
+                      NumField(_annexRatio, tr('نسبة بناء الملحق *'), suffix: '%', onChanged: () => setState(() {})),
+                    ]),
                 ],
               ],
             ),
@@ -511,8 +514,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             KeyValueCard(tr('الارتدادات'), [
               for (final s in r.setbacks)
                 (
-                  tr('الضلع {0} · {1}', [s.index + 1, _sideKind(s)]),
-                  '${fmtNum(s.setback)} ${tr('م')}${s.manual ? tr(' (مدخل)') : ''}',
+                  '${_sideName(s)} · ${_sideKind(s)}',
+                  '${fmtNum(s.setback)} ${tr('م')}',
                 ),
               (tr('المساحة داخل الارتدادات'), '${fmtNum(r.buildableArea)} $m2'),
             ]),
@@ -572,6 +575,14 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: FieldGrid([
+              DropdownButtonFormField<Direction>(
+                value: s.direction,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('الاتجاه *')),
+                hint: Text(tr('اختر')),
+                items: [for (final x in Direction.values) DropdownMenuItem(value: x, child: Text(tr(x.labelAr)))],
+                onChanged: (v) => setState(() => s.direction = v),
+              ),
               DropdownButtonFormField<BoundaryKind>(
                 value: s.kind,
                 isExpanded: true,
@@ -583,7 +594,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               NumField(s.length, tr('الطول *'), suffix: tr('م'), onChanged: up),
               if (s.kind == BoundaryKind.street)
                 NumField(s.width, tr('عرض الشارع *'), suffix: tr('م'), onChanged: up),
-              NumField(s.setback, tr('الارتداد'), suffix: tr('م'), onChanged: up),
             ]),
           ),
         ],
@@ -593,17 +603,15 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
 }
 
 class _Side {
-  _Side(this.kind, String length, String width, String setback)
+  _Side(this.direction, this.kind, String length, String width)
       : length = TextEditingController(text: length),
-        width = TextEditingController(text: width),
-        setback = TextEditingController(text: setback);
+        width = TextEditingController(text: width);
+  Direction? direction;
   BoundaryKind? kind;
   final TextEditingController length;
   final TextEditingController width;
-  final TextEditingController setback;
   void dispose() {
     length.dispose();
     width.dispose();
-    setback.dispose();
   }
 }

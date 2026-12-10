@@ -172,6 +172,21 @@ void main() {
       expect(t.estimated, isTrue);
     });
 
+    test('نسبة الملحق المدخلة والاتجاه يُحفظان', () {
+      final i = UnitsInput(
+        use: LandUse.residential, landArea: 600, buildRatio: 0.6, floors: 2, residentialUnitArea: 70,
+        annex: true, annexRatio: 0.5,
+        boundaries: [
+          for (final b in sides) Boundary(kind: b.kind, length: b.length, streetWidth: b.streetWidth, direction: Direction.north),
+        ],
+      );
+      final r = calculateUnits(i, rules);
+      expect(r.floors.last.area, closeTo(180, 1e-6));
+      final back = UnitsInput.fromJson(i.toJson());
+      expect(back.annexRatio, 0.5);
+      expect(back.boundaries.first.direction, Direction.north);
+    });
+
     test('قاعدة غير معتمدة تجعل النتيجة تقديرية', () {
       expect(calculateUnits(res(), rules).estimated, isFalse);
       final draft = RuleSet([for (final x in defaultRules) x.copyWith(status: RuleStatus.underReview)]);

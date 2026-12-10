@@ -44,6 +44,24 @@ enum BoundaryKind {
   }
 }
 
+/// اتجاه الضلع.
+enum Direction {
+  north('north', 'شمال'),
+  east('east', 'شرق'),
+  south('south', 'جنوب'),
+  west('west', 'غرب');
+
+  const Direction(this.db, this.labelAr);
+  final String db;
+  final String labelAr;
+  static Direction? from(String? v) {
+    for (final d in Direction.values) {
+      if (d.db == v) return d;
+    }
+    return null;
+  }
+}
+
 /// أبرز مدن المنطقة الشرقية.
 const easternCities = [
   'الدمام',
@@ -65,20 +83,23 @@ const easternCities = [
 /// ضلع من حدود الأرض بالترتيب حولها.
 /// [setback] ارتداد يدخله المستخدم حسب نظام البناء للشارع، ويتقدم على الحساب الآلي.
 class Boundary {
-  const Boundary({required this.kind, required this.length, this.streetWidth, this.setback});
+  const Boundary({required this.kind, required this.length, this.direction, this.streetWidth, this.setback});
   final BoundaryKind? kind;
+  final Direction? direction;
   final double length;
   final double? streetWidth;
   final double? setback;
 
   Map<String, dynamic> toJson() => {
         'kind': kind?.db,
+        'direction': direction?.db,
         'length': length,
         'street_width': streetWidth,
         'setback': setback,
       };
   factory Boundary.fromJson(Map<String, dynamic> m) => Boundary(
         kind: BoundaryKind.from(m['kind'] as String?),
+        direction: Direction.from(m['direction'] as String?),
         length: (m['length'] as num?)?.toDouble() ?? 0,
         streetWidth: (m['street_width'] as num?)?.toDouble(),
         setback: (m['setback'] as num?)?.toDouble(),
@@ -108,6 +129,7 @@ class UnitsInput {
     this.mezzanine = false,
     this.mezzanineFireSystem = false,
     this.annex = false,
+    this.annexRatio,
   });
   final LandUse? use;
   final String city;
@@ -127,6 +149,7 @@ class UnitsInput {
   final bool mezzanine;
   final bool mezzanineFireSystem; // نظام إطفاء آلي وإنذار معتمد يرفع الميزانين إلى النصف
   final bool annex;
+  final double? annexRatio; // نسبة بناء الملحق من الدور أسفله؛ null = حسب القواعد
 
   bool get industrial => use == LandUse.industrial;
   bool get _opts => use?.hasOptions ?? false;
@@ -161,6 +184,7 @@ class UnitsInput {
         'mezzanine': mezzanine,
         'mezzanine_fire_system': mezzanineFireSystem,
         'annex': annex,
+        'annex_ratio': annexRatio,
       };
 
   factory UnitsInput.fromJson(Map<String, dynamic> m) {
@@ -203,6 +227,7 @@ class UnitsInput {
       mezzanine: m['mezzanine'] == true,
       mezzanineFireSystem: m['mezzanine_fire_system'] == true,
       annex: m['annex'] == true,
+      annexRatio: d('annex_ratio'),
     );
   }
 }
@@ -400,6 +425,9 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   }
   if (i.buildRatio <= 0 || i.buildRatio > 1) errors.add('نسبة البناء بين 1% و100%');
   if (i.floors <= 0) errors.add('أدخل عدد الأدوار');
+  if (i.hasAnnex && i.annexRatio != null && (i.annexRatio! <= 0 || i.annexRatio! > 1)) {
+    errors.add('نسبة بناء الملحق بين 1% و100%');
+  }
   if (i.servicesRatio < 0 || i.servicesRatio >= 1) errors.add('نسبة الخدمات يجب أن تكون بين 0% و99%');
   if (i.basementFloors < 0) errors.add('القيم لا تكون سالبة');
 
@@ -422,8 +450,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     RuleCodes.sbNeighbor,
     RuleCodes.sbWalkway,
     RuleCodes.sbPark,
-    if (i.hasAnnex) RuleCodes.bldAnnexRatio,
-    if (i.hasAnnex) RuleCodes.bldAnnexCirculation,
+    if (i.hasAnnex && i.annexRatio == null) RuleCodes.bldAnnexRatio,
+    if (i.hasAnnex && i.annexRatio == null) RuleCodes.bldAnnexCirculation,
     if (use?.hasResidential ?? false) RuleCodes.bldParkingPerUnit,
     if (use?.hasResidential ?? false) RuleCodes.unitMinNet,
     if (use?.hasShops ?? false) RuleCodes.commM2PerSpace,
@@ -482,7 +510,7 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     floors.add(floor(n == 1 ? 'الدور الأول' : 'الدور {0}', upperUse(n), floorArea, lim: limited, no: n));
   }
   if (i.hasAnnex) {
-    final ratio = rules.v(RuleCodes.bldAnnexRatio) + rules.v(RuleCodes.bldAnnexCirculation);
+    final ratio = i.annexRatio ?? (rules.v(RuleCodes.bldAnnexRatio) + rules.v(RuleCodes.bldAnnexCirculation));
     // الملحق امتداد لاستخدام الدور الذي تحته
     floors.add(floor('الملحق العلوي', i.floors > 1 ? upperUse(i.floors - 1) : upperUse(i.floors), floorArea * ratio));
   }
