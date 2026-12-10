@@ -176,10 +176,26 @@ enum CheckStatus {
   final String labelAr;
 }
 
+/// بند تحقق. النصوص عربية بمواضع {0}، {1}… تُملأ من [args] و[detailArgs] عند العرض والترجمة.
 class CalcCheck {
-  const CalcCheck(this.labelAr, this.status, {this.detailAr = '', this.ruleCode});
+  const CalcCheck(this.labelAr, this.status,
+      {this.detailAr = '', this.ruleCode, this.args = const [], this.detailArgs = const []});
   final String labelAr;
   final CheckStatus status;
   final String detailAr;
   final String? ruleCode;
+  final List<Object?> args;
+  final List<Object?> detailArgs;
+
+  String get label => fillArgs(labelAr, args);
+  String get detail => fillArgs(detailAr, detailArgs);
+}
+
+/// يملأ {0}، {1}… بالقيم (للاختبارات والنص العربي).
+String fillArgs(String s, List<Object?> args) {
+  var out = s;
+  for (var i = 0; i < args.length; i++) {
+    out = out.replaceAll('{$i}', '${args[i] ?? ''}');
+  }
+  return out;
 }

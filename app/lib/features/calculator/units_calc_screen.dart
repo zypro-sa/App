@@ -7,6 +7,7 @@ import '../../core/web/web_tools.dart';
 import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
+import 'calc_text.dart';
 import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
@@ -183,7 +184,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         ReportTable(tr('تفصيل الحساب'), [tr('الدور'), tr('المسطح المسموح'), tr('الصافي'), tr('الوحدات'), tr('الباقي')], [
           for (final f in r.floors)
             [
-              tr(f.input.name) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
+              floorName(f.input.name) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
               fmtNum(f.allowedArea),
               fmtNum(f.netArea),
               villa ? '—' : '${f.units}',
@@ -328,7 +329,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     if (_detailed)
                       for (var k = 0; k < input.floors.length; k++) ...[
                         const SizedBox(height: 8),
-                        Text(tr(input.floors[k].name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(floorName(input.floors[k].name), style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
                         FieldGrid([
                           NumField(_setbacks[k], tr('المساحة داخل الارتدادات'), suffix: tr('م²'),
@@ -345,7 +346,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 KeyValueCard(tr('تفصيل الأدوار'), [
                   for (final f in r.floors)
                     (
-                      tr(f.input.name),
+                      floorName(f.input.name),
                       villa
                           ? tr('{0} م² · صافي {1}', [fmtNum(f.allowedArea), fmtNum(f.netArea)])
                           : tr('{0} م² · {1} وحدة · باقٍ {2} م²',

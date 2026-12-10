@@ -206,7 +206,7 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   if (i.floors.isEmpty) errors.add('أضف دورًا واحدًا على الأقل');
   for (final f in i.floors) {
     if (f.ratio < 0 || (f.setbackArea ?? 0) < 0 || (f.directArea ?? 0) < 0) {
-      errors.add('قيم «${f.name}» لا تكون سالبة');
+      errors.add('قيم الأدوار لا تكون سالبة');
     }
   }
   final villa = i.kind == BuildingKind.villa;
@@ -270,7 +270,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     } else {
       frontStatus = i.frontage! >= minFront ? CheckStatus.met : CheckStatus.unmet;
     }
-    checks.add(CalcCheck('واجهة القطعة ${minFront.toStringAsFixed(0)} م على الأقل لفصل الأدوار', frontStatus,
+    checks.add(CalcCheck('واجهة القطعة {0} م على الأقل لفصل الأدوار', frontStatus,
+        args: [minFront.toStringAsFixed(0)],
         ruleCode: i.villaAttached ? RuleCodes.villaFrontageAttached : RuleCodes.villaFrontageDetached));
     checks.add(const CalcCheck('موافقة الأمانة أو البلدية ومدخل مستقل لكل وحدة', CheckStatus.unverified));
     final eligible = floors.where((f) => f.netArea >= minNet).length;
@@ -306,8 +307,9 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
 
   if (!villa) {
     checks.add(CalcCheck(
-      'مساحة نموذج الوحدة لا تقل عن مجموع أصغر الفراغات (${minNet.toStringAsFixed(1)} م² صافي)',
+      'مساحة نموذج الوحدة لا تقل عن مجموع أصغر الفراغات ({0} م² صافي)',
       i.unitArea >= minNet ? CheckStatus.met : CheckStatus.unmet,
+      args: [minNet.toStringAsFixed(1)],
       detailAr: 'تضاف الجدران والممرات الداخلية؛ هذا ليس حدًا نظاميًا لمساحة الشقة',
       ruleCode: RuleCodes.unitMinNet,
     ));
@@ -315,7 +317,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   checks.add(CalcCheck(
     'المواقف المتاحة تكفي العدد حسب المساحة',
     i.availableParking == null ? CheckStatus.unverified : (deficit == 0 ? CheckStatus.met : CheckStatus.unmet),
-    detailAr: deficit == null || deficit == 0 ? '' : 'العجز $deficit موقفًا',
+    detailAr: deficit == null || deficit == 0 ? '' : 'العجز {0} موقفًا',
+    detailArgs: [deficit],
   ));
   if (i.hasPolygon && polyInset == null) {
     checks.add(const CalcCheck('الأرض غير محدّبة', CheckStatus.unverified,

@@ -7,6 +7,7 @@ import '../../core/web/web_tools.dart';
 import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
+import 'calc_text.dart';
 import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
@@ -222,7 +223,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         ReportTable(tr('المطلوب والمتوفر والعجز'), [tr('البند'), tr('المطلوب'), tr('المتوفر'), tr('العجز')], [
           for (final q in r.requirements)
             [
-              tr(q.labelAr),
+              trReq(q),
               _req(q),
               q.available == null ? tr('غير معروف') : fmtNum(q.available),
               q.deficit == null ? '—' : fmtNum(q.deficit),
@@ -432,7 +433,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                 KeyValueCard(tr('المطلوب مقابل المتوفر'), [
                   for (final q in r.requirements)
                     (
-                      tr(q.labelAr),
+                      trReq(q),
                       [
                         '${fmtNum(q.required)}${q.unit.isEmpty ? '' : ' ${tr(q.unit)}'}',
                         if (q.available != null) tr('متوفر {0}', [fmtNum(q.available)]),

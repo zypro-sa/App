@@ -154,12 +154,17 @@ class CapacityLimit {
 
 /// متطلب واحد: المطلوب مقابل المتوفر.
 class Requirement {
-  const Requirement(this.labelAr, this.required, {this.available, this.unit = '', this.ruleCode});
+  const Requirement(this.labelAr, this.required, {this.available, this.unit = '', this.ruleCode, this.args = const []});
   final String labelAr;
+  final List<Object?> args;
+  String get label => fillArgs(labelAr, args);
   final num required;
   final num? available;
   final String unit;
   final String? ruleCode;
+  @override
+  String toString() => label;
+
   num? get deficit => available == null ? null : (required - available!) > 0 ? required - available! : 0;
 }
 
@@ -340,9 +345,10 @@ CollectiveResult calculateCollective(CollectiveInput i, RuleSet r) {
   reqs.add(Requirement('حافلات ومواقفها', busesReq, available: i.busCapacities?.length,
       ruleCode: RuleCodes.chBusShifts));
   if (!i.catering && i.category != HousingCategory.cabins) {
-    reqs.add(Requirement('مطابخ (${r.v(RuleCodes.chKitchensPerFloor).round()} لكل دور)',
+    reqs.add(Requirement('مطابخ ({0} لكل دور)',
         i.floors * i.buildings * r.v(RuleCodes.chKitchensPerFloor).round(),
-        available: i.kitchens, ruleCode: RuleCodes.chKitchensPerFloor));
+        available: i.kitchens, ruleCode: RuleCodes.chKitchensPerFloor,
+        args: [r.v(RuleCodes.chKitchensPerFloor).round()]));
   }
   if (i.category != HousingCategory.building && i.siteArea != null) {
     final code = i.category == HousingCategory.cabins ? RuleCodes.chOpenCabins : RuleCodes.chOpenCompound;
@@ -355,21 +361,20 @@ CollectiveResult calculateCollective(CollectiveInput i, RuleSet r) {
 
   // ---- قائمة التحقق ----
   final checks = <CalcCheck>[];
-  if (n > cap) {
-    checks.add(CalcCheck('ضمن الحد الأقصى للفئة ($cap فرد)', CheckStatus.unmet, ruleCode: capCode));
-  } else {
-    checks.add(CalcCheck('ضمن الحد الأقصى للفئة ($cap فرد)', CheckStatus.met, ruleCode: capCode));
-  }
+  checks.add(CalcCheck('ضمن الحد الأقصى للفئة ({0} فرد)', n > cap ? CheckStatus.unmet : CheckStatus.met,
+      ruleCode: capCode, args: [cap]));
   final licenseMin = r.v(RuleCodes.chLicenseMin).round();
   checks.add(CalcCheck(
-    n >= licenseMin ? 'يلزم ترخيص تشغيلي (الطاقة $licenseMin فردًا فأكثر)' : 'لا يلزم ترخيص تشغيلي (أقل من $licenseMin فردًا)',
+    n >= licenseMin ? 'يلزم ترخيص تشغيلي (الطاقة {0} فردًا فأكثر)' : 'لا يلزم ترخيص تشغيلي (أقل من {0} فردًا)',
     n >= licenseMin ? CheckStatus.unverified : CheckStatus.notApplicable,
+    args: [licenseMin],
     ruleCode: RuleCodes.chLicenseMin,
   ));
   final chuteAbove = r.v(RuleCodes.chChuteAboveFloors).round();
   checks.add(CalcCheck('مرمى نفايات مفتوح في كل دور',
       i.floors > chuteAbove ? CheckStatus.unverified : CheckStatus.notApplicable,
-      detailAr: i.floors > chuteAbove ? 'مطلوب لأن المبنى أعلى من $chuteAbove أدوار' : '',
+      detailAr: i.floors > chuteAbove ? 'مطلوب لأن المبنى أعلى من {0} أدوار' : '',
+      detailArgs: [chuteAbove],
       ruleCode: RuleCodes.chChuteAboveFloors));
   checks.add(CalcCheck('غرفة إسعافات بممرض',
       n > r.v(RuleCodes.chFirstAidOver) ? CheckStatus.unverified : CheckStatus.notApplicable,
@@ -379,15 +384,15 @@ CollectiveResult calculateCollective(CollectiveInput i, RuleSet r) {
       ruleCode: RuleCodes.chClinicOver));
   if (i.category != HousingCategory.cabins && i.scope == UrbanScope.inside) {
     final minStreet = r.v(RuleCodes.chStreetMin);
-    checks.add(CalcCheck('المدخل على طريق لا يقل عرضه عن ${minStreet.round()} م',
+    checks.add(CalcCheck('المدخل على طريق لا يقل عرضه عن {0} م', args: [minStreet.round()],
         i.streetWidth == null ? CheckStatus.unverified : (i.streetWidth! >= minStreet ? CheckStatus.met : CheckStatus.unmet),
         ruleCode: RuleCodes.chStreetMin));
-    checks.add(CalcCheck('يبعد ${r.v(RuleCodes.chSchoolDistance).round()} م عن المدارس والمستشفيات (السكن المستقل)',
-        CheckStatus.unverified, ruleCode: RuleCodes.chSchoolDistance));
+    checks.add(CalcCheck('يبعد {0} م عن المدارس والمستشفيات (السكن المستقل)', CheckStatus.unverified,
+        ruleCode: RuleCodes.chSchoolDistance, args: [r.v(RuleCodes.chSchoolDistance).round()]));
   }
   if (i.category == HousingCategory.compound && i.scope == UrbanScope.outside && i.independentSite) {
     final minSite = r.v(RuleCodes.chMinSiteOutsideCompound);
-    checks.add(CalcCheck('أرض المجمع المستقل لا تقل عن ${minSite.round()} م²',
+    checks.add(CalcCheck('أرض المجمع المستقل لا تقل عن {0} م²', args: [minSite.round()],
         i.siteArea == null ? CheckStatus.unverified : (i.siteArea! >= minSite ? CheckStatus.met : CheckStatus.unmet),
         ruleCode: RuleCodes.chMinSiteOutsideCompound));
   }
@@ -396,8 +401,8 @@ CollectiveResult calculateCollective(CollectiveInput i, RuleSet r) {
     checks.add(const CalcCheck('مصلى', CheckStatus.unverified));
   }
   if (i.category == HousingCategory.building) {
-    checks.add(CalcCheck('ارتفاع المبنى لا يتجاوز ${r.v(RuleCodes.chMaxHeight).round()} م', CheckStatus.unverified,
-        ruleCode: RuleCodes.chMaxHeight));
+    checks.add(CalcCheck('ارتفاع المبنى لا يتجاوز {0} م', CheckStatus.unverified,
+        ruleCode: RuleCodes.chMaxHeight, args: [r.v(RuleCodes.chMaxHeight).round()]));
   }
   for (final s in const [
     'مشرف سعودي متفرغ مسؤول عن السكن',
@@ -413,8 +418,8 @@ CollectiveResult calculateCollective(CollectiveInput i, RuleSet r) {
   }
   for (final q in reqs) {
     if (q.available != null && (q.deficit ?? 0) > 0) {
-      checks.add(CalcCheck('${q.labelAr}: عجز ${_fmt(q.deficit!)}${q.unit.isEmpty ? '' : ' ${q.unit}'}',
-          CheckStatus.unmet, ruleCode: q.ruleCode));
+      checks.add(CalcCheck('{0}: عجز {1}', CheckStatus.unmet,
+          ruleCode: q.ruleCode, args: [q, '${_fmt(q.deficit!)}${q.unit.isEmpty ? '' : ' ${q.unit}'}']));
     }
   }
 

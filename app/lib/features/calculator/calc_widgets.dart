@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import 'calc_text.dart';
 import 'engine/rules.dart';
 
 /// رقم مقروء: بلا كسور إن كان صحيحًا، وإلا خانة عشرية واحدة.
@@ -201,9 +202,9 @@ class ChecksCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tr(c.labelAr)),
+                        Text(trCheck(c)),
                         if (c.detailAr.isNotEmpty)
-                          Text(tr(c.detailAr), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                          Text(trCheckDetail(c), style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       ],
                     ),
                   ),

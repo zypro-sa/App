@@ -1,5 +1,6 @@
 // تقرير الدراسة: صفحة HTML عربية تُفتح للطباعة والحفظ PDF (وثيقة المتطلبات، القسم 06).
 import '../../core/i18n.dart';
+import 'calc_text.dart';
 import 'engine/rules.dart';
 
 class ReportTable {
@@ -101,7 +102,7 @@ String calcReportHtml(CalcReport r, {DateTime? now}) {
   b
     ..write('<h2>${_esc(tr('قائمة التحقق'))}</h2>')
     ..write(_table([tr('البند'), tr('الحالة'), tr('ملاحظة')], [
-      for (final c in r.checks) [tr(c.labelAr), tr(c.status.labelAr), tr(c.detailAr)],
+      for (final c in r.checks) [trCheck(c), tr(c.status.labelAr), trCheckDetail(c)],
     ]));
   final used = [for (final c in r.ruleCodes) r.rules.rule(c)];
   b
