@@ -2093,4 +2093,6 @@ const Map<String, String> enStrings = {
   'مشاركة أو حفظ': 'Share or save',
   'جارٍ تجهيز المعاينة…': 'Preparing preview…',
   'تعذّر عرض المعاينة': 'Could not show the preview',
+  'رقم الأرض': 'Plot number',
+  'أرض رقم {0}': 'Plot {0}',
 };

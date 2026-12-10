@@ -23,7 +23,7 @@ void main() {
     Boundary(kind: neighbor, length: 30),
   ];
   UnitsInput res({double ratio = 0.6, int floors = 4, bool annex = true, int basement = 0}) => UnitsInput(
-        use: LandUse.residential, city: 'الجبيل', district: 'الفناتير', street: 'شارع 12',
+        use: LandUse.residential, city: 'الجبيل', district: 'الفيحاء', street: 'شارع 12', plotNumber: '125',
         landArea: 600, boundaries: sides, buildRatio: ratio, floors: floors, residentialUnitArea: 70,
         annex: annex, basementFloors: basement,
       );
@@ -59,7 +59,8 @@ void main() {
       expect(autoSetback(b, rules), 6);
       expect(streetParking(b, 6, rules), 8); // 20 ÷ 2.5
       expect(streetParking(const Boundary(kind: neighbor, length: 20), 6, rules), 0);
-      expect(setbackBasis(b, rules).$1, contains('الحد الأقصى'));
+      expect(setbackBasis(const Boundary(kind: street, length: 20, streetWidth: 40), rules).$1, contains('الحد الأقصى'));
+      expect(setbackBasis(const Boundary(kind: street, length: 20, streetWidth: 10), rules).$1, contains('الحد الأدنى'));
     });
 
     test('نسبة 100% تتقيد بالارتدادات', () {
@@ -207,6 +208,7 @@ void main() {
     test('الإدخال يُحفظ ويُستعاد، والدراسات السابقة تُقرأ', () {
       final back = UnitsInput.fromJson(res(basement: 1).toJson());
       expect(back.city, 'الجبيل');
+      expect(back.plotNumber, '125');
       expect(back.boundaries[0].streetWidth, 20);
       expect(calculateUnits(back, rules).parkingDeficit, 4);
       final old = UnitsInput.fromJson({

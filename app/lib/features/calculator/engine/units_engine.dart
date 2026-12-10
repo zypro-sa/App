@@ -115,6 +115,7 @@ class UnitsInput {
     this.city = '',
     this.district = '',
     this.street = '',
+    this.plotNumber = '',
     required this.landArea,
     this.boundaries = const [],
     required this.buildRatio,
@@ -135,6 +136,7 @@ class UnitsInput {
   final String city;
   final String district;
   final String street;
+  final String plotNumber; // رقم الأرض في المخطط
   final double landArea;
   final List<Boundary> boundaries;
   final double buildRatio; // نسبة البناء القصوى من مساحة الأرض (0–1)
@@ -170,6 +172,7 @@ class UnitsInput {
         'city': city,
         'district': district,
         'street': street,
+        'plot_number': plotNumber,
         'land_area': landArea,
         'boundaries': [for (final b in boundaries) b.toJson()],
         'build_ratio': buildRatio,
@@ -211,6 +214,7 @@ class UnitsInput {
       city: m['city'] as String? ?? '',
       district: m['district'] as String? ?? '',
       street: m['street'] as String? ?? '',
+      plotNumber: m['plot_number'] as String? ?? '',
       landArea: d('land_area') ?? 0,
       boundaries: [
         for (final b in (m['boundaries'] as List? ?? const [])) Boundary.fromJson(Map<String, dynamic>.from(b as Map)),
