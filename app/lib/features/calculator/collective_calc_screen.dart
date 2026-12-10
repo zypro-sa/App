@@ -175,10 +175,18 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
   @override
   Widget build(BuildContext context) {
     final loaded = ref.watch(calcRulesProvider);
-    return AsyncBody<LoadedRules>(
-      value: loaded,
-      onRetry: () => ref.invalidate(calcRulesProvider),
-      builder: (lr) {
+    final lr = loaded.valueOrNull;
+    if (lr == null) {
+      return Scaffold(
+        appBar: sectionAppBar(tr('السكن الجماعي')),
+        body: AsyncBody<LoadedRules>(
+          value: loaded,
+          onRetry: () => ref.invalidate(calcRulesProvider),
+          builder: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
+    {
         final rules = lr.rules;
         final input = _input();
         final r = calculateCollective(input, rules);
@@ -369,7 +377,6 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
             ],
           ),
         );
-      },
-    );
+    }
   }
 }

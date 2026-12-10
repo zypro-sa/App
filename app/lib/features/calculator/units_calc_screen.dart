@@ -122,10 +122,18 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   @override
   Widget build(BuildContext context) {
     final loaded = ref.watch(calcRulesProvider);
-    return AsyncBody<LoadedRules>(
-      value: loaded,
-      onRetry: () => ref.invalidate(calcRulesProvider),
-      builder: (lr) {
+    final lr = loaded.valueOrNull;
+    if (lr == null) {
+      return Scaffold(
+        appBar: sectionAppBar(tr('حاسبة الوحدات السكنية')),
+        body: AsyncBody<LoadedRules>(
+          value: loaded,
+          onRetry: () => ref.invalidate(calcRulesProvider),
+          builder: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
+    {
         final rules = lr.rules;
         final input = _input(rules);
         final r = calculateUnits(input, rules);
@@ -252,8 +260,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             ],
           ),
         );
-      },
-    );
+    }
   }
 
   String _limitText(UnitsResult r) => switch (r.limit) {
