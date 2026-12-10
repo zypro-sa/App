@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ["app/**", ".github/workflows/flutter.yml"]
   push:
-    branches: [main, feat/calc-pdf]
+    branches: [main]
     paths: ["app/**"]
 
 jobs:
@@ -24,8 +24,5 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib || true
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-        env:
-          CALC_PDF_DUMP: /tmp/calc.pdf
-      - run: echo PDFB64START; base64 -w0 /tmp/calc.pdf; echo; echo PDFB64END
       - name: Build web (check it compiles)
         run: flutter build web --release
