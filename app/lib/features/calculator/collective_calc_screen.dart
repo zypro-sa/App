@@ -264,7 +264,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         final missing = _missing();
         final show = missing.isEmpty && r.ok;
         return Scaffold(
-          appBar: sectionAppBar(tr('السكن الجماعي'), subtitle: tr('الطاقة الاستيعابية والمرافق المطلوبة'), actions: [
+          appBar: sectionAppBar(tr('السكن الجماعي'), actions: [
             if (show)
               IconButton(
                 tooltip: tr('تقرير PDF'),
@@ -343,10 +343,10 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                     const SizedBox(height: 14),
                     FieldGrid([
                       if (_target) NumField(_persons, tr('عدد الأفراد المستهدف *'), decimal: false, onChanged: _refresh),
-                      NumField(_floors, tr('عدد الأدوار'), decimal: false, hint: tr('إن تُرك فارغًا: 1'), onChanged: _refresh),
+                      NumField(_floors, tr('عدد الأدوار'), decimal: false, onChanged: _refresh),
                       if (_category == HousingCategory.compound)
-                        NumField(_buildings, tr('عدد المباني'), decimal: false, hint: tr('إن تُرك فارغًا: 1'), onChanged: _refresh),
-                      NumField(_busCap, tr('سعة الحافلة دون السائق'), decimal: false, hint: tr('إن تُرك فارغًا: 50'), onChanged: _refresh),
+                        NumField(_buildings, tr('عدد المباني'), decimal: false, onChanged: _refresh),
+                      NumField(_busCap, tr('سعة الحافلة دون السائق'), decimal: false, onChanged: _refresh),
                       if (!cabins && _scope == UrbanScope.inside)
                         NumField(_street, tr('عرض الطريق المؤدي للمدخل'), suffix: tr('م'), onChanged: _refresh),
                       if (cabins) NumField(_housingArea, tr('إجمالي مساحة السكن'), suffix: tr('م²'), onChanged: _refresh),

@@ -9,6 +9,7 @@ import '../../widgets/forms.dart';
 import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
+import 'engine/districts.dart';
 import 'engine/rules.dart';
 import 'engine/units_engine.dart';
 
@@ -24,6 +25,8 @@ class UnitsCalcScreen extends ConsumerStatefulWidget {
 class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   LandUse? _use;
   String? _city;
+  String? _districtChoice; // اسم من القائمة، أو [_otherDistrict]
+  static const _otherDistrict = '__other__';
   final _district = TextEditingController();
   final _street = TextEditingController();
   final _land = TextEditingController();
@@ -53,7 +56,13 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       final i = UnitsInput.fromJson(s.inputs);
       _use = i.use;
       _city = easternCities.contains(i.city) ? i.city : null;
-      _district.text = i.district;
+      final list = easternDistricts[_city] ?? const <String>[];
+      if (list.contains(i.district)) {
+        _districtChoice = i.district;
+      } else if (i.district.isNotEmpty) {
+        _districtChoice = _otherDistrict;
+        _district.text = i.district;
+      }
       _street.text = i.street;
       _land.text = i.landArea > 0 ? fmtNum(i.landArea, digits: 2) : '';
       for (final b in i.boundaries) {
@@ -95,13 +104,16 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   }
 
   bool get _opts => _use?.hasOptions ?? false;
+  String get _districtName => _districtChoice == null
+      ? ''
+      : (_districtChoice == _otherDistrict ? _district.text.trim() : _districtChoice!);
   bool get _shopsGround => (_use?.hasShops ?? false) && !(_opts && _groundParking);
   int get _upper => (intOf(_floors) ?? 0) - 1 + (_opts && _annex ? 1 : 0);
 
   UnitsInput _input() => UnitsInput(
         use: _use,
         city: _city ?? '',
-        district: _district.text.trim(),
+        district: _districtName,
         street: _street.text.trim(),
         landArea: numOf(_land) ?? 0,
         boundaries: [
@@ -138,7 +150,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     return [
       if (u == null) tr('نوع الاستخدام'),
       if (_city == null) tr('المدينة'),
-      if (_district.text.trim().isEmpty) tr('الحي'),
+      if (_districtName.isEmpty) tr('الحي'),
       if (_street.text.trim().isEmpty) tr('الشارع'),
       if (empty(_land)) tr('مساحة الأرض'),
       if (!sidesOk) tr('حدود الأرض: ما يحد كل ضلع وطوله وعرض الشارع'),
@@ -297,7 +309,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     void up() => setState(() {});
     final m2 = tr('م²');
     return Scaffold(
-      appBar: sectionAppBar(tr('حاسبة الوحدات'), subtitle: tr('الارتدادات والمسطحات والوحدات والمواقف'), actions: [
+      appBar: sectionAppBar(tr('حاسبة الوحدات'), actions: [
         if (show)
           IconButton(
             tooltip: tr('تقرير PDF'),
@@ -353,26 +365,44 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     decoration: InputDecoration(labelText: tr('المدينة *')),
                     hint: Text(tr('اختر')),
                     items: [for (final c in easternCities) DropdownMenuItem(value: c, child: Text(tr(c)))],
-                    onChanged: (v) => setState(() => _city = v),
+                    onChanged: (v) => setState(() {
+                      if (v != _city) _districtChoice = null;
+                      _city = v;
+                    }),
                   ),
-                  TextField(
-                    controller: _district,
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('district-$_city'),
+                    value: _districtChoice,
+                    isExpanded: true,
+                    menuMaxHeight: 420,
                     decoration: InputDecoration(labelText: tr('الحي *')),
-                    onChanged: (_) => up(),
+                    hint: Text(_city == null ? tr('اختر المدينة أولًا') : tr('اختر')),
+                    items: _city == null
+                        ? const []
+                        : [
+                            for (final d in easternDistricts[_city] ?? const <String>[])
+                              DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: _otherDistrict, child: Text(tr('حي آخر'))),
+                          ],
+                    onChanged: _city == null ? null : (v) => setState(() => _districtChoice = v),
                   ),
+                  if (_districtChoice == _otherDistrict)
+                    TextField(
+                      controller: _district,
+                      decoration: InputDecoration(labelText: tr('اسم الحي *')),
+                      onChanged: (_) => up(),
+                    ),
                   TextField(
                     controller: _street,
-                    decoration: InputDecoration(labelText: tr('الشارع *'), helperText: tr('اسم الشارع أو رقمه')),
+                    decoration: InputDecoration(labelText: tr('الشارع *')),
                     onChanged: (_) => up(),
                   ),
-                  NumField(_land, tr('مساحة الأرض *'), suffix: m2, hint: tr('من الصك أو الكروكي'), onChanged: up),
+                  NumField(_land, tr('مساحة الأرض *'), suffix: m2, onChanged: up),
                 ]),
                 const SizedBox(height: 12),
                 Text(tr('الحدود والأطوال *'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(tr('بالترتيب حول الأرض. الارتداد يُحسب آليًا، وعدّله إن اختلف نظام الشارع.'),
-                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 const SizedBox(height: 8),
-                for (var k = 0; k < _sides.length; k++) _sideRow(k, rules),
+                for (var k = 0; k < _sides.length; k++) _sideRow(k),
                 Row(
                   children: [
                     TextButton.icon(
@@ -392,10 +422,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 ),
                 StepTitle('3', tr('نظام البناء')),
                 FieldGrid([
-                  NumField(_ratio, tr('نسبة البناء (الحد الأقصى) *'), suffix: '%',
-                      hint: tr('حسب نظام البناء للشارع، حتى 100%'), onChanged: up),
-                  NumField(_floors, tr('عدد الأدوار *'), decimal: false,
-                      hint: tr('شامل الأرضي، بدون الملحق والقبو'), onChanged: up),
+                  NumField(_ratio, tr('نسبة البناء (الحد الأقصى) *'), suffix: '%', onChanged: up),
+                  NumField(_floors, tr('عدد الأدوار *'), decimal: false, onChanged: up),
                 ]),
                 StepTitle('4', tr('مكونات البناء')),
                 if (u == null)
@@ -406,19 +434,17 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                       NumField(_resUnit, tr('مساحة الوحدة السكنية (الأدنى) *'), suffix: m2, onChanged: up),
                     if (u.hasShops)
                       NumField(_shopUnit, _shopsGround ? tr('مساحة الوحدة التجارية *') : tr('مساحة الوحدة التجارية'),
-                          suffix: m2, hint: tr('محلات الدور الأرضي'), onChanged: up),
+                          suffix: m2, onChanged: up),
                     if (u.hasShops)
                       NumField(
                         _officeUnit,
                         u == LandUse.commercial ? tr('مساحة الوحدة الإدارية *') : tr('مساحة الوحدة الإدارية'),
                         suffix: m2,
-                        hint: u == LandUse.commercial ? tr('الأدوار العلوية مكاتب') : tr('اختياري: يجعل الدور الأول مكاتب'),
                         onChanged: up,
                       ),
                     if (u == LandUse.industrial)
                       NumField(_indUnit, tr('مساحة الوحدة الصناعية *'), suffix: m2, onChanged: up),
                     NumField(_services, tr('الخدمات المشتركة'), suffix: '%',
-                        hint: tr('الدرج والممرات والمصاعد. إن تُرك فارغًا: {0}%', [fmtNum(_defaultServices)]),
                         onChanged: up),
                   ]),
                 if (_opts) ...[
@@ -426,7 +452,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(tr('قبو مواقف')),
-                    subtitle: Text(tr('بكامل مسطح الأرض')),
                     value: _basement,
                     onChanged: (v) => setState(() => _basement = v),
                   ),
@@ -437,7 +462,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(tr('أرضي مواقف')),
-                    subtitle: Text(tr('الدور الأرضي للمواقف بدل الوحدات')),
                     value: _groundParking,
                     onChanged: (v) => setState(() => _groundParking = v),
                   ),
@@ -445,7 +469,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(tr('ميزانين')),
-                      subtitle: Text(tr('فوق المحلات: ثلث مساحة الدور')),
                       value: _mezzanine,
                       onChanged: (v) => setState(() => _mezzanine = v),
                     ),
@@ -454,7 +477,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
                         title: Text(tr('نظام إطفاء آلي وإنذار صوتي معتمد')),
-                        subtitle: Text(tr('يسمح بالميزانين حتى نصف مساحة الدور')),
                         value: _fireSystem,
                         onChanged: (v) => setState(() => _fireSystem = v ?? false),
                       ),
@@ -462,7 +484,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(tr('ملحق علوي')),
-                    subtitle: Text(tr('50% من الدور أسفله + حتى 10% للدرج والمصاعد')),
                     value: _annex,
                     onChanged: (v) => setState(() => _annex = v),
                   ),
@@ -517,12 +538,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     );
   }
 
-  Widget _sideRow(int k, RuleSet rules) {
+  Widget _sideRow(int k) {
     final s = _sides[k];
     void up() => setState(() {});
-    final auto = s.kind == null
-        ? null
-        : autoSetback(Boundary(kind: s.kind, length: 0, streetWidth: numOf(s.width)), rules);
     return Container(
       key: ObjectKey(s),
       margin: const EdgeInsets.only(bottom: 10),
@@ -565,8 +583,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               NumField(s.length, tr('الطول *'), suffix: tr('م'), onChanged: up),
               if (s.kind == BoundaryKind.street)
                 NumField(s.width, tr('عرض الشارع *'), suffix: tr('م'), onChanged: up),
-              NumField(s.setback, tr('الارتداد'), suffix: tr('م'),
-                  hint: auto == null ? null : tr('إن تُرك فارغًا: {0} م', [fmtNum(auto)]), onChanged: up),
+              NumField(s.setback, tr('الارتداد'), suffix: tr('م'), onChanged: up),
             ]),
           ),
         ],
