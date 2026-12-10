@@ -166,7 +166,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       clientName: _saved?.clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
       warnings: [
-        if (r.estimated) tr('نتيجة تقديرية: قواعد غير معتمدة أو شكل الأرض غير محقق.'),
+        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات غير مُدخلة.'),
         if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
       ],
       tables: [

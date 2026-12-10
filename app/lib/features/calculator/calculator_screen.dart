@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/i18n.dart';
-import '../../core/permissions.dart';
-import '../../data/repository.dart' show profileProvider;
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
@@ -29,9 +27,6 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
   Widget build(BuildContext context) {
     final studies = ref.watch(calcStudiesProvider);
     final rules = ref.watch(calcRulesProvider).valueOrNull;
-    final profile = ref.watch(profileProvider).valueOrNull;
-    bool can(String k) => profile?.can(k) ?? false;
-    final manageRules = can(Permissions.calculatorRules) || can(Permissions.calculatorApprove);
     return Scaffold(
       appBar: sectionAppBar(tr('الحاسبة العقارية'), subtitle: tr('دراسات أولية وفق الاشتراطات البلدية')),
       body: RefreshIndicator(
@@ -55,15 +50,6 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
               body: tr('الطاقة الاستيعابية لمبنى قائم، أو المرافق المطلوبة لعدد مستهدف'),
               onTap: () => context.go('/more/calculator/collective'),
             ),
-            if (manageRules) ...[
-              const SizedBox(height: 10),
-              _Entry(
-                icon: Icons.rule_outlined,
-                title: tr('القواعد والمراجع'),
-                body: tr('اقتراح تعديل القواعد واعتمادها وسجل التدقيق'),
-                onTap: () => context.go('/more/calculator/rules'),
-              ),
-            ],
             if (rules != null && !rules.fromServer) ...[
               const SizedBox(height: 10),
               Pill(tr('القواعد من نسخة التطبيق؛ تعذّر تحميلها من الخادم'), fg: AppColors.waiting, bg: AppColors.waitingSoft),

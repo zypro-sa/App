@@ -1838,4 +1838,5 @@ const Map<String, String> enStrings = {
   'x': 'x',
   'y': 'y',
   'طباعة أو حفظ PDF': 'Print or save PDF',
+  'نتيجة تقديرية: المساحة داخل الارتدادات غير مُدخلة.': 'Estimated result: the area within setbacks was not entered.',
 };

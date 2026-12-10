@@ -98,21 +98,20 @@ const ruleSources = {
 
 const _r = 'momah_residential_1446';
 const _c = 'momah_collective_2025';
-const _rev = RuleStatus.underReview;
 
 /// القواعد المضمّنة. تطابق ما يُزرع في جدول calc_rules، وتُستخدم إن تعذّر تحميله.
 const defaultRules = <Rule>[
-  Rule(RuleCodes.bldGroundRatio, 0.65, 'ratio', 'نسبة بناء الدور الأرضي للعمائر', _r, status: _rev),
-  Rule(RuleCodes.bldTypicalRatio, 0.75, 'ratio', 'نسبة بناء الأدوار المتكررة للعمائر', _r, status: _rev),
-  Rule(RuleCodes.bldAnnexRatio, 0.70, 'ratio', 'الملحق العلوي من مساحة الدور أسفله', _r, status: _rev),
-  Rule(RuleCodes.bldParkingPerUnit, 1.5, 'spaces/unit', 'مواقف لكل شقة', _r, status: _rev),
-  Rule(RuleCodes.villaGroundRatio, 0.75, 'ratio', 'نسبة بناء الدور الأرضي للفلل', _r, status: _rev),
-  Rule(RuleCodes.villaFirstRatio, 0.75, 'ratio', 'نسبة بناء الدور الأول للفلل', _r, status: _rev),
-  Rule(RuleCodes.villaAnnexRatio, 0.70, 'ratio', 'ملحق الفيلا من مساحة الدور أسفله', _r, status: _rev),
-  Rule(RuleCodes.villaFrontageDetached, 12, 'm', 'أدنى واجهة لفصل أدوار الفيلا المنفصلة', _r, status: _rev),
-  Rule(RuleCodes.villaFrontageAttached, 10, 'm', 'أدنى واجهة لفصل أدوار الفيلا المتصلة', _r, status: _rev),
-  Rule(RuleCodes.villaParkingSmallPlot, 400, 'm2', 'حد الأرض لموقف واحد للفيلا (موقفان فوقه)', _r, status: _rev),
-  Rule(RuleCodes.unitMinNet, 25.5, 'm2', 'مجموع أصغر الفراغات: مجلس + نوم + مطبخ + حمام', _r, status: _rev),
+  Rule(RuleCodes.bldGroundRatio, 0.65, 'ratio', 'نسبة بناء الدور الأرضي للعمائر', _r),
+  Rule(RuleCodes.bldTypicalRatio, 0.75, 'ratio', 'نسبة بناء الأدوار المتكررة للعمائر', _r),
+  Rule(RuleCodes.bldAnnexRatio, 0.70, 'ratio', 'الملحق العلوي من مساحة الدور أسفله', _r),
+  Rule(RuleCodes.bldParkingPerUnit, 1.5, 'spaces/unit', 'مواقف لكل شقة', _r),
+  Rule(RuleCodes.villaGroundRatio, 0.75, 'ratio', 'نسبة بناء الدور الأرضي للفلل', _r),
+  Rule(RuleCodes.villaFirstRatio, 0.75, 'ratio', 'نسبة بناء الدور الأول للفلل', _r),
+  Rule(RuleCodes.villaAnnexRatio, 0.70, 'ratio', 'ملحق الفيلا من مساحة الدور أسفله', _r),
+  Rule(RuleCodes.villaFrontageDetached, 12, 'm', 'أدنى واجهة لفصل أدوار الفيلا المنفصلة', _r),
+  Rule(RuleCodes.villaFrontageAttached, 10, 'm', 'أدنى واجهة لفصل أدوار الفيلا المتصلة', _r),
+  Rule(RuleCodes.villaParkingSmallPlot, 400, 'm2', 'حد الأرض لموقف واحد للفيلا (موقفان فوقه)', _r),
+  Rule(RuleCodes.unitMinNet, 25.5, 'm2', 'مجموع أصغر الفراغات: مجلس + نوم + مطبخ + حمام', _r),
   Rule(RuleCodes.chSleepArea, 4, 'm2/person', 'أدنى مساحة نوم للفرد', _c, pages: '13، 47'),
   Rule(RuleCodes.chMaxPerRoom, 10, 'persons', 'أقصى عدد في غرفة النوم', _c, pages: '13، 47'),
   Rule(RuleCodes.chPerSanitary, 8, 'persons', 'أفراد لكل مرحاض ومغسلة ومكان استحمام', _c, pages: '13، 47'),
