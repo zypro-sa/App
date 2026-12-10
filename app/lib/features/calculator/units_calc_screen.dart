@@ -317,7 +317,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(tr('ملحق علوي')),
-                      subtitle: Text(tr('70% من مساحة الدور أسفله')),
+                      subtitle: Text(tr('50% من الدور أسفله + حتى 10% للدرج والمصاعد')),
                       value: _annex,
                       onChanged: (v) => setState(() => _annex = v),
                     ),
