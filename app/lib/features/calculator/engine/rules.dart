@@ -45,6 +45,7 @@ class RuleCodes {
   static const bldGroundRatio = 'bld.ground_ratio';
   static const bldTypicalRatio = 'bld.typical_ratio';
   static const bldAnnexRatio = 'bld.annex_ratio';
+  static const bldAnnexCirculation = 'bld.annex_circulation';
   static const bldParkingPerUnit = 'bld.parking_per_unit';
   static const unitMinNet = 'unit.min_net_area';
   static const commM2PerSpace = 'comm.m2_per_space';
@@ -83,6 +84,11 @@ const sourceResidential = RuleSource(
   'اشتراطات إنشاء المباني السكنية (1446هـ، القرار 1/4500943139)',
   'https://momah.gov.sa/sites/default/files/2024-07/ashtratat%20a%27nsha%20almbany%20alsknyt%20almnshwrt%20%60ly%20mwq%60%20alwzart%20.pdf',
 );
+const sourceResidentialPrev = RuleSource(
+  'momah_residential_prev',
+  'اشتراطات المباني السكنية السابقة (العمل بها بتعميم الوزارة الذي أوقف لائحة 1446هـ)',
+  'https://www.okaz.com.sa/news/local/2197229',
+);
 const sourceCollective = RuleSource(
   'momah_collective_2025',
   'الشروط الصحية والفنية والسلامة للمساكن الجماعية للأفراد (سبتمبر 2025، أم القرى 1447/2/14هـ)',
@@ -95,18 +101,21 @@ const sourceMezzanine = RuleSource(
 );
 const ruleSources = {
   'momah_residential_1446': sourceResidential,
+  'momah_residential_prev': sourceResidentialPrev,
   'momah_commercial_definitions': sourceMezzanine,
   'momah_collective_2025': sourceCollective,
 };
 
 const _r = 'momah_residential_1446';
+const _p = 'momah_residential_prev';
 const _c = 'momah_collective_2025';
 
 /// القواعد المضمّنة. تطابق ما يُزرع في جدول calc_rules، وتُستخدم إن تعذّر تحميله.
 const defaultRules = <Rule>[
-  Rule(RuleCodes.bldGroundRatio, 0.65, 'ratio', 'نسبة بناء الدور الأرضي للعمائر', _r),
-  Rule(RuleCodes.bldTypicalRatio, 0.75, 'ratio', 'نسبة بناء الأدوار المتكررة للعمائر', _r),
-  Rule(RuleCodes.bldAnnexRatio, 0.70, 'ratio', 'الملحق العلوي من مساحة الدور أسفله', _r),
+  Rule(RuleCodes.bldGroundRatio, 0.60, 'ratio', 'نسبة بناء الدور الأرضي للعمائر', _p),
+  Rule(RuleCodes.bldTypicalRatio, 0.70, 'ratio', 'نسبة بناء الأدوار المتكررة للعمائر', _p),
+  Rule(RuleCodes.bldAnnexRatio, 0.50, 'ratio', 'الملحق العلوي من مساحة الدور أسفله (دون الدرج والمصاعد)', _p),
+  Rule(RuleCodes.bldAnnexCirculation, 0.10, 'ratio', 'إضافة الدرج والمصاعد للملحق العلوي (حد أقصى)', _p),
   Rule(RuleCodes.bldParkingPerUnit, 1.5, 'spaces/unit', 'مواقف لكل شقة', _r),
   Rule(RuleCodes.commM2PerSpace, 45, 'm2/space', 'موقف لكل مساحة تجارية (وموقف لكل محل على الأقل)', _r),
   Rule(RuleCodes.mezzanineRatio, 1 / 3, 'ratio', 'الميزانين من مساحة الدور الموجود به', 'momah_commercial_definitions'),

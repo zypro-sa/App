@@ -93,18 +93,32 @@ void main() {
       expect(r.ok, isTrue);
       expect(r.floors.first.commercial, isTrue);
       expect(r.floors.first.units, 0);
-      expect(r.commercialArea, closeTo(390, 1e-6));
-      expect(r.mezzanineArea, closeTo(130, 1e-6));
-      expect(r.commercialParking, 12); // 520 ÷ 45 = 11.6 ← 12
+      expect(r.commercialArea, closeTo(360, 1e-6)); // 60%
+      expect(r.mezzanineArea, closeTo(120, 1e-6));
+      expect(r.commercialParking, 11); // 480 ÷ 45 = 10.7 ← 11
       expect(r.unitsByArea, 18); // 5 + 5 + 5 + 3 بلا الأرضي
-      expect(r.parkingRequired, 12 + 27);
+      expect(r.parkingRequired, 11 + 27);
       final fire = calculateUnits(
         UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, mezzanine: true,
             mezzanineFireSystem: true, shops: 20),
         rules,
       );
-      expect(fire.mezzanineArea, closeTo(195, 1e-6));
+      expect(fire.mezzanineArea, closeTo(180, 1e-6));
       expect(fire.commercialParking, 20); // عدد المحلات أكبر
+    });
+
+    test('اللائحة السابقة: أرضي 60% ومتكرر 70% وملحق 50% + 10% للدرج والمصاعد', () {
+      final floors = UnitsInput.quickFloors(BuildingKind.residential, rules, typicalFloors: 2, annex: true);
+      expect(floors.first.ratio, closeTo(0.60, 1e-9));
+      expect(floors[1].ratio, closeTo(0.70, 1e-9));
+      expect(floors.last.ratio, closeTo(0.60, 1e-9));
+      final r = calculateUnits(
+        UnitsInput(kind: BuildingKind.residential, landArea: 1000, floors: floors, unitArea: 100),
+        rules,
+      );
+      expect(r.floors.first.allowedArea, closeTo(600, 1e-6));
+      expect(r.floors[1].allowedArea, closeTo(700, 1e-6));
+      expect(r.floors.last.allowedArea, closeTo(420, 1e-6)); // (50% + 10%) × 700
     });
 
     test('القبو: تقدير المواقف بكامل مسطح الأرض أو العدد المدخل', () {
@@ -116,9 +130,9 @@ void main() {
       expect(est.basementSpaces, 20); // 600 ÷ 30
       expect(est.basementEstimated, isTrue);
       expect(est.estimated, isTrue);
-      expect(est.commercialParking, 9); // 390 ÷ 45 = 8.7 ← 9
-      expect(est.unitsByParking, 7); // (20 − 9) ÷ 1.5
-      expect(est.units, 7);
+      expect(est.commercialParking, 8); // 360 ÷ 45 = 8
+      expect(est.unitsByParking, 8); // (20 − 8) ÷ 1.5
+      expect(est.units, 8);
       final given = calculateUnits(
         UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70,
             basementFloors: 2, basementSpaces: 30, availableParking: 3),

@@ -98,7 +98,13 @@ class UnitsInput {
         ),
         for (var i = 1; i <= typicalFloors; i++)
           FloorInput(name: 'الدور المتكرر $i', kind: FloorKind.typical, ratio: rules.v(RuleCodes.bldTypicalRatio)),
-        if (annex) FloorInput(name: 'الملحق العلوي', kind: FloorKind.annex, ratio: rules.v(RuleCodes.bldAnnexRatio)),
+        // الملحق: النسبة دون الدرج والمصاعد + الإضافة المسموحة للحركة الرأسية
+        if (annex)
+          FloorInput(
+            name: 'الملحق العلوي',
+            kind: FloorKind.annex,
+            ratio: rules.v(RuleCodes.bldAnnexRatio) + rules.v(RuleCodes.bldAnnexCirculation),
+          ),
       ];
 
   Map<String, dynamic> toJson() => {
@@ -243,6 +249,7 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     RuleCodes.bldGroundRatio,
     RuleCodes.bldTypicalRatio,
     RuleCodes.bldAnnexRatio,
+    RuleCodes.bldAnnexCirculation,
     RuleCodes.bldParkingPerUnit,
     RuleCodes.unitMinNet,
     if (i.mixed) RuleCodes.commM2PerSpace,
