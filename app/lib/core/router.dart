@@ -13,6 +13,11 @@ import '../features/daftra/daftra_screen.dart';
 import '../features/auth/lock_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/set_password_screen.dart';
+import '../features/calculator/calculator_repository.dart' show CalcStudy;
+import '../features/calculator/calculator_screen.dart';
+import '../features/calculator/collective_calc_screen.dart';
+import '../features/calculator/rules_screen.dart';
+import '../features/calculator/units_calc_screen.dart';
 import '../features/finance/finance_screen.dart';
 import '../features/notes/notes_screen.dart';
 import '../features/notifications/notification_settings_screen.dart';
@@ -139,6 +144,18 @@ final appRouter = GoRouter(
                 ],
               ),
               GoRoute(path: 'finance', builder: (_, __) => const FinanceScreen()),
+              GoRoute(
+                path: 'calculator',
+                builder: (_, __) => const CalculatorScreen(),
+                routes: [
+                  GoRoute(path: 'rules', builder: (_, __) => const CalcRulesScreen()),
+                  GoRoute(path: 'units', builder: (_, s) => UnitsCalcScreen(study: s.extra is CalcStudy ? s.extra as CalcStudy : null)),
+                  GoRoute(
+                    path: 'collective',
+                    builder: (_, s) => CollectiveCalcScreen(study: s.extra is CalcStudy ? s.extra as CalcStudy : null),
+                  ),
+                ],
+              ),
               GoRoute(path: 'daftra', builder: (_, __) => const DaftraScreen()),
               GoRoute(path: 'account', builder: (_, __) => const AccountScreen()),
               GoRoute(path: 'notifications', builder: (_, __) => const NotificationSettingsScreen()),

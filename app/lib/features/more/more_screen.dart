@@ -29,6 +29,7 @@ class MoreScreen extends ConsumerWidget {
       if (can(Permissions.financeManage)) _Section(tr('المالية'), Icons.receipt_long_outlined, AppColors.urgent, AppColors.urgentSoft, () => context.go('/more/finance')),
       _Section(tr('الملاحظات'), Icons.sticky_note_2_outlined, AppColors.subtle, AppColors.neutralSoft, () => context.go('/more/notes')),
       _Section(can(Permissions.reportsView) ? tr('التقارير') : tr('تقريري'), Icons.bar_chart, AppColors.primary, AppColors.primarySoft, () => context.go('/more/reports')),
+      if (can(Permissions.calculatorView)) _Section(tr('الحاسبة العقارية'), Icons.calculate_outlined, AppColors.primary, AppColors.primarySoft, () => context.go('/more/calculator')),
       if (can(Permissions.marketingView) || can(Permissions.marketingAdd)) _Section(tr('التسويق'), Icons.campaign_outlined, AppColors.done, AppColors.doneSoft, () => context.go('/more/marketing')),
     ];
 

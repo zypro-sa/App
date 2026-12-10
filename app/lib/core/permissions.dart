@@ -107,6 +107,10 @@ class Permissions {
   static const marketingEdit = 'marketing.edit';
   static const marketingApprove = 'marketing.approve';
   static const marketingDelete = 'marketing.delete';
+  static const calculatorView = 'calculator.view';
+  static const calculatorReview = 'calculator.review';
+  static const calculatorRules = 'calculator.rules';
+  static const calculatorApprove = 'calculator.approve';
 
   static const modules = <PermModule>[
     PermModule('requests', 'الطلبات',
@@ -168,6 +172,14 @@ class Permissions {
           PermItem('edit', 'تعديل', 'تعديل منشورات الآخرين والمنشورات المعتمدة'),
           PermItem('approve', 'اعتماد', 'اعتماد المنشورات وتسجيل نشرها وإعادتها للمسودات'),
           PermItem('delete', 'حذف', 'حذف المنشورات'),
+        ]),
+    PermModule('calculator', 'الحاسبة العقارية', groupAr: 'الإدارة',
+        noteAr: 'من يستخدم الحاسبة يرى دراساته دائمًا',
+        items: [
+          PermItem('view', 'استخدام', 'حساب الوحدات والسكن الجماعي وحفظ الدراسات'),
+          PermItem('review', 'مراجعة', 'رؤية دراسات بقية الأعضاء'),
+          PermItem('rules', 'اقتراح القواعد', 'تعديل معاملات القواعد ومصادرها (تعود قيد المراجعة)'),
+          PermItem('approve', 'اعتماد القواعد', 'اعتماد القواعد ونشرها أو إيقافها'),
         ]),
     PermModule('reports', 'التقارير', groupAr: 'الإدارة',
         noteAr: 'التقارير تُحسب تلقائيًا من البيانات، فليس فيها ما يُضاف أو يُحذف',
