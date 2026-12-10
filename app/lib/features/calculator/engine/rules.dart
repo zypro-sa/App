@@ -58,6 +58,10 @@ class RuleCodes {
   static const sbNeighbor = 'sb.neighbor';
   static const sbWalkway = 'sb.walkway';
   static const sbPark = 'sb.park';
+  // أبعاد المواقف (تصميمية) لحساب مواقف الارتداد المقابل للشارع
+  static const parkStallWidth = 'park.stall_width';
+  static const parkStallDepth = 'park.stall_depth';
+  static const parkParallelLength = 'park.parallel_length';
 
   // السكن الجماعي (الدليل الرسمي، سبتمبر 2025)
   static const chSleepArea = 'ch.sleep_area_per_person';
@@ -133,6 +137,9 @@ const defaultRules = <Rule>[
   Rule(RuleCodes.sbNeighbor, 2, 'm', 'الارتداد جهة الجار', _p),
   Rule(RuleCodes.sbWalkway, 2, 'm', 'الارتداد جهة ممر المشاة', _p),
   Rule(RuleCodes.sbPark, 3, 'm', 'الارتداد جهة الحديقة أو الساحة', _p),
+  Rule(RuleCodes.parkStallWidth, 2.5, 'm', 'عرض الموقف العمودي', _p),
+  Rule(RuleCodes.parkStallDepth, 5.5, 'm', 'عمق الموقف العمودي', _p),
+  Rule(RuleCodes.parkParallelLength, 6, 'm', 'طول الموقف الموازي', _p),
   Rule(RuleCodes.unitMinNet, 25.5, 'm2', 'مجموع أصغر الفراغات: مجلس + نوم + مطبخ + حمام', _r),
   Rule(RuleCodes.chSleepArea, 4, 'm2/person', 'أدنى مساحة نوم للفرد', _c, pages: '13، 47'),
   Rule(RuleCodes.chMaxPerRoom, 10, 'persons', 'أقصى عدد في غرفة النوم', _c, pages: '13، 47'),

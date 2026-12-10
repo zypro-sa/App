@@ -29,6 +29,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   static const _otherDistrict = '__other__';
   final _district = TextEditingController();
   final _street = TextEditingController();
+  final _plot = TextEditingController();
   final _land = TextEditingController();
   final List<_Side> _sides = [];
   final _ratio = TextEditingController();
@@ -64,6 +65,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         _district.text = i.district;
       }
       _street.text = i.street;
+      _plot.text = i.plotNumber;
       _land.text = i.landArea > 0 ? fmtNum(i.landArea, digits: 2) : '';
       for (final b in i.boundaries) {
         _sides.add(_Side(b.direction, b.kind, b.length > 0 ? fmtNum(b.length, digits: 2) : '',
@@ -92,7 +94,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   @override
   void dispose() {
     for (final c in [
-      _district, _street, _land, _ratio, _floors, _resUnit, _shopUnit, _officeUnit, _indUnit, _services,
+      _district, _street, _plot, _land, _ratio, _floors, _resUnit, _shopUnit, _officeUnit, _indUnit, _services,
       _basementFloors, _annexRatio,
     ]) {
       c.dispose();
@@ -120,6 +122,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         city: _city ?? '',
         district: _districtName,
         street: _street.text.trim(),
+        plotNumber: _plot.text.trim(),
         landArea: numOf(_land) ?? 0,
         boundaries: [
           for (final s in _sides)
@@ -174,6 +177,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   String _title(UnitsInput i) => [
         tr(i.use?.labelAr ?? ''),
         if (i.district.isNotEmpty) i.district,
+        if (i.plotNumber.isNotEmpty) tr('أرض رقم {0}', [i.plotNumber]),
         tr('أرض {0} م²', [fmtNum(i.landArea)]),
       ].join(' · ');
 
@@ -203,6 +207,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   }
 
   String _floorName(FloorResult f) => tr(f.name, [f.number]);
+  String _basis(SetbackResult s) => tr(s.basis, s.basisArgs);
   String _sideName(SetbackResult s) => s.boundary.direction == null
       ? tr('الضلع {0}', [s.index + 1])
       : tr(s.boundary.direction!.labelAr);
@@ -244,6 +249,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         ReportTable(tr('المدخلات'), [tr('البند'), tr('القيمة')], [
           [tr('نوع الاستخدام'), tr(i.use!.labelAr)],
           [tr('الموقع'), '${tr(i.city)} · ${i.district} · ${i.street}'],
+          if (i.plotNumber.isNotEmpty) [tr('رقم الأرض'), i.plotNumber],
           [tr('مساحة الأرض'), '${fmtNum(i.landArea)} $m2'],
           [tr('نسبة البناء'), '${fmtNum(i.buildRatio * 100)}%'],
           [tr('عدد الأدوار'), '${i.floors}'],
@@ -258,18 +264,22 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             [tr('ميزانين'), tr('ثلث مساحة المحلات')],
           if (i.hasAnnex) [tr('نسبة بناء الملحق'), '${fmtNum((i.annexRatio ?? 0) * 100)}%'],
         ]),
-        ReportTable(tr('الارتدادات'), [tr('الاتجاه'), tr('يحده'), tr('الطول'), tr('الارتداد')], [
+        ReportTable(tr('الارتدادات النظامية'),
+            [tr('الاتجاه'), tr('يحده'), tr('الطول'), tr('الارتداد'), tr('الأساس'), tr('مواقف')], [
           for (final s in r.setbacks)
             [
               _sideName(s),
               _sideKind(s),
               '${fmtNum(s.boundary.length)} ${tr('م')}',
               '${fmtNum(s.setback)} ${tr('م')}',
+              _basis(s),
+              s.parking > 0 ? '${s.parking}' : '—',
             ],
-          [tr('شكل الأرض'), _shape(r, i), '', ''],
-          [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2'],
+          [tr('شكل الأرض'), _shape(r, i), '', '', '', ''],
+          [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2', '', ''],
         ]),
         ReportTable(tr('مسطحات البناء والوحدات'), [tr('الدور'), tr('الاستخدام'), tr('المسطح'), tr('الوحدات')], [
+          [tr('المسطح حسب نسبة البناء'), '', fmtNum(r.ratioArea), ''],
           for (final f in r.floors)
             [
               _floorName(f) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
@@ -286,6 +296,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             [tr(l.use.labelAr), '${l.units}', l.required?.toString() ?? tr('حسب اشتراطات النشاط')],
           [tr('إجمالي المطلوب'), '', '${r.parkingRequired}'],
           [tr('المتاح (تقدير)'), '', '${r.parkingAvailable}'],
+          if (r.streetSpaces > 0) [tr('منها مواقف الارتداد'), '', '${r.streetSpaces}'],
+          if (r.basementSpaces > 0) [tr('منها القبو'), '', '${r.basementSpaces}'],
+          if (r.groundSpaces > 0) [tr('منها الأرضي'), '', '${r.groundSpaces}'],
           [tr('العجز'), '', '${r.parkingDeficit}'],
           if (r.basementFloorsToCover != null)
             [tr('لتغطية العجز'), '', tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])],
@@ -404,6 +417,11 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     decoration: InputDecoration(labelText: tr('الشارع *')),
                     onChanged: (_) => up(),
                   ),
+                  TextField(
+                    controller: _plot,
+                    decoration: InputDecoration(labelText: tr('رقم الأرض')),
+                    onChanged: (_) => up(),
+                  ),
                   NumField(_land, tr('مساحة الأرض *'), suffix: m2, onChanged: up),
                 ]),
                 const SizedBox(height: 12),
@@ -504,6 +522,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 ),
               (tr('إجمالي المواقف المطلوبة'), fmtNum(r.parkingRequired)),
               (tr('المواقف المتاحة (تقدير)'), fmtNum(r.parkingAvailable)),
+              if (r.streetSpaces > 0) (tr('منها مواقف الارتداد'), fmtNum(r.streetSpaces)),
               if (r.basementSpaces > 0) (tr('منها القبو'), fmtNum(r.basementSpaces)),
               if (r.groundSpaces > 0) (tr('منها الأرضي'), fmtNum(r.groundSpaces)),
               (tr('العجز'), r.parkingDeficit > 0 ? tr('{0} موقف', [r.parkingDeficit]) : tr('لا يوجد')),
@@ -511,16 +530,21 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 (tr('لتغطية العجز'), tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])),
             ]),
             const SizedBox(height: 14),
-            KeyValueCard(tr('الارتدادات'), [
+            KeyValueCard(tr('الارتدادات النظامية'), [
               for (final s in r.setbacks)
                 (
                   '${_sideName(s)} · ${_sideKind(s)}',
-                  '${fmtNum(s.setback)} ${tr('م')}',
+                  [
+                    '${fmtNum(s.setback)} ${tr('م')}',
+                    if (_basis(s).isNotEmpty) _basis(s),
+                    if (s.parking > 0) tr('{0} موقف', [s.parking]),
+                  ].join(' · '),
                 ),
               (tr('المساحة داخل الارتدادات'), '${fmtNum(r.buildableArea)} $m2'),
             ]),
             const SizedBox(height: 14),
             KeyValueCard(tr('مسطحات البناء'), [
+              (tr('المسطح حسب نسبة البناء'), '${fmtNum(r.ratioArea)} $m2'),
               for (final f in r.floors)
                 (
                   _floorName(f),

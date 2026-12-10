@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:printing/printing.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
@@ -331,61 +332,123 @@ class ErrorsCard extends StatelessWidget {
   }
 }
 
-/// ينشئ ملف PDF للتقرير ثم يعرض نافذة صغيرة فيها زر «مشاركة أو حفظ أو طباعة».
-/// الزر يفتح نافذة المشاركة في الجوال (حفظ في الملفات، طباعة، واتساب…) أو ينزّل الملف،
-/// ويبقى المستخدم داخل التطبيق.
+/// ينشئ ملف PDF للتقرير ويعرض معاينة صفحاته داخل التطبيق،
+/// وفيها زر «مشاركة أو حفظ» يفتح نافذة المشاركة في الجوال أو ينزّل الملف.
 Future<void> exportReportPdf(BuildContext context, CalcReport report) async {
-  final String dataUrl;
-  final String name = reportFileName(report);
+  final Uint8List bytes;
   try {
     final fonts = await loadPdfFonts();
-    final bytes = await buildCalcPdf(report, fonts);
-    dataUrl = 'data:application/pdf;base64,${base64Encode(bytes)}';
+    bytes = await buildCalcPdf(report, fonts);
   } catch (e) {
     if (context.mounted) showSnack(context, tr('تعذّر إنشاء ملف PDF'));
     return;
   }
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    backgroundColor: AppColors.surface,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Icon(Icons.picture_as_pdf_outlined, color: AppColors.urgent, size: 32),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => _PdfPreviewPage(bytes: bytes, name: reportFileName(report), title: report.title),
+  ));
+}
+
+class _PdfPreviewPage extends StatefulWidget {
+  const _PdfPreviewPage({required this.bytes, required this.name, required this.title});
+  final Uint8List bytes;
+  final String name;
+  final String title;
+
+  @override
+  State<_PdfPreviewPage> createState() => _PdfPreviewPageState();
+}
+
+class _PdfPreviewPageState extends State<_PdfPreviewPage> {
+  final List<Uint8List> _pages = [];
+  bool _done = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _render();
+  }
+
+  Future<void> _render() async {
+    try {
+      await for (final page in Printing.raster(widget.bytes, dpi: 110)) {
+        final png = await page.toPng();
+        if (!mounted) return;
+        setState(() => _pages.add(png));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+    if (mounted) setState(() => _done = true);
+  }
+
+  Future<void> _share() async {
+    final dataUrl = 'data:application/pdf;base64,${base64Encode(widget.bytes)}';
+    final res = await shareImage(widget.name, dataUrl, widget.title);
+    if (!mounted) return;
+    if (res == 'downloaded') showSnack(context, tr('تم تنزيل الملف'));
+    if (res == 'failed') showSnack(context, tr('تعذّر فتح نافذة المشاركة'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(tr('معاينة التقرير')),
+        leading: IconButton(
+          tooltip: tr('إغلاق'),
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: _pages.isEmpty
+          ? Center(
+              child: _failed
+                  ? Text(tr('تعذّر عرض المعاينة'), style: TextStyle(color: AppColors.muted))
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text(tr('جارٍ تجهيز المعاينة…'), style: TextStyle(color: AppColors.muted)),
+                    ]),
+            )
+          : InteractiveViewer(
+              maxScale: 4,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
                 children: [
-                  Text(tr('التقرير جاهز'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                  Text(name, style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                  for (final p in _pages)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8)],
+                            ),
+                            child: Image.memory(p, fit: BoxFit.contain),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (!_done) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
                 ],
               ),
             ),
-          ]),
-          const SizedBox(height: 16),
-          FilledButton.icon(
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: FilledButton.icon(
             icon: const Icon(Icons.ios_share),
-            label: Text(tr('مشاركة أو حفظ أو طباعة')),
-            onPressed: () async {
-              final res = await shareImage(name, dataUrl, report.title);
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              if (res == 'downloaded' && context.mounted) showSnack(context, tr('تم تنزيل الملف'));
-              if (res == 'failed' && context.mounted) showSnack(context, tr('تعذّر فتح نافذة المشاركة'));
-            },
+            label: Text(tr('مشاركة أو حفظ')),
+            onPressed: _share,
           ),
-          const SizedBox(height: 6),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إغلاق'))),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
