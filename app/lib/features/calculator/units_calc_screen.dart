@@ -6,15 +6,13 @@ import '../../core/theme.dart';
 import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
-import 'calc_text.dart';
 import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
-import 'engine/polygon.dart';
 import 'engine/rules.dart';
 import 'engine/units_engine.dart';
 
-/// حاسبة الوحدات السكنية: عدد الوحدات حسب المساحة والمواقف.
+/// حاسبة الوحدات: الارتدادات ومسطحات البناء وعدد الوحدات والمواقف.
 class UnitsCalcScreen extends ConsumerStatefulWidget {
   const UnitsCalcScreen({super.key, this.study});
   final CalcStudy? study;
@@ -24,26 +22,28 @@ class UnitsCalcScreen extends ConsumerStatefulWidget {
 }
 
 class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
-  BuildingKind _kind = BuildingKind.residential;
-  bool _annex = false;
+  LandUse? _use;
+  String? _city;
+  final _district = TextEditingController();
+  final _street = TextEditingController();
+  final _land = TextEditingController();
+  final List<_Side> _sides = [];
+  final _ratio = TextEditingController();
+  final _floors = TextEditingController();
+  final _resUnit = TextEditingController();
+  final _shopUnit = TextEditingController();
+  final _officeUnit = TextEditingController();
+  final _indUnit = TextEditingController();
+  final _services = TextEditingController();
   bool _basement = false;
+  final _basementFloors = TextEditingController();
+  bool _groundParking = false;
   bool _mezzanine = false;
   bool _fireSystem = false;
-  bool _detailed = false;
-  final _land = TextEditingController();
-  final _typical = TextEditingController();
-  final _unit = TextEditingController();
-  final _services = TextEditingController();
-  final _parking = TextEditingController();
-  final _localCap = TextEditingController();
-  final _basementFloors = TextEditingController();
-  final _basementSpaces = TextEditingController();
-  final _shops = TextEditingController();
-  final List<TextEditingController> _setbacks = [];
-  final List<TextEditingController> _direct = [];
-  bool _irregular = false;
-  final List<_Vertex> _vertices = [];
+  bool _annex = false;
   CalcStudy? _saved;
+
+  static const _defaultServices = 15.0;
 
   @override
   void initState() {
@@ -51,106 +51,118 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     final s = widget.study;
     if (s != null && s.kind == 'units') {
       final i = UnitsInput.fromJson(s.inputs);
-      _kind = i.kind;
-      _land.text = fmtNum(i.landArea);
-      _unit.text = fmtNum(i.unitArea);
+      _use = i.use;
+      _city = easternCities.contains(i.city) ? i.city : null;
+      _district.text = i.district;
+      _street.text = i.street;
+      _land.text = i.landArea > 0 ? fmtNum(i.landArea, digits: 2) : '';
+      for (final b in i.boundaries) {
+        _sides.add(_Side(b.kind, b.length > 0 ? fmtNum(b.length, digits: 2) : '',
+            b.streetWidth == null ? '' : fmtNum(b.streetWidth), b.setback == null ? '' : fmtNum(b.setback, digits: 2)));
+      }
+      _ratio.text = i.buildRatio > 0 ? fmtNum(i.buildRatio * 100) : '';
+      _floors.text = i.floors > 0 ? '${i.floors}' : '';
+      _resUnit.text = i.residentialUnitArea == null ? '' : fmtNum(i.residentialUnitArea);
+      _shopUnit.text = i.shopArea == null ? '' : fmtNum(i.shopArea);
+      _officeUnit.text = i.officeArea == null ? '' : fmtNum(i.officeArea);
+      _indUnit.text = i.industrialUnitArea == null ? '' : fmtNum(i.industrialUnitArea);
       _services.text = fmtNum(i.servicesRatio * 100);
-      _parking.text = i.availableParking?.toString() ?? '';
-      _localCap.text = i.localUnitCap?.toString() ?? '';
       _basement = i.basementFloors > 0;
       _basementFloors.text = i.basementFloors > 0 ? '${i.basementFloors}' : '';
-      _basementSpaces.text = i.basementSpaces?.toString() ?? '';
+      _groundParking = i.groundParking;
       _mezzanine = i.mezzanine;
       _fireSystem = i.mezzanineFireSystem;
-      _shops.text = i.shops?.toString() ?? '';
-      _annex = i.floors.any((f) => f.kind == FloorKind.annex);
-      _typical.text = '${i.floors.where((f) => f.kind == FloorKind.typical).length}';
-      for (final f in i.floors) {
-        _setbacks.add(TextEditingController(text: f.setbackArea == null ? '' : fmtNum(f.setbackArea)));
-        _direct.add(TextEditingController(text: f.directArea == null ? '' : fmtNum(f.directArea)));
-      }
-      _detailed = i.floors.any((f) => f.setbackArea != null || f.directArea != null) || i.hasPolygon;
-      if (i.hasPolygon) {
-        _irregular = true;
-        for (var k = 0; k < i.landPolygon!.length; k++) {
-          final p = i.landPolygon![k];
-          final sb = (i.edgeSetbacks != null && k < i.edgeSetbacks!.length) ? i.edgeSetbacks![k] : null;
-          _vertices.add(_Vertex(fmtNum(p.x, digits: 2), fmtNum(p.y, digits: 2), sb == null ? '' : fmtNum(sb)));
-        }
-      }
+      _annex = i.annex;
       _saved = s;
+    }
+    while (_sides.length < 4) {
+      _sides.add(_Side(null, '', '', ''));
     }
   }
 
   @override
   void dispose() {
-    for (final c in [_land, _typical, _unit, _services, _parking, _localCap, _basementFloors, _basementSpaces, _shops, ..._setbacks, ..._direct]) {
+    for (final c in [
+      _district, _street, _land, _ratio, _floors, _resUnit, _shopUnit, _officeUnit, _indUnit, _services,
+      _basementFloors,
+    ]) {
       c.dispose();
     }
-    for (final v in _vertices) {
-      v.dispose();
+    for (final s in _sides) {
+      s.dispose();
     }
     super.dispose();
   }
 
-  void _sync(int n) {
-    while (_setbacks.length < n) {
-      _setbacks.add(TextEditingController());
-      _direct.add(TextEditingController());
-    }
-  }
+  bool get _opts => _use?.hasOptions ?? false;
+  bool get _shopsGround => (_use?.hasShops ?? false) && !(_opts && _groundParking);
+  int get _upper => (intOf(_floors) ?? 0) - 1 + (_opts && _annex ? 1 : 0);
 
-  UnitsInput _input(RuleSet rules) {
-    final typical = (intOf(_typical) ?? 0).clamp(0, 60).toInt();
-    final base = UnitsInput.quickFloors(_kind, rules, typicalFloors: typical, annex: _annex);
-    _sync(base.length);
-    final floors = [
-      for (var k = 0; k < base.length; k++)
-        FloorInput(
-          name: base[k].name,
-          kind: base[k].kind,
-          ratio: base[k].ratio,
-          setbackArea: _detailed ? numOf(_setbacks[k]) : null,
-          directArea: _detailed ? numOf(_direct[k]) : null,
-        ),
-    ];
-    return UnitsInput(
-      kind: _kind,
-      landArea: numOf(_land) ?? 0,
-      floors: floors,
-      unitArea: numOf(_unit) ?? 0,
-      servicesRatio: (numOf(_services) ?? _defaultServices) / 100,
-      availableParking: intOf(_parking),
-      localUnitCap: intOf(_localCap),
-      basementFloors: _basement ? (intOf(_basementFloors) ?? 0).clamp(0, 10).toInt() : 0,
-      basementSpaces: _basement ? intOf(_basementSpaces) : null,
-      mezzanine: _kind == BuildingKind.mixed && _mezzanine,
-      mezzanineFireSystem: _kind == BuildingKind.mixed && _mezzanine && _fireSystem,
-      shops: _kind == BuildingKind.mixed ? intOf(_shops) : null,
-      landPolygon: _usePolygon ? [for (final v in _vertices) Pt(numOf(v.x) ?? 0, numOf(v.y) ?? 0)] : null,
-      edgeSetbacks: _usePolygon ? [for (final v in _vertices) numOf(v.setback) ?? 0] : null,
-    );
-  }
-
-  static const _defaultServices = 15.0;
+  UnitsInput _input() => UnitsInput(
+        use: _use,
+        city: _city ?? '',
+        district: _district.text.trim(),
+        street: _street.text.trim(),
+        landArea: numOf(_land) ?? 0,
+        boundaries: [
+          for (final s in _sides)
+            Boundary(
+              kind: s.kind,
+              length: numOf(s.length) ?? 0,
+              streetWidth: s.kind == BoundaryKind.street ? numOf(s.width) : null,
+              setback: numOf(s.setback),
+            ),
+        ],
+        buildRatio: (numOf(_ratio) ?? 0) / 100,
+        floors: (intOf(_floors) ?? 0).clamp(0, 60).toInt(),
+        residentialUnitArea: (_use?.hasResidential ?? false) ? numOf(_resUnit) : null,
+        shopArea: (_use?.hasShops ?? false) ? numOf(_shopUnit) : null,
+        officeArea: (_use?.hasShops ?? false) ? numOf(_officeUnit) : null,
+        industrialUnitArea: _use == LandUse.industrial ? numOf(_indUnit) : null,
+        servicesRatio: (numOf(_services) ?? _defaultServices) / 100,
+        basementFloors: _opts && _basement ? (intOf(_basementFloors) ?? 0).clamp(0, 10).toInt() : 0,
+        groundParking: _opts && _groundParking,
+        mezzanine: _shopsGround && _mezzanine,
+        mezzanineFireSystem: _shopsGround && _mezzanine && _fireSystem,
+        annex: _opts && _annex,
+      );
 
   /// الحقول المطلوبة الناقصة قبل إظهار النتيجة.
-  List<String> _missing() => [
-        if (!_usePolygon && (numOf(_land) ?? 0) <= 0) tr('مساحة الأرض'),
-        if (_detailed && _irregular && _vertices.length < 3) tr('ثلاثة رؤوس على الأقل لشكل الأرض'),
-        if (_usePolygon && _vertices.any((v) => numOf(v.x) == null || numOf(v.y) == null)) tr('إحداثيات رؤوس الأرض'),
-        if (intOf(_typical) == null) tr('عدد الأدوار المتكررة'),
-        if ((numOf(_unit) ?? 0) <= 0) tr('مساحة نموذج الوحدة'),
-        if (_basement && (intOf(_basementFloors) ?? 0) <= 0) tr('عدد أدوار القبو'),
-      ];
+  List<String> _missing() {
+    final u = _use;
+    bool empty(TextEditingController c) => (numOf(c) ?? 0) <= 0;
+    final sidesOk = _sides.length >= 3 &&
+        _sides.every((s) => s.kind != null && !empty(s.length) &&
+            (s.kind != BoundaryKind.street || !empty(s.width) || numOf(s.setback) != null));
+    final mixedOffices = u == LandUse.mixed && !empty(_officeUnit);
+    return [
+      if (u == null) tr('نوع الاستخدام'),
+      if (_city == null) tr('المدينة'),
+      if (_district.text.trim().isEmpty) tr('الحي'),
+      if (_street.text.trim().isEmpty) tr('الشارع'),
+      if (empty(_land)) tr('مساحة الأرض'),
+      if (!sidesOk) tr('حدود الأرض: ما يحد كل ضلع وطوله وعرض الشارع'),
+      if (empty(_ratio)) tr('نسبة البناء'),
+      if (empty(_floors)) tr('عدد الأدوار'),
+      if (u == LandUse.residential && empty(_resUnit)) tr('مساحة الوحدة السكنية'),
+      if (u == LandUse.mixed && _upper - (mixedOffices ? 1 : 0) > 0 && empty(_resUnit)) tr('مساحة الوحدة السكنية'),
+      if ((u?.hasShops ?? false) && _shopsGround && empty(_shopUnit)) tr('مساحة الوحدة التجارية'),
+      if (u == LandUse.commercial && _upper > 0 && empty(_officeUnit)) tr('مساحة الوحدة الإدارية'),
+      if (u == LandUse.industrial && empty(_indUnit)) tr('مساحة الوحدة الصناعية'),
+      if (_opts && _basement && empty(_basementFloors)) tr('عدد أدوار القبو'),
+    ];
+  }
 
-  bool get _usePolygon => _detailed && _irregular && _vertices.length >= 3;
+  String _title(UnitsInput i) => [
+        tr(i.use?.labelAr ?? ''),
+        if (i.district.isNotEmpty) i.district,
+        tr('أرض {0} م²', [fmtNum(i.landArea)]),
+      ].join(' · ');
 
   Future<void> _save(UnitsInput input, UnitsResult r, RuleSet rules) async {
     final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
     if (!mounted) return;
-    final res = await askStudySave(
-        context, tr('{0} · أرض {1} م²', [tr(_kind.labelAr), fmtNum(input.effectiveLand)]), clients);
+    final res = await askStudySave(context, _title(input), clients);
     if (res == null || !mounted) return;
     await runAction(
       context,
@@ -172,58 +184,90 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     ref.invalidate(calcStudiesProvider);
   }
 
-  void _report(UnitsInput input, UnitsResult r, LoadedRules lr) {
+  String _floorName(FloorResult f) => tr(f.name, [f.number]);
+  String _sideKind(SetbackResult s) => s.boundary.kind == BoundaryKind.street
+      ? tr('شارع {0} م', [fmtNum(s.boundary.streetWidth)])
+      : tr(s.boundary.kind?.labelAr ?? '');
+  String _shape(UnitsResult r, UnitsInput i) => tr(r.shape, [i.boundaries.length]);
+
+  String _floorUnits(FloorResult f) => f.use == SpaceUse.parking
+      ? tr('{0} موقف (تقدير)', [f.units])
+      : tr('{0} {1}', [f.units, tr(f.use.unitAr)]);
+
+  String _headline(UnitsResult r) => r.residentialUnits > 0
+      ? tr('{0} وحدة سكنية', [r.residentialUnits])
+      : tr('{0} وحدة', [r.totalUnits]);
+
+  String _subtitle(UnitsResult r) {
+    final parts = [for (final l in r.parkingLines) '${tr(l.use.labelAr)} ${l.units}'];
+    final p = tr('المواقف: المطلوب {0} · المتاح {1}', [r.parkingRequired, r.parkingAvailable]);
+    return parts.length > 1 ? '${parts.join(' · ')}\n$p' : p;
+  }
+
+  void _report(UnitsInput i, UnitsResult r, LoadedRules lr) {
+    final m2 = tr('م²');
     exportReportPdf(context, CalcReport(
-      title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة الوحدات السكنية'),
-      kindLabel: tr('حاسبة الوحدات السكنية'),
-      headline: tr('{0} وحدة', [r.units]),
-      governing: _limitText(r),
+      title: _saved?.title.isNotEmpty == true ? _saved!.title : _title(i),
+      kindLabel: tr('حاسبة الوحدات'),
+      headline: _headline(r),
+      governing: _subtitle(r).replaceAll('\n', ' · '),
       studyNumber: _saved?.number,
       clientName: _saved?.clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
       warnings: [
-        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات أو مواقف القبو غير مُدخلة.'),
+        if (r.parkingDeficit > 0) tr('عجز في المواقف: {0} موقفًا.', [r.parkingDeficit]),
+        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات تقريبية لشكل الأرض.'),
         if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
       ],
       tables: [
         ReportTable(tr('المدخلات'), [tr('البند'), tr('القيمة')], [
-          [tr('نوع المبنى'), tr(input.kind.labelAr)],
-          [tr('مساحة الأرض'), '${fmtNum(input.effectiveLand)} ${tr('م²')}'],
-          if (input.hasPolygon) [tr('شكل الأرض'), tr('مضلع من {0} رؤوس', [input.landPolygon!.length])],
-          [tr('الأدوار المتكررة فوق الأرضي'), '${input.floors.where((f) => f.kind == FloorKind.typical).length}'],
-          [tr('ملحق علوي'), input.floors.any((f) => f.kind == FloorKind.annex) ? tr('نعم') : tr('لا')],
-          [tr('قبو'), input.basementFloors > 0 ? tr('{0} دور', [input.basementFloors]) : tr('لا')],
-          if (input.mixed) [tr('ميزانين'), input.mezzanine ? (input.mezzanineFireSystem ? tr('نصف مساحة المحلات') : tr('ثلث مساحة المحلات')) : tr('لا')],
-          if (input.mixed && input.shops != null) [tr('عدد المحلات'), '${input.shops}'],
-          [tr('المساحة الإجمالية لنموذج الوحدة'), '${fmtNum(input.unitArea)} ${tr('م²')}'],
-          [tr('خصم الخدمات والجدران المشتركة'), '${fmtNum(input.servicesRatio * 100)}%'],
-          [tr('المواقف السطحية'), input.availableParking?.toString() ?? tr('غير معروف')],
-          if (input.localUnitCap != null) [tr('حد عددي محلي معتمد'), '${input.localUnitCap}'],
+          [tr('نوع الاستخدام'), tr(i.use!.labelAr)],
+          [tr('الموقع'), '${tr(i.city)} · ${i.district} · ${i.street}'],
+          [tr('مساحة الأرض'), '${fmtNum(i.landArea)} $m2'],
+          [tr('نسبة البناء'), '${fmtNum(i.buildRatio * 100)}%'],
+          [tr('عدد الأدوار'), '${i.floors}'],
+          if (i.residentialUnitArea != null) [tr('مساحة الوحدة السكنية'), '${fmtNum(i.residentialUnitArea)} $m2'],
+          if (i.shopArea != null) [tr('مساحة الوحدة التجارية'), '${fmtNum(i.shopArea)} $m2'],
+          if (i.officeArea != null) [tr('مساحة الوحدة الإدارية'), '${fmtNum(i.officeArea)} $m2'],
+          if (i.industrialUnitArea != null) [tr('مساحة الوحدة الصناعية'), '${fmtNum(i.industrialUnitArea)} $m2'],
+          [tr('الخدمات المشتركة'), '${fmtNum(i.servicesRatio * 100)}%'],
+          if (i.hasBasement) [tr('قبو مواقف'), tr('{0} دور', [i.basementFloors])],
+          if (i.hasGroundParking) [tr('أرضي مواقف'), tr('نعم')],
+          if (i.hasMezzanine)
+            [tr('ميزانين'), i.mezzanineFireSystem ? tr('نصف مساحة المحلات') : tr('ثلث مساحة المحلات')],
+          if (i.hasAnnex) [tr('ملحق علوي'), tr('نعم')],
         ]),
-        ReportTable(tr('تفصيل الحساب'), [tr('الدور'), tr('المسطح المسموح'), tr('الصافي'), tr('الوحدات'), tr('الباقي')], [
+        ReportTable(tr('الارتدادات'), [tr('الضلع'), tr('يحده'), tr('الطول'), tr('الارتداد')], [
+          for (final s in r.setbacks)
+            [
+              '${s.index + 1}',
+              _sideKind(s),
+              '${fmtNum(s.boundary.length)} ${tr('م')}',
+              '${fmtNum(s.setback)} ${tr('م')}${s.manual ? tr(' (مدخل)') : ''}',
+            ],
+          [tr('شكل الأرض'), _shape(r, i), '', ''],
+          [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2'],
+        ]),
+        ReportTable(tr('مسطحات البناء والوحدات'), [tr('الدور'), tr('الاستخدام'), tr('المسطح'), tr('الوحدات')], [
           for (final f in r.floors)
             [
-              floorName(f.input.name) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
-              fmtNum(f.allowedArea),
-              fmtNum(f.netArea),
-              f.commercial ? tr('محلات') : '${f.units}',
-              f.commercial ? '—' : fmtNum(f.remainder),
+              _floorName(f) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
+              tr(f.use.labelAr),
+              fmtNum(f.area),
+              _floorUnits(f),
             ],
-          if (input.mixed && r.mezzanineArea > 0) [tr('الميزانين'), fmtNum(r.mezzanineArea), '', tr('محلات'), ''],
-          [tr('الإجمالي'), fmtNum(r.grossArea), fmtNum(r.netArea), '${r.unitsByArea}', ''],
+          if (r.mezzanineArea > 0) [tr('الميزانين'), tr('تجاري'), fmtNum(r.mezzanineArea), ''],
+          if (r.basementArea > 0) [tr('القبو'), tr('مواقف'), fmtNum(r.basementArea), tr('{0} موقف (تقدير)', [r.basementSpaces])],
+          [tr('إجمالي مسطح البناء فوق الأرض'), '', fmtNum(r.totalArea), '${r.totalUnits}'],
         ]),
-        ReportTable(tr('المطلوب والمتوفر والعجز'), [tr('البند'), tr('المطلوب'), tr('المتوفر'), tr('العجز')], [
-          [
-            tr('مواقف السيارات'),
-            '${r.parkingRequired}',
-            r.parkingAvailable?.toString() ?? tr('غير معروف'),
-            r.parkingDeficit?.toString() ?? '—',
-          ],
-          if (input.mixed) [tr('منها للمحلات'), '${r.commercialParking}', '', ''],
-          if (r.basementSpaces > 0)
-            [r.basementEstimated ? tr('مواقف القبو (تقدير)') : tr('مواقف القبو'), '', '${r.basementSpaces}', ''],
-          [tr('العدد حسب المساحة'), '${r.unitsByArea}', '', ''],
-          [tr('العدد حسب المواقف'), r.unitsByParking?.toString() ?? tr('غير معروف'), '', ''],
+        ReportTable(tr('المواقف'), [tr('البند'), tr('الوحدات'), tr('المطلوب')], [
+          for (final l in r.parkingLines)
+            [tr(l.use.labelAr), '${l.units}', l.required?.toString() ?? tr('حسب اشتراطات النشاط')],
+          [tr('إجمالي المطلوب'), '', '${r.parkingRequired}'],
+          [tr('المتاح (تقدير)'), '', '${r.parkingAvailable}'],
+          [tr('العجز'), '', '${r.parkingDeficit}'],
+          if (r.basementFloorsToCover != null)
+            [tr('لتغطية العجز'), '', tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])],
         ]),
       ],
       checks: r.checks,
@@ -236,7 +280,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     final lr = loaded.valueOrNull;
     if (lr == null) {
       return Scaffold(
-        appBar: sectionAppBar(tr('حاسبة الوحدات السكنية')),
+        appBar: sectionAppBar(tr('حاسبة الوحدات')),
         body: AsyncBody<LoadedRules>(
           value: loaded,
           onRetry: () => ref.invalidate(calcRulesProvider),
@@ -244,291 +288,305 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         ),
       );
     }
-    {
-        final rules = lr.rules;
-        final input = _input(rules);
-        final r = calculateUnits(input, rules);
-        final mixed = _kind == BuildingKind.mixed;
-        final missing = _missing();
-        final show = missing.isEmpty && r.ok;
-        return Scaffold(
-          appBar: sectionAppBar(tr('حاسبة الوحدات السكنية'), subtitle: tr('حسب المساحة والمواقف'), actions: [
-            if (show)
-              IconButton(
-                tooltip: tr('تقرير PDF'),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                onPressed: () => _report(input, r, lr),
-              ),
-            if (show)
-              IconButton(
-                tooltip: tr('حفظ الدراسة'),
-                icon: const Icon(Icons.save_outlined),
-                onPressed: () => _save(input, r, rules),
-              ),
-          ]),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-            children: [
-              if (show)
-                ResultHero(
-                  value: fmtNum(r.units),
-                  unit: tr('وحدة سكنية'),
-                  subtitle: _limitText(r),
-                  badges: [
-                    if (r.estimated) Pill(tr('نتيجة تقديرية'), fg: AppColors.waiting, bg: AppColors.waitingSoft),
-                    if (r.parkingDeficit != null && r.parkingDeficit! > 0)
-                      Pill(tr('عجز {0} موقفًا', [r.parkingDeficit]), fg: AppColors.urgent, bg: AppColors.urgentSoft),
-                  ],
-                )
-              else if (missing.isNotEmpty)
-                InputsGuide(missing)
-              else
-                ErrorsCard(r.errors),
-              const SizedBox(height: 14),
-              CardBox(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final rules = lr.rules;
+    final input = _input();
+    final r = calculateUnits(input, rules);
+    final missing = _missing();
+    final show = missing.isEmpty && r.ok;
+    final u = _use;
+    void up() => setState(() {});
+    final m2 = tr('م²');
+    return Scaffold(
+      appBar: sectionAppBar(tr('حاسبة الوحدات'), subtitle: tr('الارتدادات والمسطحات والوحدات والمواقف'), actions: [
+        if (show)
+          IconButton(
+            tooltip: tr('تقرير PDF'),
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => _report(input, r, lr),
+          ),
+        if (show)
+          IconButton(
+            tooltip: tr('حفظ الدراسة'),
+            icon: const Icon(Icons.save_outlined),
+            onPressed: () => _save(input, r, rules),
+          ),
+      ]),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+        children: [
+          if (show)
+            ResultHero(
+              value: fmtNum(r.residentialUnits > 0 ? r.residentialUnits : r.totalUnits),
+              unit: r.residentialUnits > 0 ? tr('وحدة سكنية') : tr('وحدة'),
+              subtitle: _subtitle(r),
+              badges: [
+                if (r.parkingDeficit > 0)
+                  Pill(tr('عجز {0} موقفًا', [r.parkingDeficit]), fg: AppColors.urgent, bg: AppColors.urgentSoft)
+                else if (r.parkingRequired > 0)
+                  Pill(tr('المواقف تكفي'), fg: AppColors.done, bg: AppColors.doneSoft),
+                if (r.estimated) Pill(tr('نتيجة تقديرية'), fg: AppColors.waiting, bg: AppColors.waitingSoft),
+              ],
+            )
+          else if (missing.isNotEmpty)
+            InputsGuide(missing)
+          else
+            ErrorsCard(r.errors),
+          const SizedBox(height: 14),
+          CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                StepTitle('1', tr('نوع الاستخدام')),
+                DropdownButtonFormField<LandUse>(
+                  value: _use,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: tr('نوع الاستخدام *')),
+                  hint: Text(tr('اختر')),
+                  items: [for (final x in LandUse.values) DropdownMenuItem(value: x, child: Text(tr(x.labelAr)))],
+                  onChanged: (v) => setState(() => _use = v),
+                ),
+                StepTitle('2', tr('بيانات الأرض')),
+                FieldGrid([
+                  DropdownButtonFormField<String>(
+                    value: _city,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: tr('المدينة *')),
+                    hint: Text(tr('اختر')),
+                    items: [for (final c in easternCities) DropdownMenuItem(value: c, child: Text(tr(c)))],
+                    onChanged: (v) => setState(() => _city = v),
+                  ),
+                  TextField(
+                    controller: _district,
+                    decoration: InputDecoration(labelText: tr('الحي *')),
+                    onChanged: (_) => up(),
+                  ),
+                  TextField(
+                    controller: _street,
+                    decoration: InputDecoration(labelText: tr('الشارع *'), helperText: tr('اسم الشارع أو رقمه')),
+                    onChanged: (_) => up(),
+                  ),
+                  NumField(_land, tr('مساحة الأرض *'), suffix: m2, hint: tr('من الصك أو الكروكي'), onChanged: up),
+                ]),
+                const SizedBox(height: 12),
+                Text(tr('الحدود والأطوال *'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(tr('بالترتيب حول الأرض. الارتداد يُحسب آليًا، وعدّله إن اختلف نظام الشارع.'),
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const SizedBox(height: 8),
+                for (var k = 0; k < _sides.length; k++) _sideRow(k, rules),
+                Row(
                   children: [
-                    StepTitle('1', tr('نوع المبنى')),
-                    SegmentedButton<BuildingKind>(
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final k in BuildingKind.values) ButtonSegment(value: k, label: Text(tr(k.labelAr))),
-                      ],
-                      selected: {_kind},
-                      onSelectionChanged: (s) => setState(() => _kind = s.first),
+                    TextButton.icon(
+                      onPressed: () => setState(() => _sides.add(_Side(null, '', '', ''))),
+                      icon: const Icon(Icons.add),
+                      label: Text(tr('إضافة ضلع')),
                     ),
-                    StepTitle('2', tr('الأرض')),
-                    FieldGrid([
-                      if (_usePolygon)
-                        InputDecorator(
-                          decoration: InputDecoration(labelText: tr('مساحة الأرض (من الشكل)')),
-                          child: Text('${fmtNum(input.effectiveLand)} ${tr('م²')}'),
-                        )
-                      else
-                        NumField(_land, tr('مساحة الأرض *'), suffix: tr('م²'), hint: tr('من الصك أو الكروكي'),
-                            onChanged: () => setState(() {})),
-                    ]),
-                    StepTitle('3', tr('المبنى')),
-                    FieldGrid([
-                      NumField(_typical, tr('الأدوار المتكررة فوق الأرضي *'), decimal: false,
-                          hint: tr('حسب المخطط المعتمد'), onChanged: () => setState(() {})),
-                    ]),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr('ملحق علوي')),
-                      subtitle: Text(tr('50% من الدور أسفله + حتى 10% للدرج والمصاعد')),
-                      value: _annex,
-                      onChanged: (v) => setState(() => _annex = v),
-                    ),
-                    StepTitle('4', tr('الخيارات')),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr('قبو')),
-                      subtitle: Text(tr('للمواقف، بكامل مسطح الأرض')),
-                      value: _basement,
-                      onChanged: (v) => setState(() => _basement = v),
-                    ),
-                    if (_basement)
-                      FieldGrid([
-                        NumField(_basementFloors, tr('عدد أدوار القبو *'), decimal: false, onChanged: () => setState(() {})),
-                        NumField(_basementSpaces, tr('مواقف القبو'), decimal: false,
-                            hint: tr('إن تُرك فارغًا: تقدير {0} م² للموقف', [fmtNum(basementM2PerSpace)]),
-                            onChanged: () => setState(() {})),
-                      ]),
-                    if (mixed) ...[
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(tr('ميزانين')),
-                        subtitle: Text(tr('فوق المحلات: ثلث مساحة الدور')),
-                        value: _mezzanine,
-                        onChanged: (v) => setState(() => _mezzanine = v),
-                      ),
-                      if (_mezzanine)
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(tr('نظام إطفاء آلي وإنذار صوتي معتمد')),
-                          subtitle: Text(tr('يسمح بالميزانين حتى نصف مساحة الدور')),
-                          value: _fireSystem,
-                          onChanged: (v) => setState(() => _fireSystem = v ?? false),
+                    const Spacer(),
+                    if (show)
+                      Flexible(
+                        child: Text(
+                          '${_shape(r, input)} · ${tr('داخل الارتدادات {0} م²', [fmtNum(r.buildableArea)])}',
+                          style: TextStyle(fontSize: 13, color: AppColors.accentText),
                         ),
-                      FieldGrid([
-                        NumField(_shops, tr('عدد المحلات'), decimal: false, hint: tr('موقف لكل محل على الأقل'),
-                            onChanged: () => setState(() {})),
-                      ]),
-                    ],
-                    StepTitle('5', tr('الوحدة والمواقف')),
-                    FieldGrid([
-                      NumField(_unit, tr('المساحة الإجمالية لنموذج الوحدة *'), suffix: tr('م²'),
-                          hint: tr('مثال: شقة غرفتين'), onChanged: () => setState(() {})),
-                      NumField(_services, tr('خصم الخدمات والجدران المشتركة'), suffix: '%',
-                          hint: tr('إن تُرك فارغًا: {0}%', [fmtNum(_defaultServices)]), onChanged: () => setState(() {})),
-                      NumField(_parking, tr('المواقف السطحية'), decimal: false, hint: tr('خارج القبو، اختياري'),
-                          onChanged: () => setState(() {})),
-                      NumField(_localCap, tr('حد عددي محلي معتمد'), decimal: false, hint: tr('اختياري'),
-                          onChanged: () => setState(() {})),
-                    ]),
-                    StepTitle('6', tr('خيارات متقدمة')),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr('الحساب التفصيلي')),
-                      subtitle: Text(tr('أدخل المساحة داخل الارتدادات لكل دور، أو مسطح مبنى قائم')),
-                      value: _detailed,
-                      onChanged: (v) => setState(() => _detailed = v),
-                    ),
-                    if (_detailed)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(tr('أرض غير منتظمة (من رؤوس المضلع)')),
-                        subtitle: Text(tr('إحداثيات الرؤوس بالمتر من كروكي المساحة، وارتداد كل ضلع')),
-                        value: _irregular,
-                        onChanged: (v) => setState(() {
-                          _irregular = v;
-                          while (v && _vertices.length < 3) {
-                            _vertices.add(_Vertex('', '', ''));
-                          }
-                        }),
                       ),
-                    if (_detailed && _irregular) ..._polygonEditor(input),
-                    if (_detailed)
-                      for (var k = 0; k < input.floors.length; k++) ...[
-                        const SizedBox(height: 8),
-                        Text(floorName(input.floors[k].name), style: const TextStyle(fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 6),
-                        FieldGrid([
-                          NumField(_setbacks[k], tr('المساحة داخل الارتدادات'), suffix: tr('م²'),
-                              onChanged: () => setState(() {})),
-                          NumField(_direct[k], tr('مسطح قائم (يتقدم على غيره)'), suffix: tr('م²'),
-                              onChanged: () => setState(() {})),
-                        ]),
-                      ],
                   ],
                 ),
-              ),
-              if (show) ...[
-                const SizedBox(height: 14),
-                KeyValueCard(tr('تفصيل الأدوار'), [
-                  for (final f in r.floors)
-                    (
-                      floorName(f.input.name),
-                      (f.commercial
-                              ? tr('{0} م² · محلات', [fmtNum(f.allowedArea)])
-                              : tr('{0} م² · {1} وحدة · باقٍ {2} م²',
-                                  [fmtNum(f.allowedArea), f.units, fmtNum(f.remainder)])) +
-                          (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
+                StepTitle('3', tr('نظام البناء')),
+                FieldGrid([
+                  NumField(_ratio, tr('نسبة البناء (الحد الأقصى) *'), suffix: '%',
+                      hint: tr('حسب نظام البناء للشارع، حتى 100%'), onChanged: up),
+                  NumField(_floors, tr('عدد الأدوار *'), decimal: false,
+                      hint: tr('شامل الأرضي، بدون الملحق والقبو'), onChanged: up),
+                ]),
+                StepTitle('4', tr('مكونات البناء')),
+                if (u == null)
+                  Text(tr('اختر نوع الاستخدام أولًا'), style: TextStyle(color: AppColors.muted))
+                else
+                  FieldGrid([
+                    if (u.hasResidential)
+                      NumField(_resUnit, tr('مساحة الوحدة السكنية (الأدنى) *'), suffix: m2, onChanged: up),
+                    if (u.hasShops)
+                      NumField(_shopUnit, _shopsGround ? tr('مساحة الوحدة التجارية *') : tr('مساحة الوحدة التجارية'),
+                          suffix: m2, hint: tr('محلات الدور الأرضي'), onChanged: up),
+                    if (u.hasShops)
+                      NumField(
+                        _officeUnit,
+                        u == LandUse.commercial ? tr('مساحة الوحدة الإدارية *') : tr('مساحة الوحدة الإدارية'),
+                        suffix: m2,
+                        hint: u == LandUse.commercial ? tr('الأدوار العلوية مكاتب') : tr('اختياري: يجعل الدور الأول مكاتب'),
+                        onChanged: up,
+                      ),
+                    if (u == LandUse.industrial)
+                      NumField(_indUnit, tr('مساحة الوحدة الصناعية *'), suffix: m2, onChanged: up),
+                    NumField(_services, tr('الخدمات المشتركة'), suffix: '%',
+                        hint: tr('الدرج والممرات والمصاعد. إن تُرك فارغًا: {0}%', [fmtNum(_defaultServices)]),
+                        onChanged: up),
+                  ]),
+                if (_opts) ...[
+                  StepTitle('5', tr('خيارات إضافية')),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('قبو مواقف')),
+                    subtitle: Text(tr('بكامل مسطح الأرض')),
+                    value: _basement,
+                    onChanged: (v) => setState(() => _basement = v),
+                  ),
+                  if (_basement)
+                    FieldGrid([
+                      NumField(_basementFloors, tr('عدد أدوار القبو *'), decimal: false, onChanged: up),
+                    ]),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('أرضي مواقف')),
+                    subtitle: Text(tr('الدور الأرضي للمواقف بدل الوحدات')),
+                    value: _groundParking,
+                    onChanged: (v) => setState(() => _groundParking = v),
+                  ),
+                  if (_shopsGround) ...[
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('ميزانين')),
+                      subtitle: Text(tr('فوق المحلات: ثلث مساحة الدور')),
+                      value: _mezzanine,
+                      onChanged: (v) => setState(() => _mezzanine = v),
                     ),
-                  if (r.mezzanineArea > 0) (tr('الميزانين'), tr('{0} م² · محلات', [fmtNum(r.mezzanineArea)])),
-                ]),
-                const SizedBox(height: 14),
-                KeyValueCard(tr('الملخص'), [
-                  (tr('المسطح السكني'), '${fmtNum(r.grossArea)} ${tr('م²')}'),
-                  if (mixed) (tr('المسطح التجاري'), '${fmtNum(r.commercialArea + r.mezzanineArea)} ${tr('م²')}'),
-                  (tr('الصافي'), '${fmtNum(r.netArea)} ${tr('م²')}'),
-                  (tr('العدد حسب المساحة'), fmtNum(r.unitsByArea)),
-                  (tr('العدد حسب المواقف'), r.unitsByParking == null ? tr('غير معروف') : fmtNum(r.unitsByParking)),
-                  (tr('المواقف المتاحة'), r.parkingAvailable == null ? tr('غير معروف') : fmtNum(r.parkingAvailable)),
-                  if (r.basementSpaces > 0)
-                    (r.basementEstimated ? tr('منها القبو (تقدير)') : tr('منها القبو'), fmtNum(r.basementSpaces)),
-                  if (mixed) (tr('مواقف المحلات'), fmtNum(r.commercialParking)),
-                  (tr('المواقف المطلوبة للعدد النهائي'), fmtNum(r.parkingRequired)),
-                  if (r.parkingDeficit != null) (tr('العجز للوصول لعدد المساحة'), fmtNum(r.parkingDeficit)),
-                ]),
-                const SizedBox(height: 14),
-                ChecksCard(r.checks),
-                const SizedBox(height: 10),
-                Text(tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.'),
-                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                    if (_mezzanine)
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(tr('نظام إطفاء آلي وإنذار صوتي معتمد')),
+                        subtitle: Text(tr('يسمح بالميزانين حتى نصف مساحة الدور')),
+                        value: _fireSystem,
+                        onChanged: (v) => setState(() => _fireSystem = v ?? false),
+                      ),
+                  ],
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('ملحق علوي')),
+                    subtitle: Text(tr('50% من الدور أسفله + حتى 10% للدرج والمصاعد')),
+                    value: _annex,
+                    onChanged: (v) => setState(() => _annex = v),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        );
-    }
+          if (show) ...[
+            const SizedBox(height: 14),
+            KeyValueCard(tr('الوحدات والمواقف'), [
+              for (final l in r.parkingLines)
+                (
+                  tr('{0} {1}', [l.units, tr(l.use.unitAr)]),
+                  l.required == null ? tr('المواقف حسب اشتراطات النشاط') : tr('{0} موقف مطلوب', [l.required]),
+                ),
+              (tr('إجمالي المواقف المطلوبة'), fmtNum(r.parkingRequired)),
+              (tr('المواقف المتاحة (تقدير)'), fmtNum(r.parkingAvailable)),
+              if (r.basementSpaces > 0) (tr('منها القبو'), fmtNum(r.basementSpaces)),
+              if (r.groundSpaces > 0) (tr('منها الأرضي'), fmtNum(r.groundSpaces)),
+              (tr('العجز'), r.parkingDeficit > 0 ? tr('{0} موقف', [r.parkingDeficit]) : tr('لا يوجد')),
+              if (r.basementFloorsToCover != null)
+                (tr('لتغطية العجز'), tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])),
+            ]),
+            const SizedBox(height: 14),
+            KeyValueCard(tr('الارتدادات'), [
+              for (final s in r.setbacks)
+                (
+                  tr('الضلع {0} · {1}', [s.index + 1, _sideKind(s)]),
+                  '${fmtNum(s.setback)} ${tr('م')}${s.manual ? tr(' (مدخل)') : ''}',
+                ),
+              (tr('المساحة داخل الارتدادات'), '${fmtNum(r.buildableArea)} $m2'),
+            ]),
+            const SizedBox(height: 14),
+            KeyValueCard(tr('مسطحات البناء'), [
+              for (final f in r.floors)
+                (
+                  _floorName(f),
+                  '${fmtNum(f.area)} $m2 · ${_floorUnits(f)}${f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''}',
+                ),
+              if (r.mezzanineArea > 0) (tr('الميزانين'), '${fmtNum(r.mezzanineArea)} $m2'),
+              if (r.basementArea > 0)
+                (tr('القبو'), '${fmtNum(r.basementArea)} $m2 · ${tr('{0} موقف (تقدير)', [r.basementSpaces])}'),
+              (tr('إجمالي مسطح البناء فوق الأرض'), '${fmtNum(r.totalArea)} $m2'),
+            ]),
+            const SizedBox(height: 14),
+            ChecksCard(r.checks),
+            const SizedBox(height: 10),
+            Text(tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ],
+        ],
+      ),
+    );
   }
 
-  List<Widget> _polygonEditor(UnitsInput input) {
-    final poly = input.landPolygon;
-    final inset = (poly != null && input.edgeSetbacks != null) ? insetArea(poly, input.edgeSetbacks!) : null;
-    final lengths = poly == null ? const <double>[] : edgeLengths(poly);
-    return [
-      for (var k = 0; k < _vertices.length; k++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+  Widget _sideRow(int k, RuleSet rules) {
+    final s = _sides[k];
+    void up() => setState(() {});
+    final auto = s.kind == null
+        ? null
+        : autoSetback(Boundary(kind: s.kind, length: 0, streetWidth: numOf(s.width)), rules);
+    return Container(
+      key: ObjectKey(s),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 10),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              SizedBox(width: 28, child: Text('${k + 1}', style: TextStyle(color: AppColors.muted))),
-              Expanded(child: NumField(_vertices[k].x, 'x', suffix: tr('م'), onChanged: () => setState(() {}))),
-              const SizedBox(width: 8),
-              Expanded(child: NumField(_vertices[k].y, 'y', suffix: tr('م'), onChanged: () => setState(() {}))),
-              const SizedBox(width: 8),
-              Expanded(
-                child: NumField(
-                  _vertices[k].setback,
-                  k < lengths.length
-                      ? tr('ارتداد الضلع {0}→{1} ({2} م)', [k + 1, (k + 1) % _vertices.length + 1, fmtNum(lengths[k])])
-                      : tr('ارتداد الضلع'),
-                  suffix: tr('م'),
-                  onChanged: () => setState(() {}),
-                ),
-              ),
+              Text(tr('الضلع {0}', [k + 1]), style: const TextStyle(fontWeight: FontWeight.w600)),
+              const Spacer(),
               IconButton(
                 tooltip: tr('حذف'),
                 icon: Icon(Icons.close, color: AppColors.danger),
-                onPressed: _vertices.length <= 3
+                onPressed: _sides.length <= 3
                     ? null
                     : () {
-                        final v = _vertices.removeAt(k);
+                        final v = _sides.removeAt(k);
                         setState(() {});
                         WidgetsBinding.instance.addPostFrameCallback((_) => v.dispose());
                       },
               ),
             ],
           ),
-        ),
-      Row(
-        children: [
-          TextButton.icon(
-            onPressed: () => setState(() => _vertices.add(_Vertex('', '', ''))),
-            icon: const Icon(Icons.add),
-            label: Text(tr('إضافة رأس')),
-          ),
-          const Spacer(),
-          if (poly != null)
-            Flexible(
-              child: Text(
-                inset == null
-                    ? tr('الشكل غير محدّب: أدخل المساحة داخل الارتدادات لكل دور')
-                    : tr('المساحة داخل الارتدادات: {0} م²', [fmtNum(inset)]),
-                style: TextStyle(fontSize: 13, color: inset == null ? AppColors.waiting : AppColors.accentText),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FieldGrid([
+              DropdownButtonFormField<BoundaryKind>(
+                value: s.kind,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('يحده *')),
+                hint: Text(tr('اختر')),
+                items: [for (final x in BoundaryKind.values) DropdownMenuItem(value: x, child: Text(tr(x.labelAr)))],
+                onChanged: (v) => setState(() => s.kind = v),
               ),
-            ),
+              NumField(s.length, tr('الطول *'), suffix: tr('م'), onChanged: up),
+              if (s.kind == BoundaryKind.street)
+                NumField(s.width, tr('عرض الشارع *'), suffix: tr('م'), onChanged: up),
+              NumField(s.setback, tr('الارتداد'), suffix: tr('م'),
+                  hint: auto == null ? null : tr('إن تُرك فارغًا: {0} م', [fmtNum(auto)]), onChanged: up),
+            ]),
+          ),
         ],
       ),
-    ];
+    );
   }
-
-  String _limitText(UnitsResult r) => switch (r.limit) {
-        UnitsLimit.parking => tr('القيد الحاكم: المواقف · المساحة تسمح بـ {0}', [r.unitsByArea]),
-        UnitsLimit.local => tr('القيد الحاكم: الحد العددي المحلي'),
-        UnitsLimit.area => r.unitsByParking == null
-            ? tr('القيد الحاكم: المساحة · المواقف المتاحة غير معروفة')
-            : tr('القيد الحاكم: المساحة · المواقف تكفي'),
-        UnitsLimit.none => '',
-      };
 }
 
-class _Vertex {
-  _Vertex(String x, String y, String setback)
-      : x = TextEditingController(text: x),
-        y = TextEditingController(text: y),
+class _Side {
+  _Side(this.kind, String length, String width, String setback)
+      : length = TextEditingController(text: length),
+        width = TextEditingController(text: width),
         setback = TextEditingController(text: setback);
-  final TextEditingController x;
-  final TextEditingController y;
+  BoundaryKind? kind;
+  final TextEditingController length;
+  final TextEditingController width;
   final TextEditingController setback;
   void dispose() {
-    x.dispose();
-    y.dispose();
+    length.dispose();
+    width.dispose();
     setback.dispose();
   }
 }

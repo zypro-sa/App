@@ -51,6 +51,13 @@ class RuleCodes {
   static const commM2PerSpace = 'comm.m2_per_space';
   static const mezzanineRatio = 'comm.mezzanine_ratio';
   static const mezzanineRatioFire = 'comm.mezzanine_ratio_fire';
+  // الارتدادات (الاشتراطات العامة؛ تختلف حسب نظام البناء للشارع)
+  static const sbStreetFraction = 'sb.street_fraction';
+  static const sbStreetMin = 'sb.street_min';
+  static const sbStreetMax = 'sb.street_max';
+  static const sbNeighbor = 'sb.neighbor';
+  static const sbWalkway = 'sb.walkway';
+  static const sbPark = 'sb.park';
 
   // السكن الجماعي (الدليل الرسمي، سبتمبر 2025)
   static const chSleepArea = 'ch.sleep_area_per_person';
@@ -120,6 +127,12 @@ const defaultRules = <Rule>[
   Rule(RuleCodes.commM2PerSpace, 45, 'm2/space', 'موقف لكل مساحة تجارية (وموقف لكل محل على الأقل)', _r),
   Rule(RuleCodes.mezzanineRatio, 1 / 3, 'ratio', 'الميزانين من مساحة الدور الموجود به', 'momah_commercial_definitions'),
   Rule(RuleCodes.mezzanineRatioFire, 0.5, 'ratio', 'الميزانين مع نظام إطفاء آلي وإنذار معتمد', 'momah_commercial_definitions'),
+  Rule(RuleCodes.sbStreetFraction, 0.2, 'ratio', 'الارتداد جهة الشارع من عرضه', _p),
+  Rule(RuleCodes.sbStreetMin, 3, 'm', 'أدنى ارتداد جهة الشارع', _p),
+  Rule(RuleCodes.sbStreetMax, 6, 'm', 'أقصى ارتداد جهة الشارع', _p),
+  Rule(RuleCodes.sbNeighbor, 2, 'm', 'الارتداد جهة الجار', _p),
+  Rule(RuleCodes.sbWalkway, 2, 'm', 'الارتداد جهة ممر المشاة', _p),
+  Rule(RuleCodes.sbPark, 3, 'm', 'الارتداد جهة الحديقة أو الساحة', _p),
   Rule(RuleCodes.unitMinNet, 25.5, 'm2', 'مجموع أصغر الفراغات: مجلس + نوم + مطبخ + حمام', _r),
   Rule(RuleCodes.chSleepArea, 4, 'm2/person', 'أدنى مساحة نوم للفرد', _c, pages: '13، 47'),
   Rule(RuleCodes.chMaxPerRoom, 10, 'persons', 'أقصى عدد في غرفة النوم', _c, pages: '13، 47'),

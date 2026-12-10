@@ -13,151 +13,190 @@ import 'package:personal_assistant/features/calculator/engine/units_engine.dart'
 void main() {
   final rules = RuleSet.defaults();
 
-  List<FloorInput> example01() => const [
-        FloorInput(name: 'أرضي', kind: FloorKind.ground, ratio: 0.65), // 390
-        FloorInput(name: 'متكرر 1', kind: FloorKind.typical, ratio: 0.75), // 450
-        FloorInput(name: 'متكرر 2', kind: FloorKind.typical, ratio: 0.75),
-        FloorInput(name: 'متكرر 3', kind: FloorKind.typical, ratio: 0.75),
-        FloorInput(name: 'ملحق', kind: FloorKind.annex, ratio: 0.70), // 315
-      ];
-
-  group('الوحدات السكنية', () {
-    test('اختبار 01: 2055 م²، 22 وحدة قبل المواقف، 13 وحدة عند 20 موقفًا', () {
-      final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70),
-        rules,
+  const street = BoundaryKind.street;
+  const neighbor = BoundaryKind.neighbor;
+  // أرض 20 × 30 على شارع 20 م من جهة واحدة
+  const sides = [
+    Boundary(kind: street, length: 20, streetWidth: 20),
+    Boundary(kind: neighbor, length: 30),
+    Boundary(kind: neighbor, length: 20),
+    Boundary(kind: neighbor, length: 30),
+  ];
+  UnitsInput res({double ratio = 0.6, int floors = 4, bool annex = true, int basement = 0}) => UnitsInput(
+        use: LandUse.residential, city: 'الجبيل', district: 'الفناتير', street: 'شارع 12',
+        landArea: 600, boundaries: sides, buildRatio: ratio, floors: floors, residentialUnitArea: 70,
+        annex: annex, basementFloors: basement,
       );
+
+  group('الوحدات', () {
+    test('سكني: الارتدادات والمسطحات والوحدات والعجز دون تنقيص الوحدات', () {
+      final r = calculateUnits(res(), rules);
       expect(r.ok, isTrue);
-      expect(r.grossArea, closeTo(2055, 1e-6));
-      expect([for (final f in r.floors) f.units], [4, 5, 5, 5, 3]);
-      expect(r.unitsByArea, 22);
-      expect(r.parkingRequired, 33);
-      expect(r.limit, UnitsLimit.area);
-
-      final p = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
-        rules,
-      );
-      expect(p.units, 13);
-      expect(p.limit, UnitsLimit.parking);
-      expect(p.parkingDeficit, 13); // 33 - 20
+      expect([for (final s in r.setbacks) s.setback], [4, 2, 2, 2]); // خمس عرض الشارع
+      expect(r.shape, 'مستطيل');
+      expect(r.buildableArea, closeTo(384, 1e-6)); // 16 × 24
+      expect(r.floors.first.area, closeTo(360, 1e-6)); // 60% أصغر من 384
+      expect(r.floors.first.limitedBySetback, isFalse);
+      expect([for (final f in r.floors) f.units], [4, 4, 4, 4, 2]);
+      expect(r.floors.last.area, closeTo(216, 1e-6)); // الملحق (50% + 10%) × 360
+      expect(r.residentialUnits, 18);
+      expect(r.parkingRequired, 27);
+      expect(r.parkingAvailable, 0);
+      expect(r.parkingDeficit, 27);
+      expect(r.basementFloorsToCover, 2); // 20 موقفًا لكل دور قبو
+      final b = calculateUnits(res(basement: 1), rules);
+      expect(b.residentialUnits, 18); // المواقف لا تُنقص الوحدات
+      expect(b.parkingAvailable, 20);
+      expect(b.parkingDeficit, 7);
+      expect(b.basementFloorsToCover, 1);
+      expect(r.totalArea, closeTo(360 * 4 + 216, 1e-6));
     });
 
-    test('بواقي الأدوار لا تُجمع كوحدة إضافية', () {
-      final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70),
-        rules,
-      );
-      // مجموع الصافي 1746.75 ÷ 70 = 24.9 لو جُمعت البواقي
-      expect(r.netArea / 70, greaterThan(24));
-      expect(r.unitsByArea, 22);
+    test('نسبة 100% تتقيد بالارتدادات', () {
+      final r = calculateUnits(res(ratio: 1), rules);
+      expect(r.floors.first.area, closeTo(384, 1e-6));
+      expect(r.floors.first.limitedBySetback, isTrue);
     });
 
-    test('اختبار 02: المساحة داخل الارتدادات 300 والنسبة تسمح بـ390 ← 300', () {
+    test('الارتداد الآلي بين الحد الأدنى والأقصى، والمدخل يتقدم', () {
+      expect(autoSetback(const Boundary(kind: street, length: 1, streetWidth: 40), rules), 6);
+      expect(autoSetback(const Boundary(kind: street, length: 1, streetWidth: 10), rules), 3);
+      expect(autoSetback(const Boundary(kind: BoundaryKind.park, length: 1), rules), 3);
       final r = calculateUnits(
-        const UnitsInput(
-          kind: BuildingKind.residential,
-          landArea: 600,
-          floors: [FloorInput(name: 'أرضي', kind: FloorKind.ground, ratio: 0.65, setbackArea: 300)],
-          unitArea: 70,
+        UnitsInput(
+          use: LandUse.residential, landArea: 600, buildRatio: 1, floors: 1, residentialUnitArea: 70,
+          boundaries: const [
+            Boundary(kind: street, length: 20, streetWidth: 20, setback: 0),
+            Boundary(kind: neighbor, length: 30, setback: 0),
+            Boundary(kind: neighbor, length: 20, setback: 0),
+            Boundary(kind: neighbor, length: 30, setback: 0),
+          ],
         ),
         rules,
       );
-      expect(r.floors.single.allowedArea, 300);
-      expect(r.floors.single.limitedBySetback, isTrue);
+      expect(r.buildableArea, 600);
+      expect(r.setbacks.every((s) => s.manual), isTrue);
     });
 
-    test('بدون شكل الأرض تظهر النتيجة تقديرية', () {
-      final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70),
-        rules,
-      );
-      expect(r.estimated, isTrue);
+    test('سكني تجاري: محلات وميزانين ومكاتب اختيارية', () {
+      UnitsInput mixed({double? office}) => UnitsInput(
+            use: LandUse.mixed, landArea: 600, boundaries: sides, buildRatio: 0.6, floors: 4,
+            residentialUnitArea: 70, shopArea: 40, officeArea: office, mezzanine: true,
+          );
+      final r = calculateUnits(mixed(), rules);
+      expect(r.ok, isTrue);
+      expect(r.floors.first.use, SpaceUse.shops);
+      expect(r.unitCounts[SpaceUse.shops], 7); // 306 ÷ 40
+      expect(r.mezzanineArea, closeTo(120, 1e-6));
+      expect(r.residentialUnits, 12);
+      expect(r.parkingLines.map((l) => l.required), [18, 11]); // سكني ثم تجاري (480 ÷ 45)
+      expect(r.parkingRequired, 29);
+      final o = calculateUnits(mixed(office: 100), rules);
+      expect(o.floors[1].use, SpaceUse.offices);
+      expect(o.unitCounts[SpaceUse.offices], 3);
+      expect(o.residentialUnits, 8);
+      expect(o.parkingRequired, 12 + 11 + 8);
     });
 
-    test('اختبار 07: القيم السالبة والقسمة على صفر', () {
+    test('تجاري بأرضي مواقف: الأدوار العلوية مكاتب', () {
       final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: -1, floors: example01(), unitArea: 0),
-        rules,
-      );
-      expect(r.ok, isFalse);
-      expect(r.units, 0);
-    });
-
-    test('سكني تجاري: الأرضي محلات، والميزانين ثلث، ومواقف المحلات لكل 45 م²', () {
-      final floors = UnitsInput.quickFloors(BuildingKind.mixed, rules, typicalFloors: 3, annex: true);
-      final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, mezzanine: true, shops: 5),
+        const UnitsInput(
+          use: LandUse.commercial, landArea: 600, boundaries: sides, buildRatio: 0.6, floors: 3,
+          officeArea: 80, groundParking: true,
+        ),
         rules,
       );
       expect(r.ok, isTrue);
-      expect(r.floors.first.commercial, isTrue);
-      expect(r.floors.first.units, 0);
-      expect(r.commercialArea, closeTo(360, 1e-6)); // 60%
-      expect(r.mezzanineArea, closeTo(120, 1e-6));
-      expect(r.commercialParking, 11); // 480 ÷ 45 = 10.7 ← 11
-      expect(r.unitsByArea, 18); // 5 + 5 + 5 + 3 بلا الأرضي
-      expect(r.parkingRequired, 11 + 27);
-      final fire = calculateUnits(
-        UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, mezzanine: true,
-            mezzanineFireSystem: true, shops: 20),
-        rules,
-      );
-      expect(fire.mezzanineArea, closeTo(180, 1e-6));
-      expect(fire.commercialParking, 20); // عدد المحلات أكبر
+      expect(r.floors.first.use, SpaceUse.parking);
+      expect(r.groundSpaces, 12); // 360 ÷ 30
+      expect(r.unitCounts[SpaceUse.offices], 6);
+      expect(r.parkingRequired, 16); // 720 ÷ 45
+      expect(r.parkingDeficit, 4);
     });
 
-    test('اللائحة السابقة: أرضي 60% ومتكرر 70% وملحق 50% + 10% للدرج والمصاعد', () {
-      final floors = UnitsInput.quickFloors(BuildingKind.residential, rules, typicalFloors: 2, annex: true);
-      expect(floors.first.ratio, closeTo(0.60, 1e-9));
-      expect(floors[1].ratio, closeTo(0.70, 1e-9));
-      expect(floors.last.ratio, closeTo(0.60, 1e-9));
+    test('صناعي: بلا خيارات إضافية ولا حساب مواقف', () {
       final r = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: 1000, floors: floors, unitArea: 100),
+        const UnitsInput(
+          use: LandUse.industrial, landArea: 600, boundaries: sides, buildRatio: 0.6, floors: 1,
+          industrialUnitArea: 200, annex: true, basementFloors: 2,
+        ),
         rules,
       );
-      expect(r.floors.first.allowedArea, closeTo(600, 1e-6));
-      expect(r.floors[1].allowedArea, closeTo(700, 1e-6));
-      expect(r.floors.last.allowedArea, closeTo(420, 1e-6)); // (50% + 10%) × 700
+      expect(r.ok, isTrue);
+      expect(r.floors.length, 1);
+      expect(r.unitCounts[SpaceUse.industrial], 1);
+      expect(r.parkingLines.single.required, isNull);
+      expect(r.parkingAvailable, 0);
     });
 
-    test('القبو: تقدير المواقف بكامل مسطح الأرض أو العدد المدخل', () {
-      final floors = UnitsInput.quickFloors(BuildingKind.mixed, rules, typicalFloors: 3, annex: true);
-      final est = calculateUnits(
-        UnitsInput(kind: BuildingKind.mixed, landArea: 600, floors: floors, unitArea: 70, basementFloors: 1),
+    test('المدخلات الناقصة والقيم الخاطئة', () {
+      final r = calculateUnits(
+        const UnitsInput(use: null, landArea: -1, buildRatio: 1.5, floors: 0, residentialUnitArea: 0),
         rules,
       );
-      expect(est.basementSpaces, 20); // 600 ÷ 30
-      expect(est.basementEstimated, isTrue);
-      expect(est.estimated, isTrue);
-      expect(est.commercialParking, 8); // 360 ÷ 45 = 8
-      expect(est.unitsByParking, 8); // (20 − 8) ÷ 1.5
-      expect(est.units, 8);
-      final given = calculateUnits(
-        UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70,
-            basementFloors: 2, basementSpaces: 30, availableParking: 3),
+      expect(r.ok, isFalse);
+      expect(r.errors, contains('اختر نوع الاستخدام'));
+      expect(r.errors, contains('نسبة البناء بين 1% و100%'));
+      final noWidth = calculateUnits(
+        UnitsInput(
+          use: LandUse.residential, landArea: 600, buildRatio: 0.6, floors: 2, residentialUnitArea: 70,
+          boundaries: [const Boundary(kind: street, length: 20), ...sides.skip(1)],
+        ),
         rules,
       );
-      expect(given.parkingAvailable, 33);
-      expect(given.units, 22);
-      expect(given.parkingDeficit, 0);
+      expect(noWidth.errors, contains('أدخل عرض كل شارع'));
+    });
+
+    test('شكل غير منتظم ومساحة لا تطابق الأطوال', () {
+      final r = calculateUnits(
+        UnitsInput(
+          use: LandUse.residential, landArea: 500, buildRatio: 0.6, floors: 1, residentialUnitArea: 70,
+          boundaries: sides,
+        ),
+        rules,
+      );
+      expect(r.checks.any((c) => c.labelAr == 'مساحة الأرض لا تطابق أطوال الأضلاع'), isTrue);
+      final t = calculateUnits(
+        UnitsInput(
+          use: LandUse.residential, landArea: 600, buildRatio: 0.6, floors: 1, residentialUnitArea: 70,
+          boundaries: const [
+            Boundary(kind: street, length: 20, streetWidth: 20),
+            Boundary(kind: neighbor, length: 30),
+            Boundary(kind: neighbor, length: 26),
+            Boundary(kind: neighbor, length: 31),
+          ],
+        ),
+        rules,
+      );
+      expect(t.shape, 'رباعي غير منتظم');
+      expect(t.estimated, isTrue);
     });
 
     test('قاعدة غير معتمدة تجعل النتيجة تقديرية', () {
-      final floors = [
-        for (final f in example01())
-          FloorInput(name: f.name, kind: f.kind, ratio: f.ratio, setbackArea: 10000),
-      ];
-      final input = UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: floors, unitArea: 70);
-      expect(calculateUnits(input, rules).estimated, isFalse); // القواعد المضمّنة معتمدة
+      expect(calculateUnits(res(), rules).estimated, isFalse);
       final draft = RuleSet([for (final x in defaultRules) x.copyWith(status: RuleStatus.underReview)]);
-      expect(calculateUnits(input, draft).estimated, isTrue);
+      expect(calculateUnits(res(), draft).estimated, isTrue);
     });
 
-    test('الإدخال يُحفظ ويُستعاد', () {
-      final i = UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20);
-      final back = UnitsInput.fromJson(i.toJson());
-      expect(calculateUnits(back, rules).units, 13);
+    test('الإدخال يُحفظ ويُستعاد، والدراسات السابقة تُقرأ', () {
+      final back = UnitsInput.fromJson(res(basement: 1).toJson());
+      expect(back.city, 'الجبيل');
+      expect(back.boundaries[0].streetWidth, 20);
+      expect(calculateUnits(back, rules).parkingDeficit, 7);
+      final old = UnitsInput.fromJson({
+        'kind': 'mixed',
+        'land_area': 600,
+        'unit_area': 70,
+        'floors': [
+          {'name': 'أرضي', 'kind': 'ground', 'ratio': 0.6},
+          {'name': 'متكرر 1', 'kind': 'typical', 'ratio': 0.7},
+          {'name': 'ملحق', 'kind': 'annex', 'ratio': 0.6},
+        ],
+      });
+      expect(old.use, LandUse.mixed);
+      expect(old.floors, 2);
+      expect(old.annex, isTrue);
+      expect(old.buildRatio, 0.6);
     });
   });
 
@@ -329,51 +368,26 @@ void main() {
       expect(polygonArea(l), 300);
       expect(insetArea(l, const [2, 2, 2, 2, 2, 2]), isNull);
     });
-
-    test('المضلع يقيّد مسطح الأدوار في المحرك', () {
-      final r = calculateUnits(
-        UnitsInput(
-          kind: BuildingKind.residential,
-          landArea: 0,
-          landPolygon: rect,
-          edgeSetbacks: const [3, 2, 2, 2],
-          floors: example01(),
-          unitArea: 70,
-        ),
-        rules,
-      );
-      expect(r.ok, isTrue);
-      expect(r.floors.first.allowedArea, closeTo(390, 1e-6)); // 65% أصغر من 400
-      expect(r.floors[1].allowedArea, closeTo(400, 1e-6)); // 75% = 450 > 400
-      expect(r.floors[1].limitedBySetback, isTrue);
-      expect(r.floors.last.allowedArea, closeTo(280, 1e-6)); // الملحق 70% من 400
-      final back = UnitsInput.fromJson(UnitsInput(
-        kind: BuildingKind.residential, landArea: 0, landPolygon: rect, edgeSetbacks: const [3, 2, 2, 2],
-        floors: example01(), unitArea: 70).toJson());
-      expect(back.effectiveLand, 600);
-      expect(back.edgeSetbacks, [3, 2, 2, 2]);
-    });
   });
 
   test('تقرير PDF يُنشأ بخطوط عربية مضمّنة', () async {
     pw.Font font(String w) =>
         pw.Font.ttf(ByteData.sublistView(File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytesSync()));
     final fonts = PdfFonts(font('Regular'), font('Bold'));
-    final r = calculateUnits(
-      UnitsInput(kind: BuildingKind.residential, landArea: 600, floors: example01(), unitArea: 70, availableParking: 20),
-      rules,
-    );
+    final r = calculateUnits(res(basement: 1), rules);
     final report = CalcReport(
       title: 'دراسة أرض حي الدانة',
-      kindLabel: 'حاسبة الوحدات السكنية',
-      headline: '${r.units} وحدة',
-      governing: 'القيد الحاكم: المواقف · المساحة تسمح بـ ${r.unitsByArea}',
-      warnings: const ['نتيجة تقديرية: المساحة داخل الارتدادات غير مُدخلة.'],
+      kindLabel: 'حاسبة الوحدات',
+      headline: '${r.residentialUnits} وحدة سكنية',
+      governing: 'المواقف: المطلوب ${r.parkingRequired} · المتاح ${r.parkingAvailable}',
+      warnings: ['عجز في المواقف: ${r.parkingDeficit} موقفًا.'],
       tables: [
-        const ReportTable('المدخلات', ['البند', 'القيمة'], [['مساحة الأرض', '600 م²'], ['المواقف المتاحة', '20']]),
-        ReportTable('تفصيل الحساب', ['الدور', 'المسطح المسموح', 'الصافي', 'الوحدات', 'الباقي'], [
-          for (final f in r.floors)
-            [f.input.name, '${f.allowedArea}', f.netArea.toStringAsFixed(1), '${f.units}', f.remainder.toStringAsFixed(1)],
+        const ReportTable('المدخلات', ['البند', 'القيمة'], [['مساحة الأرض', '600 م²'], ['نسبة البناء', '60%']]),
+        ReportTable('الارتدادات', ['الضلع', 'يحده', 'الطول', 'الارتداد'], [
+          for (final s in r.setbacks) ['${s.index + 1}', s.boundary.kind!.labelAr, '${s.boundary.length}', '${s.setback}'],
+        ]),
+        ReportTable('مسطحات البناء والوحدات', ['الدور', 'الاستخدام', 'المسطح', 'الوحدات'], [
+          for (final f in r.floors) [fillArgs(f.name, [f.number]), f.use.labelAr, f.area.toStringAsFixed(1), '${f.units}'],
         ]),
       ],
       checks: [...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks],

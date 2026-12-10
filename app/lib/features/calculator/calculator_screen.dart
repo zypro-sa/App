@@ -39,8 +39,8 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
           children: [
             _Entry(
               icon: Icons.apartment_outlined,
-              title: tr('حاسبة الوحدات السكنية'),
-              body: tr('عدد الوحدات من مساحة الأرض ونسب البناء والأدوار، مع قيد المواقف'),
+              title: tr('حاسبة الوحدات'),
+              body: tr('الارتدادات ومسطحات البناء وعدد الوحدات والمواقف المطلوبة'),
               onTap: () => context.go('/more/calculator/units'),
             ),
             const SizedBox(height: 10),
@@ -126,7 +126,8 @@ class _StudyTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final units = s.kind == 'units';
-    final value = units ? s.results['units'] : s.results['capacity'];
+    final legacy = s.results['units'];
+    final value = units ? (s.results['total_units'] ?? (legacy is num ? legacy : null)) : s.results['capacity'];
     final d = s.createdAt;
     final date = '${d.year}/${d.month}/${d.day}';
     return CardBox(
