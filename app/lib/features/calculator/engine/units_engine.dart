@@ -1,5 +1,6 @@
 // حاسبة الوحدات السكنية — دوال نقية بلا واجهة ولا قاعدة بيانات.
 // وثيقة المتطلبات: القسمان 01 و02.
+import 'polygon.dart';
 import 'rules.dart';
 
 enum BuildingKind {
@@ -59,6 +60,8 @@ class UnitsInput {
     this.frontage,
     this.villaAttached = false,
     this.localUnitCap,
+    this.landPolygon,
+    this.edgeSetbacks,
   });
   final BuildingKind kind;
   final double landArea;
@@ -69,6 +72,13 @@ class UnitsInput {
   final double? frontage; // للفلل
   final bool villaAttached;
   final int? localUnitCap; // حد عددي محلي معتمد إن وجد
+  final List<Pt>? landPolygon; // رؤوس الأرض غير المنتظمة بالمتر
+  final List<double>? edgeSetbacks; // ارتداد كل ضلع (الضلع i من الرأس i إلى التالي)
+
+  bool get hasPolygon => (landPolygon?.length ?? 0) >= 3;
+
+  /// مساحة الأرض: من المضلع إن أُدخل، وإلا القيمة المدخلة.
+  double get effectiveLand => hasPolygon ? polygonArea(landPolygon!) : landArea;
 
   /// يبني الأدوار في الحساب السريع من القواعد.
   static List<FloorInput> quickFloors(BuildingKind kind, RuleSet rules,
@@ -99,6 +109,8 @@ class UnitsInput {
         'frontage': frontage,
         'villa_attached': villaAttached,
         'local_unit_cap': localUnitCap,
+        'land_polygon': landPolygon == null ? null : [for (final p in landPolygon!) p.toJson()],
+        'edge_setbacks': edgeSetbacks,
       };
 
   factory UnitsInput.fromJson(Map<String, dynamic> m) => UnitsInput(
@@ -113,6 +125,10 @@ class UnitsInput {
         frontage: (m['frontage'] as num?)?.toDouble(),
         villaAttached: m['villa_attached'] == true,
         localUnitCap: (m['local_unit_cap'] as num?)?.toInt(),
+        landPolygon: (m['land_polygon'] as List?)
+            ?.map((e) => Pt.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        edgeSetbacks: (m['edge_setbacks'] as List?)?.map((e) => (e as num).toDouble()).toList(),
       );
 }
 
@@ -179,7 +195,11 @@ class UnitsResult {
 
 UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final errors = <String>[];
-  if (i.landArea <= 0) errors.add('أدخل مساحة الأرض');
+  final land = i.effectiveLand;
+  if (land <= 0) errors.add('أدخل مساحة الأرض');
+  if (i.hasPolygon && (i.edgeSetbacks?.length ?? 0) != i.landPolygon!.length) {
+    errors.add('أدخل ارتداد كل ضلع من أضلاع الأرض');
+  }
   if (i.unitArea <= 0) errors.add('أدخل مساحة نموذج الوحدة');
   if (i.servicesRatio < 0 || i.servicesRatio >= 1) errors.add('نسبة الخدمات يجب أن تكون بين 0% و99%');
   if ((i.availableParking ?? 0) < 0) errors.add('عدد المواقف لا يكون سالبًا');
@@ -208,6 +228,7 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final floors = <FloorResult>[];
   double below = 0;
   var anySetbackKnown = false;
+  final double? polyInset = i.hasPolygon ? insetArea(i.landPolygon!, i.edgeSetbacks!) : null;
   for (final f in i.floors) {
     double allowed;
     var bySetback = false;
@@ -215,12 +236,13 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
       allowed = f.directArea!;
       anySetbackKnown = true;
     } else {
-      final byRatio = f.kind == FloorKind.annex ? below * f.ratio : i.landArea * f.ratio;
+      final byRatio = f.kind == FloorKind.annex ? below * f.ratio : land * f.ratio;
       allowed = byRatio;
-      if (f.setbackArea != null) {
+      final setback = f.setbackArea ?? (f.kind == FloorKind.annex ? null : polyInset);
+      if (setback != null) {
         anySetbackKnown = true;
-        if (f.setbackArea! < byRatio) {
-          allowed = f.setbackArea!;
+        if (setback < byRatio) {
+          allowed = setback;
           bySetback = true;
         }
       }
@@ -254,7 +276,7 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     final eligible = floors.where((f) => f.netArea >= minNet).length;
     byArea = frontStatus == CheckStatus.unmet ? 1 : (eligible == 0 ? 1 : eligible);
     final small = rules.v(RuleCodes.villaParkingSmallPlot);
-    parkingRequired = byArea > 1 ? byArea : (i.landArea <= small ? 1 : 2);
+    parkingRequired = byArea > 1 ? byArea : (land <= small ? 1 : 2);
     byParking = i.availableParking == null
         ? null
         : (byArea > 1 ? i.availableParking! : (i.availableParking! >= parkingRequired ? 1 : 0));
@@ -295,6 +317,10 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     i.availableParking == null ? CheckStatus.unverified : (deficit == 0 ? CheckStatus.met : CheckStatus.unmet),
     detailAr: deficit == null || deficit == 0 ? '' : 'العجز $deficit موقفًا',
   ));
+  if (i.hasPolygon && polyInset == null) {
+    checks.add(const CalcCheck('الأرض غير محدّبة', CheckStatus.unverified,
+        detailAr: 'لا تُحسب الارتدادات آليًا لهذا الشكل؛ أدخل المساحة داخل الارتدادات لكل دور'));
+  }
   checks.add(CalcCheck(
     'الشكل الهندسي والارتدادات',
     anySetbackKnown ? CheckStatus.met : CheckStatus.unverified,

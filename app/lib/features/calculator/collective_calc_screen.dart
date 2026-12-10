@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
+import '../../core/web/web_tools.dart';
+import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
+import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
 import 'engine/collective_engine.dart';
@@ -57,6 +60,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
   final _unbuilt = TextEditingController();
   final _trees = TextEditingController();
   final _street = TextEditingController();
+  CalcStudy? _saved;
 
   List<TextEditingController> get _all => [
         _persons, _toilets, _sinks, _showers, _rest, _beds, _lockers, _cars, _busCount, _busCap, _floors,
@@ -101,6 +105,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       _unbuilt.text = t(i.unbuiltArea);
       _trees.text = t(i.trees);
       _street.text = t(i.streetWidth);
+      _saved = s;
     }
   }
 
@@ -152,22 +157,82 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
   }
 
   Future<void> _save(CollectiveInput input, CollectiveResult r, RuleSet rules) async {
-    final title = await askStudyTitle(context, tr('{0} · {1} فرد', [tr(_category.labelAr), r.capacity]));
-    if (title == null || !mounted) return;
-    final ok = await runAction(
+    final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
+    if (!mounted) return;
+    final res = await askStudySave(context, tr('{0} · {1} فرد', [tr(_category.labelAr), r.capacity]), clients);
+    if (res == null || !mounted) return;
+    await runAction(
       context,
-      () => ref.read(calculatorRepoProvider).saveStudy(
-            kind: 'collective',
-            title: title,
-            inputs: input.toJson(),
-            results: r.toJson(),
-            estimated: r.partial || !rules.allApproved(r.ruleCodes),
-            rules: rules,
-            ruleCodes: r.ruleCodes,
-          ),
+      () async {
+        final saved = await ref.read(calculatorRepoProvider).saveStudy(
+              kind: 'collective',
+              title: res.$1,
+              clientId: res.$2,
+              inputs: input.toJson(),
+              results: r.toJson(),
+              estimated: r.partial || !rules.allApproved(r.ruleCodes),
+              rules: rules,
+              ruleCodes: r.ruleCodes,
+            );
+        if (mounted) setState(() => _saved = saved);
+      },
       success: tr('حُفظت الدراسة'),
     );
-    if (ok) ref.invalidate(calcStudiesProvider);
+    ref.invalidate(calcStudiesProvider);
+  }
+
+  String _req(Requirement q) => '${fmtNum(q.required)}${q.unit.isEmpty ? '' : ' ${tr(q.unit)}'}';
+
+  void _report(CollectiveInput input, CollectiveResult r, LoadedRules lr) {
+    final governing = input.targetMode
+        ? tr('المتطلبات الدنيا لعدد مستهدف')
+        : r.governing == null
+            ? ''
+            : tr('القيد الحاكم: {0}', [tr(r.governing!.labelAr)]);
+    printHtml(calcReportHtml(CalcReport(
+      title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة السكن الجماعي'),
+      kindLabel: tr('السكن الجماعي للأفراد'),
+      headline: tr('{0} فرد', [r.capacity]),
+      governing: governing,
+      studyNumber: _saved?.number,
+      clientName: _saved?.clientName,
+      preparedBy: ref.read(profileProvider).valueOrNull?.name,
+      ruleSetVersion: lr.rules.version,
+      warnings: [
+        if (r.partial) tr('نتيجة جزئية: بعض القيود غير معروفة، ولا تُعامل كصفر.'),
+        if (!lr.rules.allApproved(r.ruleCodes)) tr('بعض القواعد المستخدمة غير معتمدة.'),
+        if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
+      ],
+      tables: [
+        ReportTable(tr('المدخلات'), [tr('البند'), tr('القيمة')], [
+          [tr('التصنيف'), tr(input.category.labelAr)],
+          if (input.category != HousingCategory.cabins) [tr('النطاق'), tr(input.scope.labelAr)],
+          [tr('طريقة الحساب'), input.targetMode ? tr('عدد مستهدف') : tr('مبنى قائم')],
+          if (input.targetMode) [tr('عدد الأفراد المستهدف'), '${input.targetPersons}'],
+          if (!input.targetMode)
+            for (final g in input.rooms) [tr('غرف نوم'), tr('{0} غرفة × {1} م²', [g.count, fmtNum(g.area)])],
+          [tr('عدد الأدوار'), '${input.floors}'],
+          if (input.category == HousingCategory.compound) [tr('عدد المباني'), '${input.buildings}'],
+          [tr('خدمة إعاشة أو مطبخ مركزي'), input.catering ? tr('نعم') : tr('لا')],
+        ]),
+        if (!input.targetMode)
+          ReportTable(tr('الطاقة حسب كل قيد'), [tr('القيد'), tr('الطاقة')], [
+            for (final l in r.limits) [tr(l.labelAr), l.capacity == null ? tr('غير معروف') : '${l.capacity}'],
+          ]),
+        ReportTable(tr('المطلوب والمتوفر والعجز'), [tr('البند'), tr('المطلوب'), tr('المتوفر'), tr('العجز')], [
+          for (final q in r.requirements)
+            [
+              tr(q.labelAr),
+              _req(q),
+              q.available == null ? tr('غير معروف') : fmtNum(q.available),
+              q.deficit == null ? '—' : fmtNum(q.deficit),
+            ],
+        ]),
+      ],
+      checks: r.checks,
+      rules: lr.rules,
+      ruleCodes: r.ruleCodes,
+    )));
   }
 
   void _refresh() => setState(() {});
@@ -193,6 +258,12 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         final cabins = _category == HousingCategory.cabins;
         return Scaffold(
           appBar: sectionAppBar(tr('السكن الجماعي'), subtitle: tr('الطاقة الاستيعابية والمرافق المطلوبة'), actions: [
+            if (r.ok)
+              IconButton(
+                tooltip: tr('تقرير PDF'),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                onPressed: () => _report(input, r, lr),
+              ),
             if (r.ok)
               IconButton(
                 tooltip: tr('حفظ الدراسة'),

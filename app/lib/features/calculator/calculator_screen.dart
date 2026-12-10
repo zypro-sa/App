@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/i18n.dart';
+import '../../core/permissions.dart';
+import '../../data/repository.dart' show profileProvider;
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
@@ -27,6 +29,9 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
   Widget build(BuildContext context) {
     final studies = ref.watch(calcStudiesProvider);
     final rules = ref.watch(calcRulesProvider).valueOrNull;
+    final profile = ref.watch(profileProvider).valueOrNull;
+    bool can(String k) => profile?.can(k) ?? false;
+    final manageRules = can(Permissions.calculatorRules) || can(Permissions.calculatorApprove);
     return Scaffold(
       appBar: sectionAppBar(tr('الحاسبة العقارية'), subtitle: tr('دراسات أولية وفق الاشتراطات البلدية')),
       body: RefreshIndicator(
@@ -50,6 +55,15 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
               body: tr('الطاقة الاستيعابية لمبنى قائم، أو المرافق المطلوبة لعدد مستهدف'),
               onTap: () => context.go('/more/calculator/collective'),
             ),
+            if (manageRules) ...[
+              const SizedBox(height: 10),
+              _Entry(
+                icon: Icons.rule_outlined,
+                title: tr('القواعد والمراجع'),
+                body: tr('اقتراح تعديل القواعد واعتمادها وسجل التدقيق'),
+                onTap: () => context.go('/more/calculator/rules'),
+              ),
+            ],
             if (rules != null && !rules.fromServer) ...[
               const SizedBox(height: 10),
               Pill(tr('القواعد من نسخة التطبيق؛ تعذّر تحميلها من الخادم'), fg: AppColors.waiting, bg: AppColors.waitingSoft),
@@ -58,7 +72,7 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
             SectionHeader(tr('الدراسات المحفوظة')),
             const SizedBox(height: 8),
             TextField(
-              decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('ابحث بعنوان الدراسة')),
+              decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('ابحث بالعنوان أو العميل')),
               onChanged: (v) => setState(() => _query = v.trim()),
             ),
             const SizedBox(height: 10),
@@ -66,7 +80,9 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
               value: studies,
               onRetry: () => ref.invalidate(calcStudiesProvider),
               builder: (all) {
-                final list = all.where((s) => _query.isEmpty || s.title.contains(_query)).toList();
+                final list = all
+                    .where((s) => _query.isEmpty || s.title.contains(_query) || (s.clientName ?? '').contains(_query))
+                    .toList();
                 if (list.isEmpty) return EmptyState(tr('لا توجد دراسات محفوظة'), icon: Icons.calculate_outlined);
                 return Column(children: [
                   for (final s in list) ...[_StudyTile(s, onOpen: () => _open(s)), const SizedBox(height: 8)],
@@ -142,7 +158,9 @@ class _StudyTile extends ConsumerWidget {
                 Text(
                   [
                     units ? tr('{0} وحدة', [fmtNum(value as num?)]) : tr('{0} فرد', [fmtNum(value as num?)]),
+                    if (s.clientName != null && s.clientName!.isNotEmpty) s.clientName!,
                     date,
+                    if (s.createdBy != null && s.createdBy!.isNotEmpty) s.createdBy!,
                     if (s.estimated) tr('تقديرية'),
                   ].join(' · '),
                   style: TextStyle(fontSize: 13, color: AppColors.muted),

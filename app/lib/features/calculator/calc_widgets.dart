@@ -299,18 +299,37 @@ class SourcesCard extends StatelessWidget {
       };
 }
 
-/// يطلب عنوان الدراسة قبل حفظها.
-Future<String?> askStudyTitle(BuildContext context, String suggested) {
+/// يطلب عنوان الدراسة والعميل (اختياري) قبل حفظها.
+Future<(String, String?)?> askStudySave(BuildContext context, String suggested, List<(String, String)> clients) {
   final c = TextEditingController(text: suggested);
-  return showDialog<String>(
+  String? client;
+  return showDialog<(String, String?)>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr('حفظ الدراسة')),
-      content: TextField(controller: c, autofocus: true, decoration: InputDecoration(labelText: tr('عنوان الدراسة'))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('حفظ'))),
-      ],
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setD) => AlertDialog(
+        title: Text(tr('حفظ الدراسة')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: c, autofocus: true, decoration: InputDecoration(labelText: tr('عنوان الدراسة'))),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String?>(
+              value: client,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: tr('العميل (اختياري)')),
+              items: [
+                DropdownMenuItem<String?>(value: null, child: Text(tr('بدون عميل'))),
+                for (final (id, name) in clients) DropdownMenuItem<String?>(value: id, child: Text(name)),
+              ],
+              onChanged: (v) => setD(() => client = v),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, (c.text.trim(), client)), child: Text(tr('حفظ'))),
+        ],
+      ),
     ),
   );
 }

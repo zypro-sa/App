@@ -15,6 +15,10 @@ class CalcStudy {
     required this.results,
     required this.estimated,
     required this.createdAt,
+    this.clientId,
+    this.clientName,
+    this.createdBy,
+    this.ruleSet = '',
   });
   final String id;
   final String kind; // units | collective
@@ -23,6 +27,13 @@ class CalcStudy {
   final Map<String, dynamic> results;
   final bool estimated;
   final DateTime createdAt;
+  final String? clientId;
+  final String? clientName;
+  final String? createdBy;
+  final String ruleSet;
+
+  /// رقم مختصر للدراسة في التقارير.
+  String get number => id.replaceAll('-', '').substring(0, 8).toUpperCase();
 
   factory CalcStudy.fromMap(Map<String, dynamic> m) => CalcStudy(
         id: m['id'] as String,
@@ -32,6 +43,10 @@ class CalcStudy {
         results: Map<String, dynamic>.from(m['results'] as Map),
         estimated: m['estimated'] == true,
         createdAt: DateTime.parse(m['created_at'] as String).toLocal(),
+        clientId: m['client_id'] as String?,
+        clientName: (m['client'] as Map?)?['name'] as String?,
+        createdBy: (m['author'] as Map?)?['name'] as String?,
+        ruleSet: ((m['rule_versions'] as Map?)?['set'] ?? '') as String,
       );
 }
 
@@ -70,14 +85,16 @@ class CalculatorRepository {
   Future<List<CalcStudy>> studies() async {
     final rows = await _db
         .from('calc_studies')
-        .select('id, kind, title, inputs, results, estimated, created_at')
+        .select('id, kind, title, inputs, results, estimated, created_at, client_id, rule_versions, '
+            'client:clients(name), author:profiles!calc_studies_created_by_fkey(name)')
         .isFilter('deleted_at', null)
         .order('created_at', ascending: false)
         .limit(100);
     return [for (final r in rows) CalcStudy.fromMap(r)];
   }
 
-  Future<void> saveStudy({
+  Future<CalcStudy> saveStudy({
+    String? clientId,
     required String kind,
     required String title,
     required Map<String, dynamic> inputs,
@@ -89,7 +106,8 @@ class CalculatorRepository {
     final versions = {
       for (final c in ruleCodes) c: {'value': rules.v(c), 'status': rules.rule(c).status.db},
     };
-    await _db.from('calc_studies').insert({
+    final row = await _db.from('calc_studies').insert({
+      'client_id': clientId,
       'kind': kind,
       'title': title,
       'inputs': inputs,
@@ -97,7 +115,40 @@ class CalculatorRepository {
       'estimated': estimated,
       'rule_versions': {'set': rules.version, 'rules': versions},
       'created_by': _db.auth.currentUser!.id,
-    });
+    }).select('id, kind, title, inputs, results, estimated, created_at, client_id, rule_versions, '
+        'client:clients(name), author:profiles!calc_studies_created_by_fkey(name)').single();
+    return CalcStudy.fromMap(row);
+  }
+
+  /// العملاء للربط الاختياري بالدراسة.
+  Future<List<(String, String)>> clients() async {
+    final rows = await _db.from('clients').select('id, name').isFilter('deleted_at', null).order('name').limit(500);
+    return [for (final r in rows) (r['id'] as String, (r['name'] ?? '') as String)];
+  }
+
+  // ---------------- إدارة القواعد ----------------
+  Future<List<RuleRow>> ruleRows() async {
+    final rows = await _db
+        .from('calc_rules')
+        .select('code, value, unit, label, pages, status, version, updated_at, approved_at, '
+            'proposer:profiles!calc_rules_proposed_by_fkey(name), approver:profiles!calc_rules_approved_by_fkey(name)')
+        .order('code');
+    return [for (final r in rows) RuleRow.fromMap(r)];
+  }
+
+  Future<void> proposeRule(String code, {required double value, required String pages}) =>
+      _db.from('calc_rules').update({'value': value, 'pages': pages}).eq('code', code);
+
+  Future<void> setRuleStatus(String code, RuleStatus status) =>
+      _db.from('calc_rules').update({'status': status.db}).eq('code', code);
+
+  Future<List<Map<String, dynamic>>> auditEvents() async {
+    final rows = await _db
+        .from('calc_audit_events')
+        .select('entity, entity_id, action, after, created_at, actor:profiles!calc_audit_events_actor_fkey(name)')
+        .order('created_at', ascending: false)
+        .limit(60);
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
   }
 
   Future<void> deleteStudy(String id) => _db
@@ -105,6 +156,48 @@ class CalculatorRepository {
       .update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
 }
 
+/// قاعدة كما هي في الخادم، لشاشة الإدارة.
+class RuleRow {
+  const RuleRow({
+    required this.code,
+    required this.value,
+    required this.unit,
+    required this.label,
+    required this.pages,
+    required this.status,
+    required this.version,
+    this.proposer,
+    this.approver,
+    this.approvedAt,
+  });
+  final String code;
+  final double value;
+  final String unit;
+  final String label;
+  final String pages;
+  final RuleStatus status;
+  final int version;
+  final String? proposer;
+  final String? approver;
+  final DateTime? approvedAt;
+
+  factory RuleRow.fromMap(Map<String, dynamic> m) => RuleRow(
+        code: m['code'] as String,
+        value: (m['value'] as num).toDouble(),
+        unit: (m['unit'] ?? '') as String,
+        label: (m['label'] ?? '') as String,
+        pages: (m['pages'] ?? '') as String,
+        status: RuleStatus.from(m['status'] as String?),
+        version: (m['version'] as num?)?.toInt() ?? 1,
+        proposer: (m['proposer'] as Map?)?['name'] as String?,
+        approver: (m['approver'] as Map?)?['name'] as String?,
+        approvedAt: m['approved_at'] == null ? null : DateTime.parse(m['approved_at'] as String).toLocal(),
+      );
+}
+
 final calculatorRepoProvider = Provider((_) => CalculatorRepository());
 final calcRulesProvider = FutureProvider<LoadedRules>((ref) => ref.watch(calculatorRepoProvider).rules());
 final calcStudiesProvider = FutureProvider<List<CalcStudy>>((ref) => ref.watch(calculatorRepoProvider).studies());
+final calcClientsProvider = FutureProvider<List<(String, String)>>((ref) => ref.watch(calculatorRepoProvider).clients());
+final calcRuleRowsProvider = FutureProvider<List<RuleRow>>((ref) => ref.watch(calculatorRepoProvider).ruleRows());
+final calcAuditProvider = FutureProvider<List<Map<String, dynamic>>>((ref) => ref.watch(calculatorRepoProvider).auditEvents());

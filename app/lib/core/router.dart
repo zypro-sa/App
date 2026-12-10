@@ -16,6 +16,7 @@ import '../features/auth/set_password_screen.dart';
 import '../features/calculator/calculator_repository.dart' show CalcStudy;
 import '../features/calculator/calculator_screen.dart';
 import '../features/calculator/collective_calc_screen.dart';
+import '../features/calculator/rules_screen.dart';
 import '../features/calculator/units_calc_screen.dart';
 import '../features/finance/finance_screen.dart';
 import '../features/notes/notes_screen.dart';
@@ -147,6 +148,7 @@ final appRouter = GoRouter(
                 path: 'calculator',
                 builder: (_, __) => const CalculatorScreen(),
                 routes: [
+                  GoRoute(path: 'rules', builder: (_, __) => const CalcRulesScreen()),
                   GoRoute(path: 'units', builder: (_, s) => UnitsCalcScreen(study: s.extra is CalcStudy ? s.extra as CalcStudy : null)),
                   GoRoute(
                     path: 'collective',

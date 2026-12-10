@@ -1,6 +1,8 @@
 // اختبارات القبول من وثيقة متطلبات الحاسبة العقارية (القسم 07).
 import 'package:flutter_test/flutter_test.dart';
+import 'package:personal_assistant/features/calculator/calc_report.dart';
 import 'package:personal_assistant/features/calculator/engine/collective_engine.dart';
+import 'package:personal_assistant/features/calculator/engine/polygon.dart';
 import 'package:personal_assistant/features/calculator/engine/rules.dart';
 import 'package:personal_assistant/features/calculator/engine/units_engine.dart';
 
@@ -259,5 +261,78 @@ void main() {
       expect(back.rooms.single.area, 16);
       expect(back.busCapacities, [30]);
     });
+  });
+
+  group('شكل الأرض غير المنتظم', () {
+    const rect = [Pt(0, 0), Pt(20, 0), Pt(20, 30), Pt(0, 30)];
+    test('مساحة المستطيل وارتداداته: (20−4) × (30−5) = 400', () {
+      expect(polygonArea(rect), 600);
+      expect(insetArea(rect, const [3, 2, 2, 2]), closeTo(400, 1e-6));
+      // الترتيب مع عقارب الساعة يعطي النتيجة نفسها
+      final cw = rect.reversed.toList();
+      // بعد العكس: الضلع 0 هو العلوي، والأمامي (السفلي) صار الضلع 2
+      expect(insetArea(cw, const [2, 2, 3, 2]), closeTo(400, 1e-6));
+    });
+
+    test('شبه منحرف', () {
+      const trap = [Pt(0, 0), Pt(30, 0), Pt(20, 20), Pt(10, 20)];
+      expect(polygonArea(trap), 400);
+      final a = insetArea(trap, const [0, 0, 0, 0]);
+      expect(a, closeTo(400, 1e-6));
+      expect(insetArea(trap, const [3, 2, 2, 2])!, lessThan(400));
+    });
+
+    test('الشكل غير المحدّب لا يُحسب آليًا', () {
+      const l = [Pt(0, 0), Pt(20, 0), Pt(20, 10), Pt(10, 10), Pt(10, 20), Pt(0, 20)];
+      expect(isConvex(l), isFalse);
+      expect(polygonArea(l), 300);
+      expect(insetArea(l, const [2, 2, 2, 2, 2, 2]), isNull);
+    });
+
+    test('المضلع يقيّد مسطح الأدوار في المحرك', () {
+      final r = calculateUnits(
+        UnitsInput(
+          kind: BuildingKind.apartments,
+          landArea: 0,
+          landPolygon: rect,
+          edgeSetbacks: const [3, 2, 2, 2],
+          floors: example01(),
+          unitArea: 70,
+        ),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      expect(r.floors.first.allowedArea, closeTo(390, 1e-6)); // 65% أصغر من 400
+      expect(r.floors[1].allowedArea, closeTo(400, 1e-6)); // 75% = 450 > 400
+      expect(r.floors[1].limitedBySetback, isTrue);
+      expect(r.floors.last.allowedArea, closeTo(280, 1e-6)); // الملحق 70% من 400
+      final back = UnitsInput.fromJson(UnitsInput(
+        kind: BuildingKind.apartments, landArea: 0, landPolygon: rect, edgeSetbacks: const [3, 2, 2, 2],
+        floors: example01(), unitArea: 70).toJson());
+      expect(back.effectiveLand, 600);
+      expect(back.edgeSetbacks, [3, 2, 2, 2]);
+    });
+  });
+
+  test('تقرير الدراسة يهرّب النصوص ويحوي المراجع', () {
+    final r = calculateUnits(
+      UnitsInput(kind: BuildingKind.apartments, landArea: 600, floors: example01(), unitArea: 70),
+      rules,
+    );
+    final html = calcReportHtml(CalcReport(
+      title: 'دراسة <اختبار>',
+      kindLabel: 'حاسبة الوحدات السكنية',
+      headline: '22 وحدة',
+      governing: 'المساحة',
+      tables: const [],
+      checks: r.checks,
+      rules: rules,
+      ruleCodes: r.ruleCodes,
+      clientName: 'عميل',
+    ), now: DateTime(2026, 12, 10));
+    expect(html, contains('dir="rtl"'));
+    expect(html, contains('&lt;اختبار&gt;'));
+    expect(html, contains('2026/12/10'));
+    expect(html, contains('momah.gov.sa'));
   });
 }

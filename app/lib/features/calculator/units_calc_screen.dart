@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
+import '../../core/web/web_tools.dart';
+import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
+import 'calc_report.dart';
 import 'calc_widgets.dart';
 import 'calculator_repository.dart';
+import 'engine/polygon.dart';
 import 'engine/rules.dart';
 import 'engine/units_engine.dart';
 
@@ -33,6 +37,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   final _localCap = TextEditingController();
   final List<TextEditingController> _setbacks = [];
   final List<TextEditingController> _direct = [];
+  bool _irregular = false;
+  final List<_Vertex> _vertices = [];
+  CalcStudy? _saved;
 
   @override
   void initState() {
@@ -54,7 +61,21 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         _setbacks.add(TextEditingController(text: f.setbackArea == null ? '' : fmtNum(f.setbackArea)));
         _direct.add(TextEditingController(text: f.directArea == null ? '' : fmtNum(f.directArea)));
       }
-      _detailed = i.floors.any((f) => f.setbackArea != null || f.directArea != null);
+      _detailed = i.floors.any((f) => f.setbackArea != null || f.directArea != null) || i.hasPolygon;
+      if (i.hasPolygon) {
+        _irregular = true;
+        for (var k = 0; k < i.landPolygon!.length; k++) {
+          final p = i.landPolygon![k];
+          final sb = (i.edgeSetbacks != null && k < i.edgeSetbacks!.length) ? i.edgeSetbacks![k] : null;
+          _vertices.add(_Vertex(fmtNum(p.x, digits: 2), fmtNum(p.y, digits: 2), sb == null ? '' : fmtNum(sb)));
+        }
+      }
+      _saved = s;
+    }
+    if (_vertices.isEmpty) {
+      for (final v in const [('0', '0', '3'), ('20', '0', '2'), ('20', '30', '2'), ('0', '30', '2')]) {
+        _vertices.add(_Vertex(v.$1, v.$2, v.$3));
+      }
     }
   }
 
@@ -62,6 +83,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   void dispose() {
     for (final c in [_land, _typical, _unit, _services, _parking, _frontage, _localCap, ..._setbacks, ..._direct]) {
       c.dispose();
+    }
+    for (final v in _vertices) {
+      v.dispose();
     }
     super.dispose();
   }
@@ -97,26 +121,91 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       frontage: numOf(_frontage),
       villaAttached: _attached,
       localUnitCap: intOf(_localCap),
+      landPolygon: _usePolygon ? [for (final v in _vertices) Pt(numOf(v.x) ?? 0, numOf(v.y) ?? 0)] : null,
+      edgeSetbacks: _usePolygon ? [for (final v in _vertices) numOf(v.setback) ?? 0] : null,
     );
   }
 
+  bool get _usePolygon => _detailed && _irregular && _vertices.length >= 3;
+
   Future<void> _save(UnitsInput input, UnitsResult r, RuleSet rules) async {
-    final title = await askStudyTitle(context, tr('{0} · أرض {1} م²', [tr(_kind.labelAr), fmtNum(input.landArea)]));
-    if (title == null || !mounted) return;
-    final ok = await runAction(
+    final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
+    if (!mounted) return;
+    final res = await askStudySave(
+        context, tr('{0} · أرض {1} م²', [tr(_kind.labelAr), fmtNum(input.effectiveLand)]), clients);
+    if (res == null || !mounted) return;
+    await runAction(
       context,
-      () => ref.read(calculatorRepoProvider).saveStudy(
-            kind: 'units',
-            title: title,
-            inputs: input.toJson(),
-            results: r.toJson(),
-            estimated: r.estimated,
-            rules: rules,
-            ruleCodes: r.ruleCodes,
-          ),
+      () async {
+        final saved = await ref.read(calculatorRepoProvider).saveStudy(
+              kind: 'units',
+              title: res.$1,
+              clientId: res.$2,
+              inputs: input.toJson(),
+              results: r.toJson(),
+              estimated: r.estimated,
+              rules: rules,
+              ruleCodes: r.ruleCodes,
+            );
+        if (mounted) setState(() => _saved = saved);
+      },
       success: tr('حُفظت الدراسة'),
     );
-    if (ok) ref.invalidate(calcStudiesProvider);
+    ref.invalidate(calcStudiesProvider);
+  }
+
+  void _report(UnitsInput input, UnitsResult r, LoadedRules lr) {
+    final villa = input.kind == BuildingKind.villa;
+    printHtml(calcReportHtml(CalcReport(
+      title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة الوحدات السكنية'),
+      kindLabel: tr('حاسبة الوحدات السكنية'),
+      headline: tr('{0} وحدة', [r.units]),
+      governing: _limitText(r),
+      studyNumber: _saved?.number,
+      clientName: _saved?.clientName,
+      preparedBy: ref.read(profileProvider).valueOrNull?.name,
+      ruleSetVersion: lr.rules.version,
+      warnings: [
+        if (r.estimated) tr('نتيجة تقديرية: قواعد غير معتمدة أو شكل الأرض غير محقق.'),
+        if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
+      ],
+      tables: [
+        ReportTable(tr('المدخلات'), [tr('البند'), tr('القيمة')], [
+          [tr('نوع المبنى'), tr(input.kind.labelAr)],
+          [tr('مساحة الأرض'), '${fmtNum(input.effectiveLand)} ${tr('م²')}'],
+          if (input.hasPolygon) [tr('شكل الأرض'), tr('مضلع من {0} رؤوس', [input.landPolygon!.length])],
+          if (!villa) [tr('المساحة الإجمالية لنموذج الوحدة'), '${fmtNum(input.unitArea)} ${tr('م²')}'],
+          [tr('خصم الخدمات والجدران المشتركة'), '${fmtNum(input.servicesRatio * 100)}%'],
+          [tr('المواقف المتاحة'), input.availableParking?.toString() ?? tr('غير معروف')],
+          if (input.frontage != null) [tr('عرض واجهة القطعة'), '${fmtNum(input.frontage)} ${tr('م')}'],
+          if (input.localUnitCap != null) [tr('حد عددي محلي معتمد'), '${input.localUnitCap}'],
+        ]),
+        ReportTable(tr('تفصيل الحساب'), [tr('الدور'), tr('المسطح المسموح'), tr('الصافي'), tr('الوحدات'), tr('الباقي')], [
+          for (final f in r.floors)
+            [
+              tr(f.input.name) + (f.limitedBySetback ? tr(' · مقيد بالارتدادات') : ''),
+              fmtNum(f.allowedArea),
+              fmtNum(f.netArea),
+              villa ? '—' : '${f.units}',
+              villa ? '—' : fmtNum(f.remainder),
+            ],
+          [tr('الإجمالي'), fmtNum(r.grossArea), fmtNum(r.netArea), '${r.unitsByArea}', ''],
+        ]),
+        ReportTable(tr('المطلوب والمتوفر والعجز'), [tr('البند'), tr('المطلوب'), tr('المتوفر'), tr('العجز')], [
+          [
+            tr('مواقف السيارات'),
+            '${r.parkingRequired}',
+            input.availableParking?.toString() ?? tr('غير معروف'),
+            r.parkingDeficit?.toString() ?? '—',
+          ],
+          [tr('العدد حسب المساحة'), '${r.unitsByArea}', '', ''],
+          [tr('العدد حسب المواقف'), r.unitsByParking?.toString() ?? tr('غير معروف'), '', ''],
+        ]),
+      ],
+      checks: r.checks,
+      rules: lr.rules,
+      ruleCodes: r.ruleCodes,
+    )));
   }
 
   @override
@@ -140,6 +229,12 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         final villa = _kind == BuildingKind.villa;
         return Scaffold(
           appBar: sectionAppBar(tr('حاسبة الوحدات السكنية'), subtitle: tr('حسب المساحة والمواقف'), actions: [
+            if (r.ok)
+              IconButton(
+                tooltip: tr('تقرير PDF'),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                onPressed: () => _report(input, r, lr),
+              ),
             if (r.ok)
               IconButton(
                 tooltip: tr('حفظ الدراسة'),
@@ -178,7 +273,13 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     ),
                     const SizedBox(height: 14),
                     FieldGrid([
-                      NumField(_land, tr('مساحة الأرض'), suffix: tr('م²'), onChanged: () => setState(() {})),
+                      if (_usePolygon)
+                        InputDecorator(
+                          decoration: InputDecoration(labelText: tr('مساحة الأرض (من الشكل)')),
+                          child: Text('${fmtNum(input.effectiveLand)} ${tr('م²')}'),
+                        )
+                      else
+                        NumField(_land, tr('مساحة الأرض'), suffix: tr('م²'), onChanged: () => setState(() {})),
                       if (!villa)
                         NumField(_typical, tr('الأدوار المتكررة فوق الأرضي'), decimal: false,
                             onChanged: () => setState(() {})),
@@ -215,6 +316,15 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                       value: _detailed,
                       onChanged: (v) => setState(() => _detailed = v),
                     ),
+                    if (_detailed)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('أرض غير منتظمة (من رؤوس المضلع)')),
+                        subtitle: Text(tr('إحداثيات الرؤوس بالمتر من كروكي المساحة، وارتداد كل ضلع')),
+                        value: _irregular,
+                        onChanged: (v) => setState(() => _irregular = v),
+                      ),
+                    if (_detailed && _irregular) ..._polygonEditor(input),
                     if (_detailed)
                       for (var k = 0; k < input.floors.length; k++) ...[
                         const SizedBox(height: 8),
@@ -263,6 +373,68 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     }
   }
 
+  List<Widget> _polygonEditor(UnitsInput input) {
+    final poly = input.landPolygon;
+    final inset = (poly != null && input.edgeSetbacks != null) ? insetArea(poly, input.edgeSetbacks!) : null;
+    final lengths = poly == null ? const <double>[] : edgeLengths(poly);
+    return [
+      for (var k = 0; k < _vertices.length; k++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              SizedBox(width: 28, child: Text('${k + 1}', style: TextStyle(color: AppColors.muted))),
+              Expanded(child: NumField(_vertices[k].x, 'x', suffix: tr('م'), onChanged: () => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(child: NumField(_vertices[k].y, 'y', suffix: tr('م'), onChanged: () => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumField(
+                  _vertices[k].setback,
+                  k < lengths.length
+                      ? tr('ارتداد الضلع {0}→{1} ({2} م)', [k + 1, (k + 1) % _vertices.length + 1, fmtNum(lengths[k])])
+                      : tr('ارتداد الضلع'),
+                  suffix: tr('م'),
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+              IconButton(
+                tooltip: tr('حذف'),
+                icon: Icon(Icons.close, color: AppColors.danger),
+                onPressed: _vertices.length <= 3
+                    ? null
+                    : () {
+                        final v = _vertices.removeAt(k);
+                        setState(() {});
+                        WidgetsBinding.instance.addPostFrameCallback((_) => v.dispose());
+                      },
+              ),
+            ],
+          ),
+        ),
+      Row(
+        children: [
+          TextButton.icon(
+            onPressed: () => setState(() => _vertices.add(_Vertex('', '', ''))),
+            icon: const Icon(Icons.add),
+            label: Text(tr('إضافة رأس')),
+          ),
+          const Spacer(),
+          if (poly != null)
+            Flexible(
+              child: Text(
+                inset == null
+                    ? tr('الشكل غير محدّب: أدخل المساحة داخل الارتدادات لكل دور')
+                    : tr('المساحة داخل الارتدادات: {0} م²', [fmtNum(inset)]),
+                style: TextStyle(fontSize: 13, color: inset == null ? AppColors.waiting : AppColors.accentText),
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
+
   String _limitText(UnitsResult r) => switch (r.limit) {
         UnitsLimit.parking => tr('القيد الحاكم: المواقف · المساحة تسمح بـ {0}', [r.unitsByArea]),
         UnitsLimit.local => tr('القيد الحاكم: الحد العددي المحلي'),
@@ -271,4 +443,19 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
             : tr('القيد الحاكم: المساحة · المواقف تكفي'),
         UnitsLimit.none => '',
       };
+}
+
+class _Vertex {
+  _Vertex(String x, String y, String setback)
+      : x = TextEditingController(text: x),
+        y = TextEditingController(text: y),
+        setback = TextEditingController(text: setback);
+  final TextEditingController x;
+  final TextEditingController y;
+  final TextEditingController setback;
+  void dispose() {
+    x.dispose();
+    y.dispose();
+    setback.dispose();
+  }
 }

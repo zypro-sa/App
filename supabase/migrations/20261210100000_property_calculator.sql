@@ -65,7 +65,7 @@ create table if not exists calc_audit_events (
   action      text not null,
   before      jsonb,
   after       jsonb,
-  actor       uuid default auth.uid(),
+  actor       uuid references profiles (id) on delete set null default auth.uid(),
   created_at  timestamptz not null default now()
 );
 
