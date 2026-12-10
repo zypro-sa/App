@@ -346,28 +346,9 @@ void main() {
     if (dump != null && dump.isNotEmpty) File(dump).writeAsBytesSync(bytes);
   });
 
-  test('عينة مسافات PDF (تشخيص)', () async {
-    final dump = Platform.environment['CALC_PDF_DUMP2'];
-    if (dump == null || dump.isEmpty) return;
-    pw.Font font(String w) =>
-        pw.Font.ttf(ByteData.sublistView(File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytesSync()));
-    final doc = pw.Document();
-    const variants = {
-      'space': ' ',
-      'nbsp': '\u00A0',
-      'double': '  ',
-      'en': '\u2002',
-      'thin+space': '\u2009 ',
-    };
-    doc.addPage(pw.Page(
-      textDirection: pw.TextDirection.rtl,
-      theme: pw.ThemeData.withFont(base: font('Regular'), bold: font('Bold')),
-      build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        for (final e in variants.entries)
-          pw.Text('${e.key}: غير${e.value}مستوفى | متكرر${e.value}1 | أفنار${e.value}للعقارات | تسمح بـ${e.value}22 | أعدّ${e.value}الدراسة | مساحة${e.value}الأرض',
-              style: const pw.TextStyle(fontSize: 14)),
-      ]),
-    ));
-    File(dump).writeAsBytesSync(await doc.save());
+
+  test('مسافة رفيعة بعد الراء قبل المسافة في PDF', () {
+    expect(pdfText('غير مستوفى'), 'غير\u2009 مستوفى');
+    expect(pdfText('مساحة الأرض'), 'مساحة الأرض');
   });
 }

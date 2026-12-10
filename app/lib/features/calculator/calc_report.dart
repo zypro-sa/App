@@ -72,6 +72,11 @@ String reportFileName(CalcReport r, {DateTime? now}) {
   return 'Zypro-${r.studyNumber ?? stamp}.pdf';
 }
 
+/// خط Plex يمدّ ذيل الراء والزاي فوق المسافة التالية (يعتمد المتصفح على جدول GPOS
+/// الذي لا تطبّقه حزمة pdf)، فتختفي المسافة. نضيف مسافة رفيعة بعد هذه الحروف.
+final _tailBeforeSpace = RegExp('([\u0631\u0632\u0698\u0651\u0640]) ');
+String pdfText(String s) => s.replaceAllMapped(_tailBeforeSpace, (m) => '${m[1]}\u2009 ');
+
 /// ينشئ ملف PDF للتقرير.
 Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async {
   final d = now ?? DateTime.now();
@@ -84,12 +89,12 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
         margin: const pw.EdgeInsets.only(top: 14, bottom: 6),
         padding: const pw.EdgeInsets.only(bottom: 3),
         decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _accent, width: 1.5))),
-        child: pw.Text(t, style: pw.TextStyle(fontSize: 12.5, fontWeight: pw.FontWeight.bold, color: _ink)),
+        child: pw.Text(pdfText(t), style: pw.TextStyle(fontSize: 12.5, fontWeight: pw.FontWeight.bold, color: _ink)),
       );
 
   pw.Widget cell(String t, {bool header = false}) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-        child: pw.Text(t,
+        child: pw.Text(pdfText(t),
             style: header
                 ? pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _muted)
                 : body),
@@ -127,10 +132,10 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
       child: pw.Row(children: [
         pw.Expanded(
           child: pw.Text(
-            [
+            pdfText(            [
               if (r.preparedBy != null && r.preparedBy!.isNotEmpty) tr('أعدّ الدراسة: {0}', [r.preparedBy]),
               tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.'),
-            ].join(' · '),
+            ].join(' · ')),
             style: small,
           ),
         ),
@@ -138,9 +143,9 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
       ]),
     ),
     build: (ctx) => [
-      pw.Text(r.title, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: _ink)),
+      pw.Text(pdfText(r.title), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: _ink)),
       pw.SizedBox(height: 3),
-      pw.Text(meta, style: small),
+      pw.Text(pdfText(meta), style: small),
       pw.SizedBox(height: 10),
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -148,9 +153,9 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text(r.headline, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _accent)),
+            pw.Text(pdfText(r.headline), style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _accent)),
             if (r.governing.isNotEmpty)
-              pw.Text(r.governing, style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.white)),
+              pw.Text(pdfText(r.governing), style: const pw.TextStyle(fontSize: 10.5, color: PdfColors.white)),
           ],
         ),
       ),
@@ -159,7 +164,7 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
           margin: const pw.EdgeInsets.only(top: 6),
           padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: pw.BoxDecoration(color: _warnBg, borderRadius: pw.BorderRadius.circular(5)),
-          child: pw.Text(w, style: pw.TextStyle(fontSize: 9.5, color: _warnFg)),
+          child: pw.Text(pdfText(w), style: pw.TextStyle(fontSize: 9.5, color: _warnFg)),
         ),
       for (final t in r.tables) ...[
         heading(t.title),
