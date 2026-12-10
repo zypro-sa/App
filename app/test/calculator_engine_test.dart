@@ -198,6 +198,26 @@ void main() {
       expect(back.boundaries.first.direction, Direction.north);
     });
 
+    test('الأضلاع بأي ترتيب تُرتب بالاتجاه: أرض زاوية 20 × 24', () {
+      const d = Direction.values;
+      final r = calculateUnits(
+        UnitsInput(
+          use: LandUse.residential, landArea: 480, buildRatio: 0.6, floors: 2, residentialUnitArea: 85,
+          boundaries: [
+            Boundary(kind: street, length: 20, streetWidth: 20, direction: d[1]), // شرق
+            Boundary(kind: neighbor, length: 24, direction: d[0]), // شمال
+            Boundary(kind: street, length: 24, streetWidth: 20, direction: d[2]), // جنوب
+            Boundary(kind: neighbor, length: 20, direction: d[3]), // غرب
+          ],
+        ),
+        rules,
+      );
+      expect(r.shape, 'مستطيل');
+      expect(r.buildableArea, closeTo(252, 1e-6)); // (24 − 4 − 2) × (20 − 2 − 4)
+      expect(r.estimated, isFalse);
+      expect([for (final s in r.setbacks) s.boundary.direction], [d[1], d[0], d[2], d[3]]); // العرض بترتيب الإدخال
+    });
+
     test('قاعدة غير معتمدة تجعل النتيجة تقديرية', () {
       expect(calculateUnits(res(), rules).estimated, isFalse);
       final draft = RuleSet([for (final x in defaultRules) x.copyWith(status: RuleStatus.underReview)]);

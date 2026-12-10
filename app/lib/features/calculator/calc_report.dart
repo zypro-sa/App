@@ -166,10 +166,14 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
           decoration: pw.BoxDecoration(color: _warnBg, borderRadius: pw.BorderRadius.circular(5)),
           child: pw.Text(pdfText(w), style: pw.TextStyle(fontSize: 9.5, color: _warnFg)),
         ),
-      for (final t in r.tables) ...[
-        heading(t.title),
-        table(t.header, t.rows),
-      ],
+      // الجداول القصيرة لا تنقسم، فلا يبقى عنوانها وحده في آخر الصفحة
+      for (final t in r.tables)
+        if (t.rows.length <= 16)
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [heading(t.title), table(t.header, t.rows)])
+        else ...[
+          heading(t.title),
+          table(t.header, t.rows),
+        ],
       heading(tr('قائمة التحقق')),
       table(
         [tr('البند'), tr('الحالة'), tr('ملاحظة')],

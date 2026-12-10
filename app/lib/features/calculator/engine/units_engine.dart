@@ -435,6 +435,13 @@ String shapeOf(List<Boundary> b) {
   return 'مضلع من {0} أضلاع';
 }
 
+/// يرتب الأضلاع شمال، شرق، جنوب، غرب إن كانت أربعة باتجاهات مختلفة، وإلا يبقيها بترتيب الإدخال.
+List<SetbackResult> orderedSides(List<SetbackResult> s) {
+  final dirs = s.map((x) => x.boundary.direction).toSet();
+  if (s.length != 4 || dirs.length != 4 || dirs.contains(null)) return s;
+  return [for (final d in Direction.values) s.firstWhere((x) => x.boundary.direction == d)];
+}
+
 /// المساحة داخل الارتدادات: المساحة − Σ(طول الضلع × ارتداده) + Σ(ارتدادي كل ضلعين متجاورين).
 /// دقيقة للمستطيل، وتقريبية للأشكال القريبة منه.
 double insetFromSides(double area, List<Boundary> b, List<double> sb) {
@@ -512,7 +519,10 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     setbacks.add(SetbackResult(k, b, sb,
         manual: b.setback != null, basis: basis.$1, basisArgs: basis.$2, parking: streetParking(b, sb, rules)));
   }
-  final buildable = insetFromSides(i.landArea, i.boundaries, [for (final s in setbacks) s.setback]);
+  // الحساب الهندسي يحتاج الأضلاع بالترتيب حول الأرض: إن حُددت الاتجاهات الأربعة رُتبت شمال، شرق، جنوب، غرب.
+  final ordered = orderedSides(setbacks);
+  final sides = [for (final s in ordered) s.boundary];
+  final buildable = insetFromSides(i.landArea, sides, [for (final s in ordered) s.setback]);
   final byRatio = i.landArea * i.buildRatio;
   final limited = buildable < byRatio;
   final floorArea = limited ? buildable : byRatio;
@@ -611,8 +621,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   // ٥. التحقق
   final minNet = rules.v(RuleCodes.unitMinNet);
   final anyAuto = setbacks.any((s) => !s.manual);
-  final rectCheck = i.boundaries.length == 4 && shapeOf(i.boundaries) != 'رباعي غير منتظم';
-  final rectArea = rectCheck ? i.boundaries[0].length * i.boundaries[1].length : null;
+  final rectCheck = sides.length == 4 && shapeOf(sides) != 'رباعي غير منتظم';
+  final rectArea = rectCheck ? sides[0].length * sides[1].length : null;
   final checks = <CalcCheck>[
     if (u.hasResidential && (i.residentialUnitArea ?? 0) > 0)
       CalcCheck(
@@ -656,7 +666,7 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
 
   return UnitsResult(
     setbacks: setbacks,
-    shape: shapeOf(i.boundaries),
+    shape: shapeOf(sides),
     buildableArea: buildable,
     floors: floors,
     mezzanineArea: mezzArea,
