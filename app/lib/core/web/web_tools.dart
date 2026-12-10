@@ -22,6 +22,10 @@ Future<String> shareText(String title, String text) => impl.share(title, text);
 /// فتح نافذة الطباعة لصفحة HTML (للحفظ PDF).
 void printHtml(String html) => impl.printHtml(html);
 
+/// فتح تقرير HTML في نافذة مستقلة مع زر «طباعة أو حفظ PDF» وطباعة تلقائية بعد تحميل الخطوط.
+/// إن منع المتصفح النوافذ المنبثقة يُطبع من إطار مخفي كما في [printHtml].
+void printReport(String html) => impl.printReport(html);
+
 /// ملء الشاشة (لشاشة المكتب).
 void setFullscreen(bool on) => impl.fullscreen(on);
 

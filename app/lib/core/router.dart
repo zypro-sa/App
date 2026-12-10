@@ -16,7 +16,6 @@ import '../features/auth/set_password_screen.dart';
 import '../features/calculator/calculator_repository.dart' show CalcStudy;
 import '../features/calculator/calculator_screen.dart';
 import '../features/calculator/collective_calc_screen.dart';
-import '../features/calculator/rules_screen.dart';
 import '../features/calculator/units_calc_screen.dart';
 import '../features/finance/finance_screen.dart';
 import '../features/notes/notes_screen.dart';
@@ -148,7 +147,6 @@ final appRouter = GoRouter(
                 path: 'calculator',
                 builder: (_, __) => const CalculatorScreen(),
                 routes: [
-                  GoRoute(path: 'rules', builder: (_, __) => const CalcRulesScreen()),
                   GoRoute(path: 'units', builder: (_, s) => UnitsCalcScreen(study: s.extra is CalcStudy ? s.extra as CalcStudy : null)),
                   GoRoute(
                     path: 'collective',
@@ -254,33 +252,30 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       body: DaftraAutoSync(child: shell),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      // زر + حسب الشاشة: «منشور جديد» في التسويق، «ملاحظة جديدة» في الملاحظات، ويختفي داخل محرر المنشور
-      floatingActionButton: path.startsWith('/more/marketing/')
-          ? null
-          : path == '/more/marketing'
-          ? Consumer(builder: (context, ref, _) {
-              final can = ref.watch(profileProvider).valueOrNull?.can(Permissions.marketingAdd) ?? false;
-              return can
-                  ? FloatingActionButton(
-                      tooltip: tr('منشور جديد'),
-                      onPressed: () => context.push('/more/marketing/new'),
-                      child: const Icon(Icons.add, size: 28),
-                    )
-                  : const SizedBox.shrink();
-            })
-          : FloatingActionButton(
-              tooltip: switch (path) {
-                '/more/marketing' => tr('منشور جديد'),
-                '/more/notes' => tr('ملاحظة جديدة'),
-                _ => tr('إضافة سريعة'),
-              },
-              onPressed: () => switch (path) {
-                '/more/marketing' => context.push('/more/marketing/new'),
-                '/more/notes' => showNewNote(context),
-                _ => showQuickAdd(context, initial: _quickAddDefaults[shell.currentIndex]),
-              },
-              child: const Icon(Icons.add, size: 28),
-            ),
+      // زر + : «الإضافة السريعة» في الشاشة الرئيسية فقط، و«منشور جديد» في التسويق، و«ملاحظة جديدة» في الملاحظات
+      floatingActionButton: switch (path) {
+        '/home' => FloatingActionButton(
+            tooltip: tr('إضافة سريعة'),
+            onPressed: () => showQuickAdd(context, initial: _quickAddDefaults[shell.currentIndex]),
+            child: const Icon(Icons.add, size: 28),
+          ),
+        '/more/notes' => FloatingActionButton(
+            tooltip: tr('ملاحظة جديدة'),
+            onPressed: () => showNewNote(context),
+            child: const Icon(Icons.add, size: 28),
+          ),
+        '/more/marketing' => Consumer(builder: (context, ref, _) {
+            final can = ref.watch(profileProvider).valueOrNull?.can(Permissions.marketingAdd) ?? false;
+            return can
+                ? FloatingActionButton(
+                    tooltip: tr('منشور جديد'),
+                    onPressed: () => context.push('/more/marketing/new'),
+                    child: const Icon(Icons.add, size: 28),
+                  )
+                : const SizedBox.shrink();
+          }),
+        _ => null,
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),

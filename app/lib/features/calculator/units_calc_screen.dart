@@ -157,7 +157,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
 
   void _report(UnitsInput input, UnitsResult r, LoadedRules lr) {
     final villa = input.kind == BuildingKind.villa;
-    printHtml(calcReportHtml(CalcReport(
+    printReport(calcReportHtml(CalcReport(
       title: _saved?.title.isNotEmpty == true ? _saved!.title : tr('دراسة الوحدات السكنية'),
       kindLabel: tr('حاسبة الوحدات السكنية'),
       headline: tr('{0} وحدة', [r.units]),
@@ -165,9 +165,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       studyNumber: _saved?.number,
       clientName: _saved?.clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
-      ruleSetVersion: lr.rules.version,
       warnings: [
-        if (r.estimated) tr('نتيجة تقديرية: قواعد غير معتمدة أو شكل الأرض غير محقق.'),
+        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات غير مُدخلة.'),
         if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
       ],
       tables: [
@@ -204,8 +203,6 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
         ]),
       ],
       checks: r.checks,
-      rules: lr.rules,
-      ruleCodes: r.ruleCodes,
     )));
   }
 
@@ -365,8 +362,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                 ]),
                 const SizedBox(height: 14),
                 ChecksCard(r.checks),
-                const SizedBox(height: 14),
-                SourcesCard(rules, r.ruleCodes, fromServer: lr.fromServer),
+                const SizedBox(height: 10),
+                Text(tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.'),
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ],
             ],
           ),
