@@ -2094,4 +2094,8 @@ const Map<String, String> enStrings = {
   'تعذّر عرض المعاينة': 'Could not show the preview',
   'رقم الأرض': 'Plot number',
   'أرض رقم {0}': 'Plot {0}',
+  '{0} وحدة × {1} موقف': '{0} units × {1} spaces',
+  '({0} م² محلات + {1} م² ميزانين) ÷ {2} = {3}، والحد الأدنى موقف لكل محل = {4}': '({0} m² shops + {1} m² mezzanine) ÷ {2} = {3}; minimum one per shop = {4}',
+  '{0} م² ÷ {1} = {2}، والحد الأدنى موقف لكل محل = {3}': '{0} m² ÷ {1} = {2}; minimum one per shop = {3}',
+  '{0} م² ÷ {1} = {2}، والحد الأدنى موقف لكل وحدة = {3}': '{0} m² ÷ {1} = {2}; minimum one per unit = {3}',
 };

@@ -314,11 +314,12 @@ class FloorResult {
 
 /// بند مواقف: نوع الوحدات وعددها والمطلوب لها.
 class ParkingLine {
-  const ParkingLine(this.use, this.units, this.required, {this.basis = ''});
+  const ParkingLine(this.use, this.units, this.required, {this.basis = '', this.basisArgs = const []});
   final SpaceUse use;
   final int units;
   final int? required; // null = لا يُحسب (الصناعي)
-  final String basis;
+  final String basis; // طريقة الحساب، بمواضع {0}
+  final List<Object?> basisArgs;
 }
 
 class UnitsResult {
@@ -590,20 +591,29 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final lines = <ParkingLine>[];
   if (counts.containsKey(SpaceUse.residential)) {
     final n = counts[SpaceUse.residential]!;
-    lines.add(ParkingLine(SpaceUse.residential, n, ceilSafe(n * rules.v(RuleCodes.bldParkingPerUnit)),
-        basis: '{0} موقف لكل وحدة'));
+    final per = rules.v(RuleCodes.bldParkingPerUnit);
+    lines.add(ParkingLine(SpaceUse.residential, n, ceilSafe(n * per),
+        basis: '{0} وحدة × {1} موقف', basisArgs: [n, fmtArg(per)]));
   }
   if (counts.containsKey(SpaceUse.shops)) {
     final n = counts[SpaceUse.shops]!;
-    var req = ceilSafe((areas[SpaceUse.shops]! + mezzArea) / m2);
-    if (n > req) req = n;
-    lines.add(ParkingLine(SpaceUse.shops, n, req, basis: 'موقف لكل {0} م² وموقف لكل محل على الأقل'));
+    final byArea = ceilSafe((areas[SpaceUse.shops]! + mezzArea) / m2);
+    final req = n > byArea ? n : byArea;
+    lines.add(mezzArea > 0
+        ? ParkingLine(SpaceUse.shops, n, req,
+            basis: '({0} م² محلات + {1} م² ميزانين) ÷ {2} = {3}، والحد الأدنى موقف لكل محل = {4}',
+            basisArgs: [fmtArg(areas[SpaceUse.shops]!), fmtArg(mezzArea), fmtArg(m2), byArea, n])
+        : ParkingLine(SpaceUse.shops, n, req,
+            basis: '{0} م² ÷ {1} = {2}، والحد الأدنى موقف لكل محل = {3}',
+            basisArgs: [fmtArg(areas[SpaceUse.shops]!), fmtArg(m2), byArea, n]));
   }
   if (counts.containsKey(SpaceUse.offices)) {
     final n = counts[SpaceUse.offices]!;
-    var req = ceilSafe(areas[SpaceUse.offices]! / m2);
-    if (n > req) req = n;
-    lines.add(ParkingLine(SpaceUse.offices, n, req, basis: 'موقف لكل {0} م² وموقف لكل وحدة على الأقل'));
+    final byArea = ceilSafe(areas[SpaceUse.offices]! / m2);
+    final req = n > byArea ? n : byArea;
+    lines.add(ParkingLine(SpaceUse.offices, n, req,
+        basis: '{0} م² ÷ {1} = {2}، والحد الأدنى موقف لكل وحدة = {3}',
+        basisArgs: [fmtArg(areas[SpaceUse.offices]!), fmtArg(m2), byArea, n]));
   }
   if (counts.containsKey(SpaceUse.industrial)) {
     lines.add(ParkingLine(SpaceUse.industrial, counts[SpaceUse.industrial]!, null));
