@@ -2112,4 +2112,12 @@ const Map<String, String> enStrings = {
   'ارتداد {0} م': 'Setback {0} m',
   'منطقة البناء {0} م²': 'Buildable area {0} m²',
   'عمق إضافي للمواقف أمام الارتداد': 'Extra parking depth in front of the setback',
+  'البناء {0} م² · الفارغة {1} م²': 'Built {0} m² · open {1} m²',
+  'المساحة الفارغة': 'Open area',
+  'منها مواقف داخلية': 'Of which internal parking',
+  'المساحة الفارغة {0} م²': 'Open area {0} m²',
+  'نتيجة تقديرية: شكل الأرض غير منتظم.': 'Estimated result: the land shape is irregular.',
+  'مسطح البناء أكبر من المساحة داخل الارتدادات': 'Built area exceeds the area inside setbacks',
+  'النسبة تعطي {0} م² والمساحة داخل الارتدادات {1} م²': 'The ratio gives {0} m² and the area inside setbacks is {1} m²',
+  'المواقف الداخلية تقديرية': 'Internal parking is an estimate',
 };

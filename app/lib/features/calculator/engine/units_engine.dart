@@ -339,6 +339,8 @@ class UnitsResult {
     required this.basementSpaces,
     required this.groundSpaces,
     this.streetSpaces = 0,
+    this.internalSpaces = 0,
+    this.openArea = 0,
     this.ratioArea = 0,
     required this.parkingDeficit,
     required this.basementFloorsToCover,
@@ -369,6 +371,8 @@ class UnitsResult {
   final int basementSpaces;
   final int groundSpaces;
   final int streetSpaces; // مواقف الارتداد المقابل للشارع
+  final int internalSpaces; // مواقف داخلية في المساحة الفارغة
+  final double openArea; // مساحة الأرض غير المبنية
   final double ratioArea; // مسطح الدور حسب نسبة البناء قبل قيد الارتدادات
   final int parkingDeficit;
   final int? basementFloorsToCover; // أدوار قبو تقريبية تغطي العجز
@@ -399,6 +403,8 @@ class UnitsResult {
         'parking_required': parkingRequired,
         'parking_available': parkingAvailable,
         'street_parking': streetSpaces,
+        'internal_parking': internalSpaces,
+        'open_area': openArea,
         'parking_deficit': parkingDeficit,
         'estimated': estimated,
       };
@@ -525,9 +531,12 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final ordered = orderedSides(setbacks);
   final sides = [for (final s in ordered) s.boundary];
   final buildable = insetFromSides(i.landArea, sides, [for (final s in ordered) s.setback]);
+  // مسطح الدور حسب نسبة البناء من مساحة الأرض؛ والباقي مساحة فارغة
   final byRatio = i.landArea * i.buildRatio;
-  final limited = buildable < byRatio;
-  final floorArea = limited ? buildable : byRatio;
+  const limited = false;
+  final floorArea = byRatio;
+  final overSetback = byRatio > buildable + 1e-6;
+  final openArea = i.landArea - floorArea;
 
   // ٢. الأدوار
   double? unitAreaOf(SpaceUse s) => switch (s) {
@@ -626,7 +635,10 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
   final basementSpaces = i.hasBasement ? perBasement * i.basementFloors : 0;
   final groundSpaces = floors.first.use == SpaceUse.parking ? floors.first.units : 0;
   final streetSpaces = setbacks.fold<int>(0, (s, x) => s + x.parking);
-  final available = basementSpaces + groundSpaces + streetSpaces;
+  // مواقف داخلية في المساحة الفارغة داخل حدود الارتدادات
+  final innerOpen = buildable - floorArea;
+  final internalSpaces = innerOpen > 0 ? floorSafe(innerOpen / parkingM2PerSpace) : 0;
+  final available = basementSpaces + groundSpaces + streetSpaces + internalSpaces;
   final deficit = required > available ? required - available : 0;
   final toCover = deficit > 0 && perBasement > 0 ? ceilSafe(deficit / perBasement) : null;
 
@@ -655,10 +667,13 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     if (basementSpaces + groundSpaces > 0)
       CalcCheck('مواقف القبو والأرضي تقديرية', CheckStatus.unverified,
           detailAr: 'حُسبت بـ {0} م² للموقف مع الممرات', detailArgs: [fmtArg(parkingM2PerSpace)]),
-    if (limited)
-      CalcCheck('مسطح الدور مقيد بالارتدادات', CheckStatus.unverified,
-          detailAr: 'النسبة تسمح بـ {0} م² والمساحة داخل الارتدادات {1} م²',
+    if (overSetback)
+      CalcCheck('مسطح البناء أكبر من المساحة داخل الارتدادات', CheckStatus.unmet,
+          detailAr: 'النسبة تعطي {0} م² والمساحة داخل الارتدادات {1} م²',
           detailArgs: [fmtArg(byRatio), fmtArg(buildable)]),
+    if (internalSpaces > 0)
+      CalcCheck('المواقف الداخلية تقديرية', CheckStatus.unverified,
+          detailAr: 'حُسبت بـ {0} م² للموقف مع الممرات', detailArgs: [fmtArg(parkingM2PerSpace)]),
     if (counts.containsKey(SpaceUse.offices))
       const CalcCheck('مواقف المكاتب بمعدل المساحات التجارية', CheckStatus.unverified),
     if (u == LandUse.industrial)
@@ -691,6 +706,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
     basementSpaces: basementSpaces,
     groundSpaces: groundSpaces,
     streetSpaces: streetSpaces,
+    internalSpaces: internalSpaces,
+    openArea: openArea,
     ratioArea: byRatio,
     parkingDeficit: deficit,
     basementFloorsToCover: toCover,

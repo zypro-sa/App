@@ -127,7 +127,7 @@ const defaultRules = <Rule>[
   Rule(RuleCodes.bldTypicalRatio, 0.70, 'ratio', 'نسبة بناء الأدوار المتكررة للعمائر', _p),
   Rule(RuleCodes.bldAnnexRatio, 0.50, 'ratio', 'الملحق العلوي من مساحة الدور أسفله (دون الدرج والمصاعد)', _p),
   Rule(RuleCodes.bldAnnexCirculation, 0.10, 'ratio', 'إضافة الدرج والمصاعد للملحق العلوي (حد أقصى)', _p),
-  Rule(RuleCodes.bldParkingPerUnit, 1.5, 'spaces/unit', 'مواقف لكل شقة', _r),
+  Rule(RuleCodes.bldParkingPerUnit, 1, 'spaces/unit', 'مواقف لكل شقة', _r),
   Rule(RuleCodes.commM2PerSpace, 45, 'm2/space', 'موقف لكل مساحة تجارية (وموقف لكل محل على الأقل)', _r),
   Rule(RuleCodes.mezzanineRatio, 1 / 3, 'ratio', 'الميزانين من مساحة الدور الموجود به', 'momah_commercial_definitions'),
   Rule(RuleCodes.mezzanineRatioFire, 0.5, 'ratio', 'الميزانين مع نظام إطفاء آلي وإنذار معتمد', 'momah_commercial_definitions'),
