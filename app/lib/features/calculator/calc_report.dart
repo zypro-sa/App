@@ -289,7 +289,7 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
 
   // حاوية لا تنقسم بين صفحتين: العنوان يبقى مع محتواه
   pw.Widget keep(List<pw.Widget> children) =>
-      pw.Container(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: children));
+      pw.Inseparable(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: children));
 
   final sk = sketch();
   final doc = pw.Document(title: r.title, author: r.preparedBy ?? 'Zypro', creator: 'Zypro');
