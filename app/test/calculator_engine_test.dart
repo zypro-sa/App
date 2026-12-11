@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:personal_assistant/features/calculator/calc_report.dart';
+import 'package:personal_assistant/features/calculator/calc_widgets.dart';
+import 'package:personal_assistant/features/calculator/calculator_repository.dart';
 import 'package:personal_assistant/features/calculator/engine/collective_engine.dart';
 import 'package:personal_assistant/features/calculator/engine/polygon.dart';
 import 'package:personal_assistant/features/calculator/engine/rules.dart';
@@ -479,18 +481,34 @@ void main() {
         ]),
       ],
       checks: [...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks],
-      studyNumber: '3F9A12C0',
+      studyNumber: 'RC-2026-0001',
       clientName: 'مؤسسة أفنار للعقارات والمقاولات',
       preparedBy: 'المالك',
     );
     final bytes = await buildCalcPdf(report, fonts, now: DateTime(2026, 12, 10));
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(bytes.length, greaterThan(5000));
-    expect(reportFileName(report), 'Zypro-3F9A12C0.pdf');
+    expect(reportFileName(report), 'Zypro-RC-2026-0001.pdf');
     final dump = Platform.environment['CALC_PDF_DUMP'];
     if (dump != null && dump.isNotEmpty) File(dump).writeAsBytesSync(bytes);
   });
 
+
+  test('رقم الدراسة التسلسلي والنسخة المحدثة', () {
+    CalcStudy st(int? y, int? n, int rev) => CalcStudy.fromMap({
+          'id': '3f9a12c0-0000-0000-0000-000000000000', 'kind': 'units', 'title': '', 'inputs': {}, 'results': {},
+          'created_at': '2026-12-11T08:00:00Z', 'serial_year': y, 'serial_no': n, 'revision': rev,
+        });
+    expect(st(2026, 1, 0).number, 'RC-2026-0001');
+    expect(st(2026, 12, 2).number, 'RC-2026-0012-R2');
+    expect(st(null, null, 0).number, '3F9A12C0');
+  });
+
+  test('مقارنة نتائج الدراسة المحفوظة', () {
+    expect(resultsDiffer({'a': 1, 'b': [1, 2]}, {'b': [1.0, 2], 'a': 1.0}), isFalse);
+    expect(resultsDiffer({'a': 1}, {'a': 2}), isTrue);
+    expect(resultsDiffer({'a': 1}, {'a': 1, 'c': 3}), isTrue);
+  });
 
   test('مسافة رفيعة بعد الراء قبل المسافة في PDF', () {
     expect(pdfText('غير مستوفى'), 'غير\u2009 مستوفى');
