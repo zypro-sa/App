@@ -101,6 +101,8 @@ void main() {
       expect(r.mezzanineArea, closeTo(120, 1e-6));
       expect(r.residentialUnits, 12);
       expect(r.parkingLines.map((l) => l.required), [18, 11]); // سكني ثم تجاري (480 ÷ 45)
+      expect(r.parkingLines[1].basis, contains('ميزانين'));
+      expect(r.parkingLines[1].basisArgs, ['360', '120', '45', 11, 9]);
       expect(r.parkingRequired, 29);
       final o = calculateUnits(mixed(office: 100), rules);
       expect(o.floors[1].use, SpaceUse.offices);

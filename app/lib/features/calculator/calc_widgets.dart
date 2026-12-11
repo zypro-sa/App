@@ -171,9 +171,12 @@ class KeyValueCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  Expanded(child: Text(k, style: TextStyle(color: AppColors.muted))),
+                  Expanded(flex: 2, child: Text(k, style: TextStyle(color: AppColors.muted))),
                   const SizedBox(width: 8),
-                  Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Flexible(
+                    flex: 3,
+                    child: Text(v, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
                 ],
               ),
             ),

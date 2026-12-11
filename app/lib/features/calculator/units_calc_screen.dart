@@ -291,17 +291,22 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           if (r.basementArea > 0) [tr('القبو'), tr('مواقف'), fmtNum(r.basementArea), tr('{0} موقف (تقدير)', [r.basementSpaces])],
           [tr('إجمالي مسطح البناء فوق الأرض'), '', fmtNum(r.totalArea), '${r.totalUnits}'],
         ]),
-        ReportTable(tr('المواقف'), [tr('البند'), tr('الوحدات'), tr('المطلوب')], [
+        ReportTable(tr('المواقف'), [tr('البند'), tr('الوحدات'), tr('طريقة الحساب'), tr('المطلوب')], [
           for (final l in r.parkingLines)
-            [tr(l.use.labelAr), '${l.units}', l.required?.toString() ?? tr('حسب اشتراطات النشاط')],
-          [tr('إجمالي المطلوب'), '', '${r.parkingRequired}'],
-          [tr('المتاح (تقدير)'), '', '${r.parkingAvailable}'],
-          if (r.streetSpaces > 0) [tr('منها مواقف الارتداد'), '', '${r.streetSpaces}'],
-          if (r.basementSpaces > 0) [tr('منها القبو'), '', '${r.basementSpaces}'],
-          if (r.groundSpaces > 0) [tr('منها الأرضي'), '', '${r.groundSpaces}'],
-          [tr('العجز'), '', '${r.parkingDeficit}'],
+            [
+              tr(l.use.labelAr),
+              '${l.units}',
+              tr(l.basis, l.basisArgs),
+              l.required?.toString() ?? tr('حسب اشتراطات النشاط'),
+            ],
+          [tr('إجمالي المطلوب'), '', '', '${r.parkingRequired}'],
+          [tr('المتاح (تقدير)'), '', '', '${r.parkingAvailable}'],
+          if (r.streetSpaces > 0) [tr('منها مواقف الارتداد'), '', '', '${r.streetSpaces}'],
+          if (r.basementSpaces > 0) [tr('منها القبو'), '', '', '${r.basementSpaces}'],
+          if (r.groundSpaces > 0) [tr('منها الأرضي'), '', '', '${r.groundSpaces}'],
+          [tr('العجز'), '', '', '${r.parkingDeficit}'],
           if (r.basementFloorsToCover != null)
-            [tr('لتغطية العجز'), '', tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])],
+            [tr('لتغطية العجز'), '', '', tr('قبو {0} دور تقريبًا', [r.basementFloorsToCover])],
         ]),
       ],
       checks: r.checks,
@@ -518,7 +523,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               for (final l in r.parkingLines)
                 (
                   tr('{0} {1}', [l.units, tr(l.use.unitAr)]),
-                  l.required == null ? tr('المواقف حسب اشتراطات النشاط') : tr('{0} موقف مطلوب', [l.required]),
+                  l.required == null
+                      ? tr('المواقف حسب اشتراطات النشاط')
+                      : '${tr('{0} موقف مطلوب', [l.required])}\n${tr(l.basis, l.basisArgs)}',
                 ),
               (tr('إجمالي المواقف المطلوبة'), fmtNum(r.parkingRequired)),
               (tr('المواقف المتاحة (تقدير)'), fmtNum(r.parkingAvailable)),
