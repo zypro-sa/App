@@ -97,7 +97,7 @@ void main() {
       final r = calculateUnits(mixed(), rules);
       expect(r.ok, isTrue);
       expect(r.floors.first.use, SpaceUse.shops);
-      expect(r.unitCounts[SpaceUse.shops], 7); // 306 ÷ 40
+      expect(r.unitCounts[SpaceUse.shops], 9); // 360 ÷ 40 بلا خصم خدمات
       expect(r.mezzanineArea, closeTo(120, 1e-6));
       expect(r.residentialUnits, 12);
       expect(r.parkingLines.map((l) => l.required), [18, 11]); // سكني ثم تجاري (480 ÷ 45)
