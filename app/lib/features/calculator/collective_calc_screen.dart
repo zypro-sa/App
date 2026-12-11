@@ -157,7 +157,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         ],
         carSpaces: _existing ? intOf(_cars) : null,
         buses: _existing ? intOf(_buses) : null,
-        busCapacity: intOf(_busCap),
+        busCapacity: _existing ? intOf(_busCap) : null,
         city: _city ?? '',
         district: _districtName,
         plotNumber: _plot.text.trim(),
@@ -592,13 +592,16 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                     icon: const Icon(Icons.add),
                     label: Text(_cabins ? tr('إضافة نوع كبائن') : tr('إضافة مبنى')),
                   ),
-                StepTitle('4', tr('الحافلات والمواقف')),
-                FieldGrid([
-                  if (_existing) NumField(_cars, tr('مواقف السيارات'), decimal: false, onChanged: up),
-                  if (_existing) NumField(_buses, tr('عدد الحافلات'), decimal: false, onChanged: up),
-                  NumField(_busCap, tr('سعة الحافلة دون السائق'), decimal: false, onChanged: up),
-                ]),
-                StepTitle('5', tr('بيانات الأرض')),
+                // في العدد المحدد تُحسب الحافلات والمواقف في النتائج، فلا مدخلات لها
+                if (_existing) ...[
+                  StepTitle('4', tr('الحافلات والمواقف')),
+                  FieldGrid([
+                    NumField(_cars, tr('مواقف السيارات'), decimal: false, onChanged: up),
+                    NumField(_buses, tr('عدد الحافلات'), decimal: false, onChanged: up),
+                    NumField(_busCap, tr('سعة الحافلة دون السائق'), decimal: false, onChanged: up),
+                  ]),
+                ],
+                StepTitle(_existing ? '5' : '4', tr('بيانات الأرض')),
                 FieldGrid([
                   DropdownButtonFormField<String>(
                     value: _city,
