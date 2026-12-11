@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:personal_assistant/features/calculator/calc_report.dart';
 import 'package:personal_assistant/features/calculator/calc_widgets.dart';
 import 'package:personal_assistant/features/calculator/calculator_repository.dart';
+import 'package:personal_assistant/features/calculator/engine/collective_blocks.dart';
 import 'package:personal_assistant/features/calculator/engine/collective_engine.dart';
 import 'package:personal_assistant/features/calculator/engine/polygon.dart';
 import 'package:personal_assistant/features/calculator/engine/rules.dart';
@@ -493,6 +494,105 @@ void main() {
     if (dump != null && dump.isNotEmpty) File(dump).writeAsBytesSync(bytes);
   });
 
+
+  group('السكن الجماعي بالمباني', () {
+    test('متطلبات عدد محدد: مبنى 4 أفراد للغرفة بدورات مشتركة ومبنى فردين بغرفة بحمام', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+          mode: CollectiveMode.target,
+          category: HousingCategory.compound,
+          blocks: [
+            HousingBlock(floors: 3, personsPerRoom: 4, bath: BathSystem.shared, persons: 240),
+            HousingBlock(floors: 2, personsPerRoom: 2, bath: BathSystem.ensuite, persons: 40),
+          ],
+          landArea: 5000,
+          buildRatio: 0.6,
+        ),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      expect(r.capacity, 280);
+      final a = r.blocks[0], b = r.blocks[1];
+      expect(a.rooms, 60);
+      expect(a.roomArea, 16); // 4 × 4 م²
+      expect(a.toiletsReq, 30); // 240 ÷ 8
+      expect(a.kitchensReq, 6); // مطبخان لكل دور
+      expect(a.restReq, closeTo(168, 1e-6)); // 0.7 × 240
+      expect(b.rooms, 20);
+      expect(b.toiletsReq, 20); // حمام لكل غرفة
+      expect(b.kitchensReq, 4);
+      expect(r.toilets, 50);
+      expect(r.totalBuilt, greaterThan(0));
+      expect(r.landFits, isNotNull);
+    });
+
+    test('أفراد الغرفة إلزامي عند أكثر من مبنى', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+          mode: CollectiveMode.target,
+          category: HousingCategory.building,
+          blocks: [
+            HousingBlock(floors: 2, bath: BathSystem.shared, persons: 50),
+            HousingBlock(floors: 2, bath: BathSystem.shared, persons: 50),
+          ],
+        ),
+        rules,
+      );
+      expect(r.errors, contains('أدخل عدد الأفراد في الغرفة لكل مبنى'));
+    });
+
+    test('عقار قائم: الطاقة أقل القيود وما يلزم لرفعها', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+          mode: CollectiveMode.existing,
+          category: HousingCategory.building,
+          blocks: [
+            HousingBlock(
+              floors: 2, bath: BathSystem.shared, rooms: 20, roomArea: 24, toilets: 10, sinks: 12, showers: 12,
+              kitchens: 4, restArea: 100,
+            ),
+          ],
+        ),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      final b = r.blocks.single;
+      expect(b.sleepCapacity, 120); // 20 غرفة × 6
+      expect(r.capacity, 80); // المراحيض 10 × 8
+      expect(r.governing, 'المراحيض');
+      expect(b.upgrades.firstWhere((u) => u.labelAr == 'مراحيض').add, 5); // 15 − 10
+    });
+
+    test('عقار قائم بغرفة بحمام: 8 أفراد للغرفة كحد أقصى', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+          mode: CollectiveMode.existing,
+          category: HousingCategory.building,
+          catering: true,
+          blocks: [HousingBlock(floors: 1, bath: BathSystem.ensuite, rooms: 5, roomArea: 40, restArea: 100)],
+        ),
+        rules,
+      );
+      expect(r.blocks.single.personsPerRoom, 8);
+      expect(r.capacity, 40);
+      expect(r.blocks.single.kitchensReq, 0);
+    });
+
+    test('الدراسة تُحفظ وتُستعاد، والنموذج السابق يُقرأ', () {
+      const i = CollectiveStudyInput(
+        mode: CollectiveMode.target, category: HousingCategory.compound, district: 'الفيحاء',
+        blocks: [HousingBlock(floors: 3, personsPerRoom: 4, bath: BathSystem.ensuite, persons: 100)],
+      );
+      final back = CollectiveStudyInput.fromJson(i.toJson());
+      expect(back.blocks.single.bath, BathSystem.ensuite);
+      expect(back.district, 'الفيحاء');
+      final old = CollectiveStudyInput.fromJson({
+        'category': 'building', 'rooms': [{'count': 10, 'area': 20}], 'toilets': 5, 'floors': 2,
+      });
+      expect(old.mode, CollectiveMode.existing);
+      expect(old.blocks.single.rooms, 10);
+    });
+  });
 
   test('رقم الدراسة التسلسلي والنسخة المحدثة', () {
     CalcStudy st(int? y, int? n, int rev) => CalcStudy.fromMap({
