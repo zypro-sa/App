@@ -35,15 +35,16 @@ void main() {
       expect([for (final s in r.setbacks) s.setback], [4, 2, 2, 2]); // خمس عرض الشارع
       expect(r.shape, 'مستطيل');
       expect(r.buildableArea, closeTo(384, 1e-6)); // 16 × 24
-      expect(r.floors.first.area, closeTo(360, 1e-6)); // 60% أصغر من 384
-      expect(r.floors.first.limitedBySetback, isFalse);
+      expect(r.floors.first.area, closeTo(360, 1e-6)); // 60% من مساحة الأرض
+      expect(r.openArea, closeTo(240, 1e-6));
+      expect(r.internalSpaces, 0); // (384 − 360) ÷ 30
       expect([for (final f in r.floors) f.units], [4, 4, 4, 4, 2]);
       expect(r.floors.last.area, closeTo(216, 1e-6)); // الملحق (50% + 10%) × 360
       expect(r.residentialUnits, 18);
-      expect(r.parkingRequired, 27);
+      expect(r.parkingRequired, 18); // موقف لكل وحدة
       expect(r.setbacks.first.parking, 8); // 20 ÷ 2.5
       expect(r.parkingAvailable, 8);
-      expect(r.parkingDeficit, 19);
+      expect(r.parkingDeficit, 10);
       expect(r.basementFloorsToCover, 1); // 20 موقفًا لكل دور قبو
       final b = calculateUnits(res(basement: 1), rules);
       expect(b.residentialUnits, 18); // المواقف لا تُنقص الوحدات
@@ -64,11 +65,12 @@ void main() {
       expect(setbackBasis(const Boundary(kind: street, length: 20, streetWidth: 10), rules).$1, contains('الحد الأدنى'));
     });
 
-    test('نسبة 100% تتقيد بالارتدادات', () {
+    test('نسبة البناء تحكم المسطح، والمساحة الفارغة داخل الارتدادات مواقف داخلية', () {
       final r = calculateUnits(res(ratio: 1), rules);
-      expect(r.ratioArea, closeTo(600, 1e-6));
-      expect(r.floors.first.area, closeTo(384, 1e-6));
-      expect(r.floors.first.limitedBySetback, isTrue);
+      expect(r.floors.first.area, closeTo(600, 1e-6));
+      expect(r.checks.any((c) => c.labelAr == 'مسطح البناء أكبر من المساحة داخل الارتدادات'), isTrue);
+      final half = calculateUnits(res(ratio: 0.4), rules);
+      expect(half.internalSpaces, 4); // (384 − 240) ÷ 30
     });
 
     test('الارتداد الآلي بين الحد الأدنى والأقصى، والمدخل يتقدم', () {
@@ -102,15 +104,15 @@ void main() {
       expect(r.unitCounts[SpaceUse.shops], 9); // 360 ÷ 40 بلا خصم خدمات
       expect(r.mezzanineArea, closeTo(120, 1e-6));
       expect(r.residentialUnits, 12);
-      expect(r.parkingLines.map((l) => l.required), [18, 11]); // سكني ثم تجاري (480 ÷ 45)
+      expect(r.parkingLines.map((l) => l.required), [12, 11]); // سكني ثم تجاري (480 ÷ 45)
       expect(r.parkingLines[1].basis, contains('ميزانين'));
       expect(r.parkingLines[1].basisArgs, ['360', '120', '45', 11, 9]);
-      expect(r.parkingRequired, 29);
+      expect(r.parkingRequired, 23);
       final o = calculateUnits(mixed(office: 100), rules);
       expect(o.floors[1].use, SpaceUse.offices);
       expect(o.unitCounts[SpaceUse.offices], 3);
       expect(o.residentialUnits, 8);
-      expect(o.parkingRequired, 12 + 11 + 8);
+      expect(o.parkingRequired, 8 + 11 + 8);
     });
 
     test('تجاري بأرضي مواقف: الأدوار العلوية مكاتب', () {
@@ -438,7 +440,7 @@ void main() {
       ],
     );
     final r = calculateUnits(corner, rules);
-    expect(r.unitCounts[SpaceUse.shops], 8);
+    expect(r.unitCounts[SpaceUse.shops], 9); // 288 ÷ 30
     expect(r.streetSpaces, 17); // 8 + 9
     final report = CalcReport(
       title: 'دراسة أرض حي الدانة',

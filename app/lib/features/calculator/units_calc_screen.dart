@@ -294,9 +294,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               setback: s.setback,
               street: s.boundary.kind == BoundaryKind.street,
             ),
-      ], tr('منطقة البناء {0} م²', [fmtNum(r.buildableArea)])),
+      ], tr('البناء {0} م² · الفارغة {1} م²', [fmtNum(r.ratioArea), fmtNum(r.openArea)])),
       warnings: [
-        if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات تقريبية لشكل الأرض.'),
+        if (r.estimated) tr('نتيجة تقديرية: شكل الأرض غير منتظم.'),
         if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
       ],
       tables: [
@@ -330,7 +330,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               s.parking > 0 ? '${s.parking}' : '—',
             ],
           [tr('شكل الأرض'), _shape(r, i), '', '', '', ''],
-          [tr('المساحة داخل الارتدادات'), '', '', '${fmtNum(r.buildableArea)} $m2', '', ''],
+          [tr('المساحة الفارغة'), '', '', '${fmtNum(r.openArea)} $m2', '', ''],
         ]),
         ReportTable(tr('مسطحات البناء والوحدات'), [tr('الدور'), tr('الاستخدام'), tr('المسطح'), tr('الوحدات')], [
           [tr('المسطح حسب نسبة البناء'), '', fmtNum(r.ratioArea), ''],
@@ -356,6 +356,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           [tr('إجمالي المطلوب'), '', '', '${r.parkingRequired}'],
           [tr('المتاح (تقدير)'), '', '', '${r.parkingAvailable}'],
           if (r.streetSpaces > 0) [tr('منها مواقف الارتداد'), '', '', '${r.streetSpaces}'],
+          if (r.internalSpaces > 0) [tr('منها مواقف داخلية'), '', '', '${r.internalSpaces}'],
           if (r.basementSpaces > 0) [tr('منها القبو'), '', '', '${r.basementSpaces}'],
           if (r.groundSpaces > 0) [tr('منها الأرضي'), '', '', '${r.groundSpaces}'],
           [tr('العجز'), '', '', '${r.parkingDeficit}'],
@@ -504,7 +505,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     if (show)
                       Flexible(
                         child: Text(
-                          '${_shape(r, input)} · ${tr('داخل الارتدادات {0} م²', [fmtNum(r.buildableArea)])}',
+                          '${_shape(r, input)} · ${tr('المساحة الفارغة {0} م²', [fmtNum(r.openArea)])}',
                           style: TextStyle(fontSize: 13, color: AppColors.accentText),
                         ),
                       ),
@@ -590,6 +591,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               (tr('إجمالي المواقف المطلوبة'), fmtNum(r.parkingRequired)),
               (tr('المواقف المتاحة (تقدير)'), fmtNum(r.parkingAvailable)),
               if (r.streetSpaces > 0) (tr('منها مواقف الارتداد'), fmtNum(r.streetSpaces)),
+              if (r.internalSpaces > 0) (tr('منها مواقف داخلية'), fmtNum(r.internalSpaces)),
               if (r.basementSpaces > 0) (tr('منها القبو'), fmtNum(r.basementSpaces)),
               if (r.groundSpaces > 0) (tr('منها الأرضي'), fmtNum(r.groundSpaces)),
               (tr('العجز'), r.parkingDeficit > 0 ? tr('{0} موقف', [r.parkingDeficit]) : tr('لا يوجد')),
@@ -607,7 +609,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
                     if (s.parking > 0) tr('{0} موقف', [s.parking]),
                   ].join(' · '),
                 ),
-              (tr('المساحة داخل الارتدادات'), '${fmtNum(r.buildableArea)} $m2'),
+              (tr('المساحة الفارغة'), '${fmtNum(r.openArea)} $m2'),
             ]),
             const SizedBox(height: 14),
             KeyValueCard(tr('مسطحات البناء'), [

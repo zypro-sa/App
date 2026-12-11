@@ -7,7 +7,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/i18n.dart';
-import 'calc_text.dart';
 import 'engine/rules.dart';
 
 class ReportTable {
@@ -259,34 +258,6 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
     );
   }
 
-  pw.Widget checkRow(CalcCheck c) {
-    final color = switch (c.status) {
-      CheckStatus.met => _okFg,
-      CheckStatus.unmet => _dangerFg,
-      _ => _warnFg,
-    };
-    final detail = trCheckDetail(c);
-    return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(vertical: 4),
-      decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.6))),
-      child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Container(
-          width: 8,
-          height: 8,
-          margin: const pw.EdgeInsets.only(left: 6, right: 6, top: 4),
-          decoration: pw.BoxDecoration(color: color, shape: pw.BoxShape.circle),
-        ),
-        pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(pdfText(trCheck(c)), style: body),
-            if (detail.isNotEmpty) pw.Text(pdfText(detail), style: small),
-          ]),
-        ),
-        pw.Text(pdfText(tr(c.status.labelAr)), style: pw.TextStyle(fontSize: 8.5, color: color)),
-      ]),
-    );
-  }
-
   // حاوية لا تنقسم بين صفحتين: العنوان يبقى مع محتواه
   pw.Widget keep(List<pw.Widget> children) =>
       pw.Inseparable(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: children));
@@ -383,8 +354,6 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
           heading(t.title),
           table(t.header, t.rows),
         ],
-      heading(tr('قائمة التحقق')),
-      for (final c in r.checks) checkRow(c),
     ],
   ));
   return doc.save();
