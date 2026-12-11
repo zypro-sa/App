@@ -501,6 +501,7 @@ void main() {
         const CollectiveStudyInput(
           mode: CollectiveMode.target,
           category: HousingCategory.compound,
+          targetTotal: 280,
           blocks: [
             HousingBlock(floors: 3, personsPerRoom: 4, bath: BathSystem.shared, persons: 240),
             HousingBlock(floors: 2, personsPerRoom: 2, bath: BathSystem.ensuite, persons: 40),
@@ -530,7 +531,8 @@ void main() {
       final r = calculateCollectiveStudy(
         const CollectiveStudyInput(
           mode: CollectiveMode.target,
-          category: HousingCategory.building,
+          category: HousingCategory.compound,
+          targetTotal: 100,
           blocks: [
             HousingBlock(floors: 2, bath: BathSystem.shared, persons: 50),
             HousingBlock(floors: 2, bath: BathSystem.shared, persons: 50),
@@ -578,15 +580,42 @@ void main() {
       expect(r.blocks.single.kitchensReq, 0);
     });
 
+    test('عدد محدد: 300 عامل يكفيهم مبنى سكني بـ30 غرفة كحد أدنى، و800 يلزمهم مجمع', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(mode: CollectiveMode.target, category: null, targetTotal: 300),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      expect(r.recommended, HousingCategory.building);
+      expect(r.category, HousingCategory.building);
+      expect(r.minRooms, 30); // 10 أفراد للغرفة
+      expect(r.rooms, 30);
+      expect(r.blocks.single.roomArea, 40);
+      expect(r.toilets, 38); // 300 ÷ 8
+      expect(r.roomOptions.map((o) => o.rooms), [30, 38, 50, 75, 150, 300]);
+      final big = calculateCollectiveStudy(
+        const CollectiveStudyInput(mode: CollectiveMode.target, category: null, targetTotal: 800),
+        rules,
+      );
+      expect(big.recommended, HousingCategory.compound);
+      final forced = calculateCollectiveStudy(
+        const CollectiveStudyInput(mode: CollectiveMode.target, category: HousingCategory.building, targetTotal: 800),
+        rules,
+      );
+      expect(forced.ok, isFalse);
+    });
+
     test('المبنى السكني مبنى واحد، والمجمع يقبل أكثر', () {
       const blk = HousingBlock(floors: 2, personsPerRoom: 4, bath: BathSystem.shared, persons: 40);
       final one = calculateCollectiveStudy(
-        const CollectiveStudyInput(mode: CollectiveMode.target, category: HousingCategory.building, blocks: [blk, blk]),
+        const CollectiveStudyInput(
+            mode: CollectiveMode.target, category: HousingCategory.building, targetTotal: 80, blocks: [blk, blk]),
         rules,
       );
       expect(one.errors, contains('المبنى السكني مبنى واحد؛ اختر المجمع السكني لأكثر من مبنى'));
       final many = calculateCollectiveStudy(
-        const CollectiveStudyInput(mode: CollectiveMode.target, category: HousingCategory.compound, blocks: [blk, blk]),
+        const CollectiveStudyInput(
+            mode: CollectiveMode.target, category: HousingCategory.compound, targetTotal: 80, blocks: [blk, blk]),
         rules,
       );
       expect(many.ok, isTrue);
@@ -615,7 +644,8 @@ void main() {
         const CollectiveStudyInput(
           mode: CollectiveMode.target,
           category: HousingCategory.compound,
-          blocks: [HousingBlock(floors: 4, personsPerRoom: 4, bath: BathSystem.shared, persons: 1200)],
+          targetTotal: 1200,
+          blocks: [HousingBlock(floors: 4, personsPerRoom: 4, bath: BathSystem.shared)],
           landArea: 20000,
           buildRatio: 0.5,
         ),
