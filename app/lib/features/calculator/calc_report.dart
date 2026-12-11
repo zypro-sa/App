@@ -199,20 +199,20 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
   pw.Widget? sketch() {
     final k = r.sketch;
     if (k == null) return null;
-    SketchSide? side(String d) => k.sides.where((x) => x.direction == d).firstOrNull;
-    final n = side('north'), e = side('east'), so = side('south'), w = side('west');
+    SketchSide? sideOf(String d) => k.sides.where((x) => x.direction == d).firstOrNull;
+    final n = sideOf('north'), e = sideOf('east'), so = sideOf('south'), w = sideOf('west');
     if (n == null || e == null || so == null || w == null) return null;
     final widthM = (n.length + so.length) / 2, depthM = (e.length + w.length) / 2;
     if (widthM <= 0 || depthM <= 0) return null;
     const boxW = 300.0, boxH = 170.0;
     final scale = [boxW / widthM, boxH / depthM].reduce((a, b) => a < b ? a : b);
     final lw = widthM * scale, lh = depthM * scale;
-    const pad = 34.0;
-    final cw = lw + pad * 2, ch = lh + pad * 2;
+    const pad = 34.0, side = 92.0;
+    final cw = lw + side * 2, ch = lh + pad * 2;
     final label = pw.TextStyle(fontSize: 8, color: _ink);
     // الشمال أعلى الكروكي والشرق يمينه، كالمخططات
     final inner = pw.Positioned(
-      left: pad + w.setback * scale,
+      left: side + w.setback * scale,
       top: pad + n.setback * scale,
       child: pw.Container(
         width: (lw - (e.setback + w.setback) * scale).clamp(0, lw).toDouble(),
@@ -223,21 +223,25 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
             style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _okFg)),
       ),
     );
-    pw.Widget rotated(String t, double angle) => pw.Transform.rotateBox(
-          angle: angle,
-          child: pw.Text(pdfText(t), style: label),
+    pw.Widget sideLabel(String dir, SketchSide x, double h) => pw.SizedBox(
+          width: side - 22,
+          height: h,
+          child: pw.Center(
+            child: pw.Text(pdfText('$dir\n${x.label.replaceAll(' · ', '\n')}\n${_m(x.length)}'),
+                textAlign: pw.TextAlign.center, style: label),
+          ),
         );
     return pw.Center(
       child: pw.SizedBox(
         width: cw,
         height: ch,
         child: pw.Stack(children: [
-          if (n.street) pw.Positioned(left: pad, top: pad - 14, child: pw.Container(width: lw, height: 12, color: _streetFill)),
-          if (so.street) pw.Positioned(left: pad, top: pad + lh + 2, child: pw.Container(width: lw, height: 12, color: _streetFill)),
-          if (e.street) pw.Positioned(left: pad + lw + 2, top: pad, child: pw.Container(width: 12, height: lh, color: _streetFill)),
-          if (w.street) pw.Positioned(left: pad - 14, top: pad, child: pw.Container(width: 12, height: lh, color: _streetFill)),
+          if (n.street) pw.Positioned(left: side, top: pad - 14, child: pw.Container(width: lw, height: 12, color: _streetFill)),
+          if (so.street) pw.Positioned(left: side, top: pad + lh + 2, child: pw.Container(width: lw, height: 12, color: _streetFill)),
+          if (e.street) pw.Positioned(left: side + lw + 2, top: pad, child: pw.Container(width: 12, height: lh, color: _streetFill)),
+          if (w.street) pw.Positioned(left: side - 14, top: pad, child: pw.Container(width: 12, height: lh, color: _streetFill)),
           pw.Positioned(
-            left: pad,
+            left: side,
             top: pad,
             child: pw.Container(
               width: lw,
@@ -246,10 +250,10 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
             ),
           ),
           inner,
-          pw.Positioned(left: pad, top: 2, child: pw.SizedBox(width: lw, child: pw.Center(child: pw.Text(pdfText('${tr('شمال')} · ${n.label} · ${_m(n.length)}'), style: label)))),
-          pw.Positioned(left: pad, top: pad + lh + 16, child: pw.SizedBox(width: lw, child: pw.Center(child: pw.Text(pdfText('${tr('جنوب')} · ${so.label} · ${_m(so.length)}'), style: label)))),
-          pw.Positioned(left: pad + lw + 16, top: pad, child: pw.SizedBox(height: lh, child: pw.Center(child: rotated('${tr('شرق')} · ${e.label} · ${_m(e.length)}', -1.5708)))),
-          pw.Positioned(left: 2, top: pad, child: pw.SizedBox(height: lh, child: pw.Center(child: rotated('${tr('غرب')} · ${w.label} · ${_m(w.length)}', 1.5708)))),
+          pw.Positioned(left: side, top: 2, child: pw.SizedBox(width: lw, child: pw.Center(child: pw.Text(pdfText('${tr('شمال')} · ${n.label} · ${_m(n.length)}'), style: label)))),
+          pw.Positioned(left: side, top: pad + lh + 16, child: pw.SizedBox(width: lw, child: pw.Center(child: pw.Text(pdfText('${tr('جنوب')} · ${so.label} · ${_m(so.length)}'), style: label)))),
+          pw.Positioned(left: side + lw + 18, top: pad, child: sideLabel(tr('شرق'), e, lh)),
+          pw.Positioned(left: 0, top: pad, child: sideLabel(tr('غرب'), w, lh)),
         ]),
       ),
     );
@@ -282,6 +286,10 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
       ]),
     );
   }
+
+  // حاوية لا تنقسم بين صفحتين: العنوان يبقى مع محتواه
+  pw.Widget keep(List<pw.Widget> children) =>
+      pw.Container(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: children));
 
   final sk = sketch();
   final doc = pw.Document(title: r.title, author: r.preparedBy ?? 'Zypro', creator: 'Zypro');
@@ -364,17 +372,13 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
           decoration: pw.BoxDecoration(color: _warnBg, borderRadius: pw.BorderRadius.circular(5)),
           child: pw.Text(pdfText(w), style: pw.TextStyle(fontSize: 9.5, color: _warnFg)),
         ),
-      if (sk != null)
-        pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          heading(tr('كروكي الأرض والارتدادات')),
-          sk,
-        ]),
+      if (sk != null) keep([heading(tr('كروكي الأرض والارتدادات')), sk]),
       // الجداول القصيرة لا تنقسم، فلا يبقى عنوانها وحده في آخر الصفحة
       for (final t in r.tables)
         if (t.pairs)
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [heading(t.title), pairsTable(t.rows)])
+          keep([heading(t.title), pairsTable(t.rows)])
         else if (t.rows.length <= 16)
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [heading(t.title), table(t.header, t.rows)])
+          keep([heading(t.title), table(t.header, t.rows)])
         else ...[
           heading(t.title),
           table(t.header, t.rows),
