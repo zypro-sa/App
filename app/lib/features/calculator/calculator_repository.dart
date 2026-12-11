@@ -151,6 +151,10 @@ class CalculatorRepository {
     return [for (final r in rows) Map<String, dynamic>.from(r)];
   }
 
+  /// ربط الدراسة بعميل أو فكها (null).
+  Future<void> setStudyClient(String id, String? clientId) =>
+      _db.from('calc_studies').update({'client_id': clientId}).eq('id', id);
+
   Future<void> deleteStudy(String id) => _db
       .from('calc_studies')
       .update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);

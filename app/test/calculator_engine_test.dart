@@ -41,15 +41,15 @@ void main() {
       expect(r.floors.last.area, closeTo(216, 1e-6)); // الملحق (50% + 10%) × 360
       expect(r.residentialUnits, 18);
       expect(r.parkingRequired, 27);
-      expect(r.setbacks.first.parking, 0); // ارتداد 4 م أقل من عمق الموقف 5.5 م
-      expect(r.parkingAvailable, 0);
-      expect(r.parkingDeficit, 27);
-      expect(r.basementFloorsToCover, 2); // 20 موقفًا لكل دور قبو
+      expect(r.setbacks.first.parking, 8); // 20 ÷ 2.5
+      expect(r.parkingAvailable, 8);
+      expect(r.parkingDeficit, 19);
+      expect(r.basementFloorsToCover, 1); // 20 موقفًا لكل دور قبو
       final b = calculateUnits(res(basement: 1), rules);
       expect(b.residentialUnits, 18); // المواقف لا تُنقص الوحدات
-      expect(b.parkingAvailable, 20);
-      expect(b.parkingDeficit, 7);
-      expect(b.basementFloorsToCover, 1);
+      expect(b.parkingAvailable, 28);
+      expect(b.parkingDeficit, 0);
+      expect(b.basementFloorsToCover, isNull);
       expect(r.totalArea, closeTo(360 * 4 + 216, 1e-6));
     });
 
@@ -58,6 +58,8 @@ void main() {
       expect(autoSetback(b, rules), 6);
       expect(streetParking(b, 6, rules), 8); // 20 ÷ 2.5
       expect(streetParking(const Boundary(kind: neighbor, length: 20), 6, rules), 0);
+      expect(streetParking(b, 3, rules), 8); // الارتداد 3 م يكفي للمواقف
+      expect(streetParking(b, 2, rules), 0);
       expect(setbackBasis(const Boundary(kind: street, length: 20, streetWidth: 40), rules).$1, contains('الحد الأقصى'));
       expect(setbackBasis(const Boundary(kind: street, length: 20, streetWidth: 10), rules).$1, contains('الحد الأدنى'));
     });
@@ -124,7 +126,7 @@ void main() {
       expect(r.groundSpaces, 12); // 360 ÷ 30
       expect(r.unitCounts[SpaceUse.offices], 6);
       expect(r.parkingRequired, 16); // 720 ÷ 45
-      expect(r.parkingDeficit, 4); // 12 في الأرضي
+      expect(r.parkingDeficit, 0); // 12 في الأرضي و8 في الارتداد
     });
 
     test('صناعي: بلا خيارات إضافية ولا حساب مواقف', () {
@@ -139,7 +141,7 @@ void main() {
       expect(r.floors.length, 1);
       expect(r.unitCounts[SpaceUse.industrial], 1);
       expect(r.parkingLines.single.required, isNull);
-      expect(r.parkingAvailable, 0);
+      expect(r.parkingAvailable, 8);
     });
 
     test('المدخلات الناقصة والقيم الخاطئة', () {
@@ -231,7 +233,7 @@ void main() {
       expect(back.city, 'الجبيل');
       expect(back.plotNumber, '125');
       expect(back.boundaries[0].streetWidth, 20);
-      expect(calculateUnits(back, rules).parkingDeficit, 7);
+      expect(calculateUnits(back, rules).parkingDeficit, 0);
       final old = UnitsInput.fromJson({
         'kind': 'mixed',
         'land_area': 600,
@@ -422,16 +424,51 @@ void main() {
   test('تقرير PDF يُنشأ بخطوط عربية مضمّنة', () async {
     pw.Font font(String w) =>
         pw.Font.ttf(ByteData.sublistView(File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytesSync()));
-    final fonts = PdfFonts(font('Regular'), font('Bold'));
-    final r = calculateUnits(res(basement: 1), rules);
+    final fonts = PdfFonts(font('Regular'), font('Bold'),
+        logo: pw.MemoryImage(File('assets/brand/zypro_wordmark.png').readAsBytesSync()));
+    const dirs = Direction.values;
+    final corner = UnitsInput(
+      use: LandUse.mixed, city: 'الجبيل', district: 'الضباب', street: '16', plotNumber: '264', landArea: 480,
+      buildRatio: 0.6, floors: 2, residentialUnitArea: 85, shopArea: 30, mezzanine: true, annex: true, annexRatio: 0.5,
+      boundaries: [
+        Boundary(kind: street, length: 20, streetWidth: 20, direction: dirs[1]),
+        Boundary(kind: neighbor, length: 24, direction: dirs[0]),
+        Boundary(kind: street, length: 24, streetWidth: 20, direction: dirs[2]),
+        Boundary(kind: neighbor, length: 20, direction: dirs[3]),
+      ],
+    );
+    final r = calculateUnits(corner, rules);
+    expect(r.unitCounts[SpaceUse.shops], 8);
+    expect(r.streetSpaces, 17); // 8 + 9
     final report = CalcReport(
       title: 'دراسة أرض حي الدانة',
       kindLabel: 'حاسبة الوحدات',
       headline: '${r.residentialUnits} وحدة سكنية',
       governing: 'المواقف: المطلوب ${r.parkingRequired} · المتاح ${r.parkingAvailable}',
       warnings: ['عجز في المواقف: ${r.parkingDeficit} موقفًا.'],
+      location: 'الجبيل · الضباب · أرض رقم 264 · سكني تجاري',
+      kpis: [
+        ReportKpi('وحدات سكنية', '${r.residentialUnits}'),
+        ReportKpi('محلات', '${r.unitCounts[SpaceUse.shops]}'),
+        ReportKpi('المواقف المطلوبة / المتاحة', '${r.parkingRequired} / ${r.parkingAvailable}'),
+        const ReportKpi('عجز المواقف', '3', alert: true),
+        ReportKpi('إجمالي مسطح البناء', '${r.totalArea.round()} م²'),
+      ],
+      sketch: ReportSketch([
+        for (final x in r.setbacks)
+          SketchSide(
+            direction: x.boundary.direction!.db,
+            length: x.boundary.length,
+            label: '${x.boundary.kind!.labelAr} · ارتداد ${x.setback} م',
+            setback: x.setback,
+            street: x.boundary.kind == BoundaryKind.street,
+          ),
+      ], 'منطقة البناء ${r.buildableArea!.round()} م²'),
       tables: [
-        const ReportTable('المدخلات', ['البند', 'القيمة'], [['مساحة الأرض', '600 م²'], ['نسبة البناء', '60%']]),
+        const ReportTable('المدخلات', ['البند', 'القيمة'], pairs: true, [
+          ['نوع الاستخدام', 'سكني تجاري'], ['مساحة الأرض', '480 م²'], ['نسبة البناء', '60%'], ['عدد الأدوار', '2'],
+          ['مساحة الوحدة السكنية', '85 م²'],
+        ]),
         ReportTable('الارتدادات', ['الضلع', 'يحده', 'الطول', 'الارتداد'], [
           for (final s in r.setbacks) ['${s.index + 1}', s.boundary.kind!.labelAr, '${s.boundary.length}', '${s.setback}'],
         ]),
