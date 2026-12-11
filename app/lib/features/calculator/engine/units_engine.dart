@@ -540,7 +540,8 @@ UnitsResult calculateUnits(UnitsInput i, RuleSet rules) {
       return FloorResult(name: name, use: s, area: area, netArea: area, units: floorSafe(area / parkingM2PerSpace),
           remainder: 0, number: no, limitedBySetback: lim);
     }
-    final net = area * (1 - i.servicesRatio);
+    // المحلات بلا خصم خدمات مشتركة: تُفتح على الشارع مباشرة
+    final net = s == SpaceUse.shops ? area : area * (1 - i.servicesRatio);
     final ua = unitAreaOf(s) ?? 0;
     final n = ua <= 0 ? 0 : floorSafe(net / ua); // لا تُجمع بواقي الأدوار
     return FloorResult(name: name, use: s, area: area, netArea: net, units: n, remainder: net - n * ua,
