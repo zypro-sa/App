@@ -65,6 +65,39 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
   String? _clientId;
   String? _clientName;
 
+  /// يحفظ نسخة محدثة من الدراسة بالحساب الحالي (برقمها نفسه مع لاحقة النسخة)، ويحذف السابقة.
+  Future<void> _updateStudy(CollectiveInput input, CollectiveResult r, RuleSet rules) async {
+    final old = _saved;
+    if (old == null) return;
+    await runAction(
+      context,
+      () async {
+        final repo = ref.read(calculatorRepoProvider);
+        final saved = await repo.saveStudy(
+          kind: 'collective',
+          title: old.title,
+          clientId: _clientId,
+          parentId: old.id,
+          inputs: input.toJson(),
+          results: r.toJson(),
+          estimated: r.partial || !rules.allApproved(r.ruleCodes),
+          rules: rules,
+          ruleCodes: r.ruleCodes,
+        );
+        await repo.deleteStudy(old.id);
+        if (mounted) {
+          setState(() {
+            _saved = saved;
+            _clientId = saved.clientId;
+            _clientName = saved.clientName;
+          });
+        }
+      },
+      success: tr('حُدّثت الدراسة'),
+    );
+    ref.invalidate(calcStudiesProvider);
+  }
+
   Future<void> _pickClient() async {
     final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
     if (!mounted) return;
@@ -317,6 +350,8 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
             children: [
               if (_clientName != null) ClientLine(_clientName!, onTap: _pickClient),
+              if (show && _saved != null && resultsDiffer(_saved!.results, r.toJson()))
+                StaleStudyBanner(onUpdate: () => _updateStudy(input, r, rules)),
               if (show)
                 ResultHero(
                   value: fmtNum(r.capacity),

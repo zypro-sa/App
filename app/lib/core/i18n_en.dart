@@ -2120,4 +2120,7 @@ const Map<String, String> enStrings = {
   'مسطح البناء أكبر من المساحة داخل الارتدادات': 'Built area exceeds the area inside setbacks',
   'النسبة تعطي {0} م² والمساحة داخل الارتدادات {1} م²': 'The ratio gives {0} m² and the area inside setbacks is {1} m²',
   'المواقف الداخلية تقديرية': 'Internal parking is an estimate',
+  'حُفظت هذه الدراسة بطريقة حساب سابقة، والنتائج المعروضة محدّثة.': 'This study was saved with an earlier calculation method; the results shown are up to date.',
+  'تحديث الدراسة': 'Update study',
+  'حُدّثت الدراسة': 'Study updated',
 };

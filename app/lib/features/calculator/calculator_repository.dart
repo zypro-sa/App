@@ -19,6 +19,9 @@ class CalcStudy {
     this.clientName,
     this.createdBy,
     this.ruleSet = '',
+    this.serialYear,
+    this.serialNo,
+    this.revision = 0,
   });
   final String id;
   final String kind; // units | collective
@@ -31,9 +34,16 @@ class CalcStudy {
   final String? clientName;
   final String? createdBy;
   final String ruleSet;
+  final int? serialYear;
+  final int? serialNo;
+  final int revision; // 0 = الأصل، 1+ = نسخة محدثة
 
-  /// رقم مختصر للدراسة في التقارير.
-  String get number => id.replaceAll('-', '').substring(0, 8).toUpperCase();
+  /// رقم الدراسة: RC-2026-0001، والنسخة المحدثة RC-2026-0001-R1.
+  String get number {
+    if (serialNo == null || serialYear == null) return id.replaceAll('-', '').substring(0, 8).toUpperCase();
+    final base = 'RC-$serialYear-${serialNo.toString().padLeft(4, '0')}';
+    return revision > 0 ? '$base-R$revision' : base;
+  }
 
   factory CalcStudy.fromMap(Map<String, dynamic> m) => CalcStudy(
         id: m['id'] as String,
@@ -47,6 +57,9 @@ class CalcStudy {
         clientName: (m['client'] as Map?)?['name'] as String?,
         createdBy: (m['author'] as Map?)?['name'] as String?,
         ruleSet: ((m['rule_versions'] as Map?)?['set'] ?? '') as String,
+        serialYear: (m['serial_year'] as num?)?.toInt(),
+        serialNo: (m['serial_no'] as num?)?.toInt(),
+        revision: (m['revision'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -85,7 +98,7 @@ class CalculatorRepository {
   Future<List<CalcStudy>> studies() async {
     final rows = await _db
         .from('calc_studies')
-        .select('id, kind, title, inputs, results, estimated, created_at, client_id, rule_versions, '
+        .select('id, kind, title, inputs, results, estimated, created_at, client_id, rule_versions, serial_year, serial_no, revision, '
             'client:clients(name), author:profiles!calc_studies_created_by_fkey(name)')
         .isFilter('deleted_at', null)
         .order('created_at', ascending: false)
@@ -95,6 +108,7 @@ class CalculatorRepository {
 
   Future<CalcStudy> saveStudy({
     String? clientId,
+    String? parentId,
     required String kind,
     required String title,
     required Map<String, dynamic> inputs,
@@ -108,6 +122,7 @@ class CalculatorRepository {
     };
     final row = await _db.from('calc_studies').insert({
       'client_id': clientId,
+      'parent_id': parentId,
       'kind': kind,
       'title': title,
       'inputs': inputs,
@@ -115,7 +130,7 @@ class CalculatorRepository {
       'estimated': estimated,
       'rule_versions': {'set': rules.version, 'rules': versions},
       'created_by': _db.auth.currentUser!.id,
-    }).select('id, kind, title, inputs, results, estimated, created_at, client_id, rule_versions, '
+    }).select('id, kind, title, inputs, results, estimated, created_at, client_id, rule_versions, serial_year, serial_no, revision, '
         'client:clients(name), author:profiles!calc_studies_created_by_fkey(name)').single();
     return CalcStudy.fromMap(row);
   }

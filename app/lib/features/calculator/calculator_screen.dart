@@ -144,6 +144,7 @@ class _StudyTile extends ConsumerWidget {
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(
                   [
+                    s.number,
                     units ? tr('{0} وحدة', [fmtNum(value as num?)]) : tr('{0} فرد', [fmtNum(value as num?)]),
                     if (s.clientName != null && s.clientName!.isNotEmpty) s.clientName!,
                     date,

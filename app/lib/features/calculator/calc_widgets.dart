@@ -296,6 +296,47 @@ Future<(String, String)?> askClient(BuildContext context, List<(String, String)>
   );
 }
 
+/// هل تختلف نتائج الدراسة المحفوظة عن نتائج الحساب الحالي؟ (الأرقام بتقريب بسيط)
+bool resultsDiffer(Object? a, Object? b) {
+  if (a is num && b is num) return (a - b).abs() > 0.01;
+  if (a is Map && b is Map) {
+    final keys = {...a.keys, ...b.keys};
+    return keys.any((k) => resultsDiffer(a[k], b[k]));
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (resultsDiffer(a[i], b[i])) return true;
+    }
+    return false;
+  }
+  return a != b;
+}
+
+/// تنبيه أن الدراسة المحفوظة حُسبت بقواعد سابقة، مع زر تحديثها.
+class StaleStudyBanner extends StatelessWidget {
+  const StaleStudyBanner({super.key, required this.onUpdate});
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(color: AppColors.waitingSoft, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.update, color: AppColors.waiting),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(tr('حُفظت هذه الدراسة بطريقة حساب سابقة، والنتائج المعروضة محدّثة.'),
+              style: TextStyle(color: AppColors.waiting, fontWeight: FontWeight.w600)),
+        ),
+        TextButton(onPressed: onUpdate, child: Text(tr('تحديث الدراسة'))),
+      ]),
+    );
+  }
+}
+
 /// سطر العميل أعلى الحاسبة؛ الضغط عليه يغيّر العميل.
 class ClientLine extends StatelessWidget {
   const ClientLine(this.name, {super.key, required this.onTap});
