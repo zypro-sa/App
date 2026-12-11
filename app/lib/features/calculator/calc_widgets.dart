@@ -80,7 +80,7 @@ class FieldGrid extends StatelessWidget {
         spacing: 12,
         runSpacing: 12,
         // مفتاح ثابت لكل حقل: إن ظهر حقل أو اختفى قبله لا ينتقل المؤشر ولا يُعاد بناء الحقل
-        children: [for (final ch in children) SizedBox(key: _keyOf(ch), width: w, child: ch)],
+        children: [for (final ch in children) SizedBox(width: w, child: ch)],
       );
     });
   }

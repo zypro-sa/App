@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ["app/**", ".github/workflows/flutter.yml"]
   push:
-    branches: [main, fix/calc-focus]
+    branches: [main, tmp/focus-check]
     paths: ["app/**"]
 
 jobs:

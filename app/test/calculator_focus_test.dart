@@ -16,7 +16,7 @@ void main() {
           return ListView(children: [
             if (show) const Text('النتيجة'),
             CardBox(
-              key: const ValueKey('calc-form'),
+        
               child: FieldGrid([
                 NumField(a, 'أ'),
                 if (show) NumField(extra, 'إضافي'),
