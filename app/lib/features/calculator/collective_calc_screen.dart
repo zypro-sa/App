@@ -62,6 +62,28 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
   final _trees = TextEditingController();
   final _street = TextEditingController();
   CalcStudy? _saved;
+  String? _clientId;
+  String? _clientName;
+
+  Future<void> _pickClient() async {
+    final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
+    if (!mounted) return;
+    final pick = await askClient(context, clients, _clientId);
+    if (pick == null || !mounted) return;
+    final id = pick.$1.isEmpty ? null : pick.$1;
+    final saved = _saved;
+    if (saved != null) {
+      await runAction(context, () => ref.read(calculatorRepoProvider).setStudyClient(saved.id, id),
+          success: tr('تم تحديث العميل'));
+      ref.invalidate(calcStudiesProvider);
+    }
+    if (mounted) {
+      setState(() {
+        _clientId = id;
+        _clientName = id == null ? null : pick.$2;
+      });
+    }
+  }
 
   List<TextEditingController> get _all => [
         _persons, _toilets, _sinks, _showers, _rest, _beds, _lockers, _cars, _busCount, _busCap, _floors,
@@ -108,6 +130,8 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       _trees.text = t(i.trees);
       _street.text = t(i.streetWidth);
       _saved = s;
+      _clientId = s.clientId;
+      _clientName = s.clientName;
     }
   }
 
@@ -167,7 +191,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
   Future<void> _save(CollectiveInput input, CollectiveResult r, RuleSet rules) async {
     final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
     if (!mounted) return;
-    final res = await askStudySave(context, tr('{0} · {1} فرد', [tr(_category.labelAr), r.capacity]), clients);
+    final res = await askStudySave(context, tr('{0} · {1} فرد', [tr(_category.labelAr), r.capacity]), clients, initialClient: _clientId);
     if (res == null || !mounted) return;
     await runAction(
       context,
@@ -182,7 +206,13 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
               rules: rules,
               ruleCodes: r.ruleCodes,
             );
-        if (mounted) setState(() => _saved = saved);
+        if (mounted) {
+          setState(() {
+            _saved = saved;
+            _clientId = saved.clientId;
+            _clientName = saved.clientName;
+          });
+        }
       },
       success: tr('حُفظت الدراسة'),
     );
@@ -203,7 +233,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       headline: tr('{0} فرد', [r.capacity]),
       governing: governing,
       studyNumber: _saved?.number,
-      clientName: _saved?.clientName,
+      clientName: _clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
       warnings: [
         if (r.partial) tr('نتيجة جزئية: بعض القيود غير معروفة، ولا تُعامل كصفر.'),
@@ -265,6 +295,11 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         final show = missing.isEmpty && r.ok;
         return Scaffold(
           appBar: sectionAppBar(tr('السكن الجماعي'), actions: [
+        IconButton(
+          tooltip: _clientName == null ? tr('تحديد العميل') : tr('العميل: {0}', [_clientName]),
+          icon: Icon(_clientName == null ? Icons.person_add_alt_outlined : Icons.person),
+          onPressed: _pickClient,
+        ),
             if (show)
               IconButton(
                 tooltip: tr('تقرير PDF'),
@@ -281,6 +316,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
             children: [
+              if (_clientName != null) ClientLine(_clientName!, onTap: _pickClient),
               if (show)
                 ResultHero(
                   value: fmtNum(r.capacity),

@@ -227,9 +227,10 @@ class ChecksCard extends StatelessWidget {
 }
 
 /// يطلب عنوان الدراسة والعميل (اختياري) قبل حفظها.
-Future<(String, String?)?> askStudySave(BuildContext context, String suggested, List<(String, String)> clients) {
+Future<(String, String?)?> askStudySave(BuildContext context, String suggested, List<(String, String)> clients,
+    {String? initialClient}) {
   final c = TextEditingController(text: suggested);
-  String? client;
+  String? client = clients.any((x) => x.$1 == initialClient) ? initialClient : null;
   return showDialog<(String, String?)>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -259,6 +260,64 @@ Future<(String, String?)?> askStudySave(BuildContext context, String suggested, 
       ),
     ),
   );
+}
+
+/// اختيار عميل الدراسة. يعيد null عند الإلغاء، و('', '') لـ«بدون عميل».
+Future<(String, String)?> askClient(BuildContext context, List<(String, String)> clients, String? current) {
+  return showModalBottomSheet<(String, String)>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(tr('عميل الدراسة'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            ),
+            ListTile(
+              leading: Icon(current == null ? Icons.radio_button_checked : Icons.radio_button_off),
+              title: Text(tr('بدون عميل')),
+              onTap: () => Navigator.pop(ctx, ('', '')),
+            ),
+            for (final (id, name) in clients)
+              ListTile(
+                leading: Icon(id == current ? Icons.radio_button_checked : Icons.radio_button_off),
+                title: Text(name),
+                onTap: () => Navigator.pop(ctx, (id, name)),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// سطر العميل أعلى الحاسبة؛ الضغط عليه يغيّر العميل.
+class ClientLine extends StatelessWidget {
+  const ClientLine(this.name, {super.key, required this.onTap});
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          Icon(Icons.person_outline, size: 18, color: AppColors.muted),
+          const SizedBox(width: 6),
+          Expanded(child: Text(tr('العميل: {0}', [name]), style: const TextStyle(fontWeight: FontWeight.w600))),
+          Icon(Icons.edit_outlined, size: 16, color: AppColors.muted),
+        ]),
+      ),
+    );
+  }
 }
 
 /// عنوان خطوة داخل نموذج المدخلات.

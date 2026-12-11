@@ -46,6 +46,28 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   bool _annex = false;
   final _annexRatio = TextEditingController();
   CalcStudy? _saved;
+  String? _clientId;
+  String? _clientName;
+
+  Future<void> _pickClient() async {
+    final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
+    if (!mounted) return;
+    final pick = await askClient(context, clients, _clientId);
+    if (pick == null || !mounted) return;
+    final id = pick.$1.isEmpty ? null : pick.$1;
+    final saved = _saved;
+    if (saved != null) {
+      await runAction(context, () => ref.read(calculatorRepoProvider).setStudyClient(saved.id, id),
+          success: tr('تم تحديث العميل'));
+      ref.invalidate(calcStudiesProvider);
+    }
+    if (mounted) {
+      setState(() {
+        _clientId = id;
+        _clientName = id == null ? null : pick.$2;
+      });
+    }
+  }
 
   static const _defaultServices = 15.0;
 
@@ -85,6 +107,8 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       _annex = i.annex;
       _annexRatio.text = i.annexRatio == null ? '' : fmtNum(i.annexRatio! * 100);
       _saved = s;
+      _clientId = s.clientId;
+      _clientName = s.clientName;
     }
     while (_sides.length < 4) {
       _sides.add(_Side(null, null, '', ''));
@@ -184,7 +208,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
   Future<void> _save(UnitsInput input, UnitsResult r, RuleSet rules) async {
     final clients = await ref.read(calcClientsProvider.future).catchError((_) => <(String, String)>[]);
     if (!mounted) return;
-    final res = await askStudySave(context, _title(input), clients);
+    final res = await askStudySave(context, _title(input), clients, initialClient: _clientId);
     if (res == null || !mounted) return;
     await runAction(
       context,
@@ -199,7 +223,13 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
               rules: rules,
               ruleCodes: r.ruleCodes,
             );
-        if (mounted) setState(() => _saved = saved);
+        if (mounted) {
+          setState(() {
+            _saved = saved;
+            _clientId = saved.clientId;
+            _clientName = saved.clientName;
+          });
+        }
       },
       success: tr('حُفظت الدراسة'),
     );
@@ -238,15 +268,39 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       headline: _headline(r),
       governing: _subtitle(r).replaceAll('\n', ' · '),
       studyNumber: _saved?.number,
-      clientName: _saved?.clientName,
+      clientName: _clientName,
       preparedBy: ref.read(profileProvider).valueOrNull?.name,
+      location: [
+        tr(i.city),
+        if (i.district.isNotEmpty) i.district,
+        if (i.plotNumber.isNotEmpty) tr('أرض رقم {0}', [i.plotNumber]),
+        tr(i.use!.labelAr),
+      ].join(' · '),
+      kpis: [
+        for (final e in r.unitCounts.entries)
+          ReportKpi(tr(e.key == SpaceUse.residential ? 'وحدات سكنية' : e.key == SpaceUse.shops ? 'محلات'
+              : e.key == SpaceUse.offices ? 'وحدات إدارية' : 'وحدات صناعية'), fmtNum(e.value)),
+        ReportKpi(tr('المواقف المطلوبة / المتاحة'), '${r.parkingRequired} / ${r.parkingAvailable}'),
+        if (r.parkingDeficit > 0) ReportKpi(tr('عجز المواقف'), fmtNum(r.parkingDeficit), alert: true),
+        ReportKpi(tr('إجمالي مسطح البناء'), '${fmtNum(r.totalArea)} $m2'),
+      ],
+      sketch: ReportSketch([
+        for (final s in r.setbacks)
+          if (s.boundary.direction != null)
+            SketchSide(
+              direction: s.boundary.direction!.db,
+              length: s.boundary.length,
+              label: '${_sideKind(s)} · ${tr('ارتداد {0} م', [fmtNum(s.setback)])}',
+              setback: s.setback,
+              street: s.boundary.kind == BoundaryKind.street,
+            ),
+      ], tr('منطقة البناء {0} م²', [fmtNum(r.buildableArea)])),
       warnings: [
-        if (r.parkingDeficit > 0) tr('عجز في المواقف: {0} موقفًا.', [r.parkingDeficit]),
         if (r.estimated) tr('نتيجة تقديرية: المساحة داخل الارتدادات تقريبية لشكل الأرض.'),
         if (!lr.fromServer) tr('استُخدمت القواعد المضمّنة في التطبيق.'),
       ],
       tables: [
-        ReportTable(tr('المدخلات'), [tr('البند'), tr('القيمة')], [
+        ReportTable(tr('المدخلات'), [tr('البند'), tr('القيمة')], pairs: true, [
           [tr('نوع الاستخدام'), tr(i.use!.labelAr)],
           [tr('الموقع'), '${tr(i.city)} · ${i.district} · ${i.street}'],
           if (i.plotNumber.isNotEmpty) [tr('رقم الأرض'), i.plotNumber],
@@ -337,6 +391,11 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
     final m2 = tr('م²');
     return Scaffold(
       appBar: sectionAppBar(tr('حاسبة الوحدات'), actions: [
+        IconButton(
+          tooltip: _clientName == null ? tr('تحديد العميل') : tr('العميل: {0}', [_clientName]),
+          icon: Icon(_clientName == null ? Icons.person_add_alt_outlined : Icons.person),
+          onPressed: _pickClient,
+        ),
         if (show)
           IconButton(
             tooltip: tr('تقرير PDF'),
@@ -353,6 +412,7 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
         children: [
+          if (_clientName != null) ClientLine(_clientName!, onTap: _pickClient),
           if (show)
             ResultHero(
               value: fmtNum(r.residentialUnits > 0 ? r.residentialUnits : r.totalUnits),

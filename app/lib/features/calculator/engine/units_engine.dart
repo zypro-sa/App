@@ -287,7 +287,8 @@ class SetbackResult {
 /// مواقف الارتداد المقابل للشارع حسب طول الضلع: موقف 2.5 × 5.5 م، ولا مواقف إن قل الارتداد عن عمق الموقف.
 int streetParking(Boundary b, double setback, RuleSet rules) {
   if (b.kind != BoundaryKind.street) return 0;
-  if (setback + 1e-9 < rules.v(RuleCodes.parkStallDepth)) return 0;
+  final depth = setback + rules.v(RuleCodes.parkSidewalk);
+  if (depth + 1e-9 < rules.v(RuleCodes.parkStallDepth)) return 0;
   return floorSafe(b.length / rules.v(RuleCodes.parkStallWidth));
 }
 
