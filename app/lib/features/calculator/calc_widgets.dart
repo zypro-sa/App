@@ -59,6 +59,13 @@ class NumField extends StatelessWidget {
   }
 }
 
+Key? _keyOf(Widget w) {
+  if (w.key != null) return w.key;
+  if (w is NumField) return ObjectKey(w.controller);
+  if (w is TextField && w.controller != null) return ObjectKey(w.controller);
+  return null;
+}
+
 /// صفّان من الحقول على الشاشات العريضة، وعمود واحد على الضيقة.
 class FieldGrid extends StatelessWidget {
   const FieldGrid(this.children, {super.key});
@@ -72,7 +79,8 @@ class FieldGrid extends StatelessWidget {
       return Wrap(
         spacing: 12,
         runSpacing: 12,
-        children: [for (final ch in children) SizedBox(width: w, child: ch)],
+        // مفتاح ثابت لكل حقل: إن ظهر حقل أو اختفى قبله لا ينتقل المؤشر ولا يُعاد بناء الحقل
+        children: [for (final ch in children) SizedBox(key: _keyOf(ch), width: w, child: ch)],
       );
     });
   }

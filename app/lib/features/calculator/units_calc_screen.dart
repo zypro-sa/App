@@ -465,7 +465,9 @@ class _UnitsCalcScreenState extends ConsumerState<UnitsCalcScreen> {
           else if (missing.isEmpty)
             ErrorsCard(r.errors),
           const SizedBox(height: 14),
+          // مفتاح ثابت لنموذج المدخلات: ظهور النتيجة أعلاه لا يعيد بناءه ولا يُفقد المؤشر
           CardBox(
+            key: const ValueKey('calc-form'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
