@@ -162,16 +162,17 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       if (_category == null) tr('الفئة'),
       if (!_cabins && _category != null && _scope == null) tr('النطاق'),
     ];
+    if (_category == null) return m;
     for (var k = 0; k < _blocks.length; k++) {
       final b = _blocks[k];
-      final name = tr('المبنى {0}', [k + 1]);
+      final name = _blockName(k);
       final miss = [
-        if (empty(b.floors)) tr('عدد الأدوار'),
-        if (multi && empty(b.perRoom)) tr('أفراد الغرفة'),
+        if (!_cabins && empty(b.floors)) tr('عدد الأدوار'),
+        if (multi && empty(b.perRoom)) _cabins ? tr('أفراد الكبينة') : tr('أفراد الغرفة'),
         if (b.bath == null) tr('نظام دورات المياه'),
         if (_existing) ...[
-          if (empty(b.rooms)) tr('عدد الغرف'),
-          if (empty(b.roomArea)) tr('مساحة الغرفة'),
+          if (empty(b.rooms)) _cabins ? tr('عدد الكبائن') : tr('عدد الغرف'),
+          if (empty(b.roomArea)) _cabins ? tr('مساحة الكبينة') : tr('مساحة الغرفة'),
           if (b.bath == BathSystem.shared) ...[
             if (blank(b.toilets)) tr('المراحيض'),
             if (blank(b.sinks)) tr('المغاسل'),
@@ -276,15 +277,42 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
     ref.invalidate(calcStudiesProvider);
   }
 
+  String _blockName(int k) => switch (_category) {
+        HousingCategory.building => tr('المبنى'),
+        HousingCategory.cabins => _blocks.length > 1 ? tr('الكبائن {0}', [k + 1]) : tr('الكبائن'),
+        _ => tr('المبنى {0}', [k + 1]),
+      };
+
   String _blockTitle(BlockResult b) => [
-        tr('المبنى {0}', [b.index + 1]),
-        tr('{0} أفراد للغرفة', [b.personsPerRoom]),
+        _blockName(b.index),
+        _cabins ? tr('{0} أفراد للكبينة', [b.personsPerRoom]) : tr('{0} أفراد للغرفة', [b.personsPerRoom]),
         tr(b.bath.labelAr),
       ].join(' · ');
 
-  String _sanitary(BlockResult b) => b.bath == BathSystem.ensuite
-      ? tr('{0} حمام (حمام لكل غرفة)', [b.toiletsReq])
-      : tr('{0} مرحاض · {1} مغسلة · {2} مكان استحمام', [b.toiletsReq, b.sinksReq, b.showersReq]);
+  String _sanitary(BlockResult b) {
+    if (b.bath == BathSystem.ensuite) {
+      return _cabins
+          ? tr('{0} حمام (حمام لكل كبينة)', [b.toiletsReq])
+          : tr('{0} حمام (حمام لكل غرفة)', [b.toiletsReq]);
+    }
+    if (b.toiletsAvail != null) {
+      return tr('مراحيض {0}/{1} · مغاسل {2}/{3} · استحمام {4}/{5}',
+          [b.toiletsAvail, b.toiletsReq, b.sinksAvail, b.sinksReq, b.showersAvail, b.showersReq]);
+    }
+    return tr('{0} مرحاض · {1} مغسلة · {2} مكان استحمام', [b.toiletsReq, b.sinksReq, b.showersReq]);
+  }
+
+  void _setCategory(HousingCategory? v) {
+    setState(() {
+      _category = v;
+      if (v == HousingCategory.building) {
+        while (_blocks.length > 1) {
+          final x = _blocks.removeLast();
+          WidgetsBinding.instance.addPostFrameCallback((_) => x.dispose());
+        }
+      }
+    });
+  }
 
   String _req(Requirement q) => '${fmtNum(q.required)}${q.unit.isEmpty ? '' : ' ${tr(q.unit)}'}';
 
@@ -308,7 +336,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       ].join(' · '),
       kpis: [
         ReportKpi(target ? tr('عدد الأفراد') : tr('الطاقة الاستيعابية'), tr('{0} فرد', [r.capacity])),
-        ReportKpi(tr('غرف النوم'), fmtNum(r.rooms)),
+        ReportKpi(_cabins ? tr('الكبائن') : tr('غرف النوم'), fmtNum(r.rooms)),
         ReportKpi(tr('دورات المياه'), fmtNum(r.toilets)),
         if (r.kitchens > 0) ReportKpi(tr('المطابخ'), fmtNum(r.kitchens)),
         ReportKpi(tr('الاستراحة والطعام'), '${fmtNum(r.rest)} $m2'),
@@ -338,7 +366,9 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
               [
                 _blockTitle(b),
                 '${b.persons}',
-                tr('{0} × {1} م² ({2} بالدور)', [b.rooms, fmtNum(b.roomArea), b.roomsPerFloor]),
+                _cabins
+                    ? tr('{0} × {1} م²', [b.rooms, fmtNum(b.roomArea)])
+                    : tr('{0} × {1} م² ({2} بالدور)', [b.rooms, fmtNum(b.roomArea), b.roomsPerFloor]),
                 _sanitary(b),
                 b.kitchensReq == 0 ? '—' : '${b.kitchensReq}',
                 '${fmtNum(b.restReq)} $m2',
@@ -360,6 +390,9 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
             for (final b in r.blocks)
               for (final u in b.upgrades) [tr('المبنى {0}', [b.index + 1]), tr(u.labelAr), fmtNum(u.add)],
           ]),
+        ReportTable(tr('مرافق وخدمات أساسية مطلوبة'), [tr('البند')], [
+          for (final f in r.facilities) [tr(f)],
+        ]),
         ReportTable(tr('متطلبات مشتركة'), [tr('البند'), tr('المطلوب'), tr('المتوفر')], [
           for (final q in r.shared)
             [trReq(q), _req(q), q.available == null ? '—' : fmtNum(q.available)],
@@ -454,6 +487,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                   ],
                   onChanged: (v) => setState(() => _mode = v),
                 ),
+                if (_mode != null) ...[
                 StepTitle('2', tr('التصنيف')),
                 FieldGrid([
                   DropdownButtonFormField<HousingCategory>(
@@ -464,7 +498,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                     items: [
                       for (final c in HousingCategory.values) DropdownMenuItem(value: c, child: Text(tr(c.labelAr))),
                     ],
-                    onChanged: (v) => setState(() => _category = v),
+                    onChanged: _setCategory,
                   ),
                   if (!_cabins)
                     DropdownButtonFormField<UrbanScope>(
@@ -485,13 +519,15 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                     value: _catering,
                     onChanged: (v) => setState(() => _catering = v),
                   ),
-                StepTitle('3', tr('المباني')),
+                if (_category != null) ...[
+                StepTitle('3', _category == HousingCategory.building ? tr('المبنى') : _cabins ? tr('الكبائن') : tr('المباني')),
                 for (var k = 0; k < _blocks.length; k++) _blockCard(k),
-                TextButton.icon(
-                  onPressed: () => setState(() => _blocks.add(_Block())),
-                  icon: const Icon(Icons.add),
-                  label: Text(tr('إضافة مبنى')),
-                ),
+                if (_category != HousingCategory.building)
+                  TextButton.icon(
+                    onPressed: () => setState(() => _blocks.add(_Block())),
+                    icon: const Icon(Icons.add),
+                    label: Text(_cabins ? tr('إضافة نوع كبائن') : tr('إضافة مبنى')),
+                  ),
                 StepTitle('4', tr('الحافلات والمواقف')),
                 FieldGrid([
                   if (_existing) NumField(_cars, tr('مواقف السيارات'), decimal: false, onChanged: up),
@@ -541,6 +577,8 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
                   NumField(_land, tr('مساحة الأرض'), suffix: m2, onChanged: up),
                   NumField(_ratio, tr('نسبة البناء'), suffix: '%', onChanged: up),
                 ]),
+                ],
+                ],
               ],
             ),
           ),
@@ -550,7 +588,10 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
               KeyValueCard(_blockTitle(b), [
                 (target ? tr('عدد الأفراد') : tr('الطاقة'), tr('{0} فرد', [b.persons])),
                 if (!target && b.sleepCapacity != null) (tr('سعة غرف النوم'), tr('{0} فرد', [b.sleepCapacity])),
-                (tr('غرف النوم'), tr('{0} × {1} م² ({2} بالدور)', [b.rooms, fmtNum(b.roomArea), b.roomsPerFloor])),
+                if (_cabins)
+                  (tr('الكبائن'), tr('{0} × {1} م²', [b.rooms, fmtNum(b.roomArea)]))
+                else
+                  (tr('غرف النوم'), tr('{0} × {1} م² ({2} بالدور)', [b.rooms, fmtNum(b.roomArea), b.roomsPerFloor])),
                 (tr('دورات المياه'), _sanitary(b)),
                 if (b.kitchensReq > 0)
                   (
@@ -569,6 +610,10 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
             KeyValueCard(tr('متطلبات مشتركة'), [
               for (final q in r.shared)
                 (trReq(q), q.available == null ? _req(q) : tr('المطلوب {0} · المتوفر {1}', [_req(q), fmtNum(q.available)])),
+            ]),
+            const SizedBox(height: 14),
+            KeyValueCard(tr('مرافق وخدمات أساسية مطلوبة'), [
+              for (final f in r.facilities) (tr(f), '✓'),
             ]),
             if (target && r.landNeeded != null) ...[
               const SizedBox(height: 14),
@@ -602,7 +647,7 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Text(tr('المبنى {0}', [k + 1]), style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(_blockName(k), style: const TextStyle(fontWeight: FontWeight.w600)),
             const Spacer(),
             IconButton(
               tooltip: tr('حذف'),
@@ -619,8 +664,15 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: FieldGrid([
-              NumField(b.floors, tr('عدد الأدوار *'), decimal: false, onChanged: up),
-              NumField(b.perRoom, multi ? tr('أفراد الغرفة *') : tr('أفراد الغرفة'), decimal: false, onChanged: up),
+              if (!_cabins) NumField(b.floors, tr('عدد الأدوار *'), decimal: false, onChanged: up),
+              NumField(
+                b.perRoom,
+                _cabins
+                    ? (multi ? tr('أفراد الكبينة *') : tr('أفراد الكبينة'))
+                    : (multi ? tr('أفراد الغرفة *') : tr('أفراد الغرفة')),
+                decimal: false,
+                onChanged: up,
+              ),
               DropdownButtonFormField<BathSystem>(
                 value: b.bath,
                 isExpanded: true,
@@ -631,11 +683,11 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
               ),
               if (_mode == CollectiveMode.target) ...[
                 NumField(b.persons, tr('عدد الأفراد *'), decimal: false, onChanged: up),
-                NumField(b.roomArea, tr('مساحة الغرفة'), suffix: m2, onChanged: up),
+                NumField(b.roomArea, _cabins ? tr('مساحة الكبينة') : tr('مساحة الغرفة'), suffix: m2, onChanged: up),
               ],
               if (_existing) ...[
-                NumField(b.rooms, tr('عدد الغرف *'), decimal: false, onChanged: up),
-                NumField(b.roomArea, tr('مساحة الغرفة *'), suffix: m2, onChanged: up),
+                NumField(b.rooms, _cabins ? tr('عدد الكبائن *') : tr('عدد الغرف *'), decimal: false, onChanged: up),
+                NumField(b.roomArea, _cabins ? tr('مساحة الكبينة *') : tr('مساحة الغرفة *'), suffix: m2, onChanged: up),
                 if (b.bath == BathSystem.shared) ...[
                   NumField(b.toilets, tr('المراحيض *'), decimal: false, onChanged: up),
                   NumField(b.sinks, tr('المغاسل *'), decimal: false, onChanged: up),

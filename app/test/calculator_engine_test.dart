@@ -578,6 +578,55 @@ void main() {
       expect(r.blocks.single.kitchensReq, 0);
     });
 
+    test('المبنى السكني مبنى واحد، والمجمع يقبل أكثر', () {
+      const blk = HousingBlock(floors: 2, personsPerRoom: 4, bath: BathSystem.shared, persons: 40);
+      final one = calculateCollectiveStudy(
+        const CollectiveStudyInput(mode: CollectiveMode.target, category: HousingCategory.building, blocks: [blk, blk]),
+        rules,
+      );
+      expect(one.errors, contains('المبنى السكني مبنى واحد؛ اختر المجمع السكني لأكثر من مبنى'));
+      final many = calculateCollectiveStudy(
+        const CollectiveStudyInput(mode: CollectiveMode.target, category: HousingCategory.compound, blocks: [blk, blk]),
+        rules,
+      );
+      expect(many.ok, isTrue);
+      expect(many.facilities, contains('مصلى'));
+    });
+
+    test('الكبائن: بلا أدوار ولا مطابخ أدوار، ومواقفها حسب مساحة السكن', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+          mode: CollectiveMode.existing,
+          category: HousingCategory.cabins,
+          blocks: [HousingBlock(personsPerRoom: 4, bath: BathSystem.shared, rooms: 30, roomArea: 16, toilets: 15,
+              sinks: 15, showers: 15, restArea: 100)],
+        ),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      expect(r.capacity, 120); // 30 كبينة × 4
+      expect(r.blocks.single.kitchensReq, 0);
+      expect(r.facilities, contains('مطبخ مركزي أو خدمة إعاشة'));
+      expect(r.shared.any((q) => q.labelAr.startsWith('مواقف سيارات (حسب مساحة السكن)')), isTrue);
+    });
+
+    test('الأرض: الأشجار والمساحات المفتوحة، وإسعافات فوق 1000 فرد', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+          mode: CollectiveMode.target,
+          category: HousingCategory.compound,
+          blocks: [HousingBlock(floors: 4, personsPerRoom: 4, bath: BathSystem.shared, persons: 1200)],
+          landArea: 20000,
+          buildRatio: 0.5,
+        ),
+        rules,
+      );
+      expect(r.unbuiltArea, isNotNull);
+      expect(r.shared.any((q) => q.labelAr == 'أشجار'), isTrue);
+      expect(r.shared.any((q) => q.labelAr == 'مساحات مفتوحة'), isTrue);
+      expect(r.facilities, contains('غرفة إسعافات بها ممرض'));
+    });
+
     test('الدراسة تُحفظ وتُستعاد، والنموذج السابق يُقرأ', () {
       const i = CollectiveStudyInput(
         mode: CollectiveMode.target, category: HousingCategory.compound, district: 'الفيحاء',

@@ -214,6 +214,9 @@ class BlockResult {
     required this.toiletsReq,
     required this.sinksReq,
     required this.showersReq,
+    this.toiletsAvail,
+    this.sinksAvail,
+    this.showersAvail,
     required this.kitchensReq,
     this.kitchensAvail,
     required this.restReq,
@@ -232,7 +235,8 @@ class BlockResult {
   final List<CapacityLimit> limits;
   final CapacityLimit? governing;
   final bool partial;
-  final int toiletsReq, sinksReq, showersReq; // في نظام «غرفة بحمام» = عدد الحمامات
+  final int toiletsReq, sinksReq, showersReq; // في نظام «غرفة بحمام» = حمام لكل غرفة
+  final int? toiletsAvail, sinksAvail, showersAvail; // عقار قائم بدورات مشتركة
   final int kitchensReq;
   final int? kitchensAvail;
   final double restReq;
@@ -259,6 +263,8 @@ class CollectiveStudyResult {
     required this.checks,
     required this.ruleCodes,
     required this.errors,
+    this.facilities = const [],
+    this.unbuiltArea,
   });
 
   factory CollectiveStudyResult.failed(CollectiveMode m, List<String> errors, List<String> codes) =>
@@ -280,6 +286,8 @@ class CollectiveStudyResult {
   final List<CalcCheck> checks;
   final List<String> ruleCodes;
   final List<String> errors;
+  final List<String> facilities; // مرافق وخدمات أساسية مطلوبة
+  final double? unbuiltArea; // الفراغات غير المبنية
 
   bool get ok => errors.isEmpty;
   int get rooms => blocks.fold(0, (s, b) => s + b.rooms);
@@ -308,6 +316,7 @@ class CollectiveStudyResult {
         'shared': [for (final q in shared) {'label': q.labelAr, 'required': q.required, 'available': q.available}],
         'total_built': totalBuilt,
         'land_needed': landNeeded,
+        'facilities': facilities,
       };
 }
 
@@ -316,10 +325,14 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
   final multi = i.blocks.length > 1;
   if (i.category == null) errors.add('اختر الفئة');
   if (i.blocks.isEmpty) errors.add('أضف مبنى واحدًا على الأقل');
+  if (i.category == HousingCategory.building && i.blocks.length > 1) {
+    errors.add('المبنى السكني مبنى واحد؛ اختر المجمع السكني لأكثر من مبنى');
+  }
+  final cabinsCat = i.category == HousingCategory.cabins;
   final maxRoom = r.v(RuleCodes.chMaxPerRoom).round();
   final perPerson = r.v(RuleCodes.chSleepArea);
   for (final b in i.blocks) {
-    if ((b.floors ?? 0) <= 0) errors.add('أدخل عدد أدوار كل مبنى');
+    if (!cabinsCat && (b.floors ?? 0) <= 0) errors.add('أدخل عدد أدوار كل مبنى');
     if (b.bath == null) errors.add('اختر نظام دورات المياه لكل مبنى');
     if (multi && (b.personsPerRoom ?? 0) <= 0) errors.add('أدخل عدد الأفراد في الغرفة لكل مبنى');
     if ((b.personsPerRoom ?? 1) > maxRoom) errors.add('أفراد الغرفة لا يزيدون على 10');
@@ -363,7 +376,7 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
   final blocks = <BlockResult>[];
   for (var k = 0; k < i.blocks.length; k++) {
     final b = i.blocks[k];
-    final floors = b.floors!;
+    final floors = cabinsCat ? 1 : b.floors!;
     final ensuite = b.bath == BathSystem.ensuite;
     final kitchensReq = noKitchens ? 0 : floors * kitchensPerFloor;
 
@@ -420,6 +433,9 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
         toiletsReq: ensuite ? b.rooms! : ceilSafe(n / per8),
         sinksReq: ensuite ? b.rooms! : ceilSafe(n / per8),
         showersReq: ensuite ? b.rooms! : ceilSafe(n / per8),
+        toiletsAvail: ensuite ? null : b.toilets,
+        sinksAvail: ensuite ? null : b.sinks,
+        showersAvail: ensuite ? null : b.showers,
         kitchensReq: kitchensReq,
         kitchensAvail: b.kitchens,
         restReq: n * restPer,
@@ -495,6 +511,29 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
   }
   final n = total;
   final floorsMax = blocks.map((b) => b.floors).reduce((a, b) => a > b ? a : b);
+
+  // الأرض: مسطح الأرضي (تقديري في العدد المحدد، وبنسبة البناء في العقار القائم) والفراغات غير المبنية
+  double? totalBuilt, footprint, landNeeded, unbuilt;
+  bool? landFits;
+  final ratio = i.buildRatio;
+  final land = i.landArea;
+  if (i.mode == CollectiveMode.target) {
+    totalBuilt = blocks.fold<double>(0, (s, b) => s + (b.builtArea ?? 0));
+    footprint = blocks.fold<double>(0, (s, b) => s + (b.builtArea ?? 0) / b.floors);
+    if (ratio != null && ratio > 0) {
+      landNeeded = footprint / ratio;
+      if (land != null && land > 0) landFits = land + 1e-6 >= landNeeded;
+    }
+  } else if (land != null && land > 0 && ratio != null && ratio > 0) {
+    footprint = land * ratio;
+  }
+  if (land != null && land > 0 && footprint != null) {
+    unbuilt = land - footprint;
+    if (unbuilt < 0) unbuilt = 0;
+  }
+  final housingArea = blocks.fold<double>(0, (s, b) => s + b.rooms * b.roomArea);
+
+  // المتطلبات المشتركة من محرك السكن الجماعي (المواقف والحافلات والأسرّة والخزائن والمساحات المفتوحة والأشجار)
   final engine = calculateCollective(
     CollectiveInput(
       category: cat,
@@ -508,6 +547,9 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
           ? List.filled(i.buses!, i.busCapacity!)
           : null,
       plannedBusCapacity: i.busCapacity ?? 50,
+      housingArea: cat == HousingCategory.cabins ? housingArea : null,
+      siteArea: land != null && land > 0 ? land : null,
+      unbuiltArea: unbuilt,
     ),
     r,
   );
@@ -528,18 +570,22 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
   }
   codes.addAll(engine.ruleCodes.where((c) => !codes.contains(c)));
 
-  // المسطح التقديري وكفاية الأرض (عدد محدد)
-  double? totalBuilt, footprint, landNeeded;
-  bool? landFits;
-  if (i.mode == CollectiveMode.target) {
-    totalBuilt = blocks.fold<double>(0, (s, b) => s + (b.builtArea ?? 0));
-    footprint = blocks.fold<double>(0, (s, b) => s + (b.builtArea ?? 0) / b.floors);
-    final ratio = i.buildRatio;
-    if (ratio != null && ratio > 0) {
-      landNeeded = footprint / ratio;
-      if (i.landArea != null && i.landArea! > 0) landFits = i.landArea! + 1e-6 >= landNeeded;
-    }
-  }
+  // المرافق والخدمات الأساسية (جدول 1 ص13، والفصل السادس)
+  final facilities = <String>[
+    'مشرف سعودي متفرغ مسؤول عن السكن',
+    if (cat == HousingCategory.cabins || i.catering) 'مطبخ مركزي أو خدمة إعاشة',
+    'غرفة عزل صحي مجهزة',
+    'غرفة لغسيل الملابس أو خدمة غسيل',
+    'التكييف والتدفئة في غرف النوم',
+    'مياه شرب صحية وشبكة لتصريف المياه',
+    'خدمة النظافة والصيانة ومكافحة الحشرات',
+    if (cat == HousingCategory.compound) 'مصلى',
+    if (cat == HousingCategory.cabins) 'مكان مناسب للصلاة إن لم يوجد مسجد قريب',
+    if (cat != HousingCategory.building && n > r.v(RuleCodes.chFirstAidOver)) 'غرفة إسعافات بها ممرض',
+    if (cat != HousingCategory.building && n > r.v(RuleCodes.chClinicOver)) 'عيادة طبية بها طبيب وممرض',
+    if (floorsMax > r.v(RuleCodes.chChuteAboveFloors)) 'مرمى نفايات في كل دور',
+    if (n >= r.v(RuleCodes.chLicenseMin)) 'ترخيص تشغيلي للسكن الجماعي',
+  ];
 
   return CollectiveStudyResult(
     mode: i.mode,
@@ -555,5 +601,7 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
     checks: checks,
     ruleCodes: codes,
     errors: const [],
+    facilities: facilities,
+    unbuiltArea: unbuilt,
   );
 }
