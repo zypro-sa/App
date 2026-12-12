@@ -2237,4 +2237,9 @@ const Map<String, String> enStrings = {
   'اخترت: {0}': 'You chose: {0}',
   'كبينة': 'cabins',
   'غرفة': 'rooms',
+  'المسطح المتاح للأرضي': 'Ground area available',
+  'أقل عدد أدوار على هذه الأرض': 'Minimum floors on this land',
+  'أقصى أدوار المبنى السكني (23 م)': 'Maximum floors of a residential building (23 m)',
+  'ارتفاع المبنى السكني لا يتجاوز {0} م': 'Residential building height does not exceed {0} m',
+  'بتقدير {0} م للدور': 'At an estimated {0} m per floor',
 };

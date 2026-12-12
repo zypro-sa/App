@@ -176,11 +176,14 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
       if (!_cabins && _effCategory != null && _scope == null) tr('النطاق'),
     ];
     if (_effCategory == null) return m;
+    // بيانات الأرض اختيارية، لكن المساحة والنسبة تُدخلان معًا لحساب كفاية الأرض
+    if (!empty(_land) && empty(_ratio)) m.add(tr('نسبة البناء'));
+    if (empty(_land) && !empty(_ratio)) m.add(tr('مساحة الأرض'));
     for (var k = 0; k < _blocks.length; k++) {
       final b = _blocks[k];
       final name = _blockName(k);
       final miss = [
-        if (_existing && !_cabins && empty(b.floors)) tr('عدد الأدوار'),
+        if (!_cabins && empty(b.floors) && (_existing || (multi && !empty(_land)))) tr('عدد الأدوار'),
         if (multi && empty(b.perRoom)) _cabins ? tr('أفراد الكبينة') : tr('أفراد الغرفة'),
         if (_existing && b.bath == null) tr('نظام دورات المياه'),
         if (_existing) ...[
@@ -418,10 +421,14 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
           for (final q in r.shared)
             [trReq(q), _req(q), q.available == null ? '—' : fmtNum(q.available)],
         ]),
-        if (target && r.landNeeded != null)
+        if (target && (r.landNeeded != null || r.totalBuilt != null))
           ReportTable(tr('الأرض'), [tr('البند'), tr('القيمة')], [
-            [tr('مسطح الأرضي التقديري للمباني'), '${fmtNum(r.footprint)} $m2'],
-            [tr('أقل مساحة أرض بنسبة البناء'), '${fmtNum(r.landNeeded)} $m2'],
+            [tr('مسطح البناء التقديري'), '${fmtNum(r.totalBuilt)} $m2'],
+            if (i.landArea != null && i.buildRatio != null)
+              [tr('المسطح المتاح للأرضي'), '${fmtNum(i.landArea! * i.buildRatio!)} $m2'],
+            if (r.suggestedFloors != null) [tr('أقل عدد أدوار على هذه الأرض'), '${r.suggestedFloors}'],
+            if (r.footprint != null) [tr('مسطح الأرضي التقديري للمباني'), '${fmtNum(r.footprint)} $m2'],
+            if (r.landNeeded != null) [tr('أقل مساحة أرض بنسبة البناء'), '${fmtNum(r.landNeeded)} $m2'],
             if (r.landFits != null) [tr('الأرض المدخلة'), r.landFits! ? tr('تكفي') : tr('لا تكفي')],
           ]),
       ],
@@ -700,12 +707,17 @@ class _CollectiveCalcScreenState extends ConsumerState<CollectiveCalcScreen> {
             KeyValueCard(tr('مرافق وخدمات أساسية مطلوبة'), [
               for (final f in r.facilities) (tr(f), '✓'),
             ]),
-            if (target && r.landNeeded != null) ...[
+            if (target && (r.landNeeded != null || r.totalBuilt != null)) ...[
               const SizedBox(height: 14),
               KeyValueCard(tr('الأرض'), [
-                (tr('مسطح الأرضي التقديري للمباني'), '${fmtNum(r.footprint)} $m2'),
-                (tr('أقل مساحة أرض بنسبة البناء'), '${fmtNum(r.landNeeded)} $m2'),
+                (tr('مسطح البناء التقديري'), '${fmtNum(r.totalBuilt)} $m2'),
+                if (input.landArea != null && input.buildRatio != null)
+                  (tr('المسطح المتاح للأرضي'), '${fmtNum(input.landArea! * input.buildRatio!)} $m2'),
+                if (r.suggestedFloors != null) (tr('أقل عدد أدوار على هذه الأرض'), '${r.suggestedFloors}'),
+                if (r.footprint != null) (tr('مسطح الأرضي التقديري للمباني'), '${fmtNum(r.footprint)} $m2'),
+                if (r.landNeeded != null) (tr('أقل مساحة أرض بنسبة البناء'), '${fmtNum(r.landNeeded)} $m2'),
                 if (r.landFits != null) (tr('الأرض المدخلة'), r.landFits! ? tr('تكفي') : tr('لا تكفي')),
+                if (r.maxFloors != null) (tr('أقصى أدوار المبنى السكني (23 م)'), '${r.maxFloors}'),
               ]),
             ],
             const SizedBox(height: 14),

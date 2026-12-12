@@ -605,6 +605,27 @@ void main() {
       expect(forced.ok, isFalse);
     });
 
+    test('الأرض في العدد المحدد: أقل عدد أدوار يتسع على الأرض، وكفاية الأرض', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+            mode: CollectiveMode.target, targetTotal: 300, landArea: 1000, buildRatio: 0.6),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      final f = r.suggestedFloors!;
+      expect(f, greaterThan(1));
+      expect(r.blocks.single.floors, f);
+      expect(r.blocks.single.kitchensReq, f * 2);
+      expect(r.footprint! <= 600 + 1e-6, isTrue); // يتسع على 60% من الأرض
+      expect(r.landFits, isTrue);
+      final small = calculateCollectiveStudy(
+        const CollectiveStudyInput(mode: CollectiveMode.target, targetTotal: 450, landArea: 200, buildRatio: 0.6),
+        rules,
+      );
+      expect(small.suggestedFloors, small.maxFloors); // مبنى سكني بحد 23 م
+      expect(small.landFits, isFalse);
+    });
+
     test('المبنى السكني مبنى واحد، والمجمع يقبل أكثر', () {
       const blk = HousingBlock(floors: 2, personsPerRoom: 4, bath: BathSystem.shared, persons: 40);
       final one = calculateCollectiveStudy(

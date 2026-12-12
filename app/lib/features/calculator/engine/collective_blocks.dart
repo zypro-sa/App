@@ -36,6 +36,7 @@ const ensuiteBathArea = 3.5; // حمام الغرفة
 const sharedSetArea = 3.8; // مرحاض + مكان استحمام + مغسلة
 const kitchenArea = 12.0;
 const circulationRatio = 0.20; // الممرات والدرج والخدمات
+const storeyHeight = 3.5; // ارتفاع الدور لتقدير أقصى عدد أدوار للمبنى السكني (23 م)
 
 /// مبنى واحد. الحقول غير المدخلة null.
 class HousingBlock {
@@ -275,6 +276,8 @@ class CollectiveStudyResult {
     this.recommended,
     this.recommendReason = '',
     this.roomOptions = const [],
+    this.suggestedFloors,
+    this.maxFloors,
   });
 
   factory CollectiveStudyResult.failed(CollectiveMode m, List<String> errors, List<String> codes) =>
@@ -302,6 +305,8 @@ class CollectiveStudyResult {
   final HousingCategory? recommended; // الأنسب للعدد المحدد
   final String recommendReason;
   final List<RoomOption> roomOptions; // خيارات أفراد الغرفة للعدد المحدد
+  final int? suggestedFloors; // أقل عدد أدوار على الأرض المدخلة (حين لم يُدخل)
+  final int? maxFloors; // أقصى أدوار المبنى السكني (ارتفاع 23 م)
   int get minRooms => roomOptions.isEmpty ? 0 : roomOptions.first.rooms;
 
   bool get ok => errors.isEmpty;
@@ -586,6 +591,39 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
   bool? landFits;
   final ratio = i.buildRatio;
   final land = i.landArea;
+  int? suggestedFloors;
+  int? maxFloors;
+  if (i.mode == CollectiveMode.target && cat == HousingCategory.building) {
+    maxFloors = (r.v(RuleCodes.chMaxHeight) / storeyHeight).floor();
+  }
+  if (i.mode == CollectiveMode.target &&
+      blocks.length == 1 &&
+      !blocks.first.floorsGiven &&
+      cat != HousingCategory.cabins &&
+      land != null && land > 0 && ratio != null && ratio > 0) {
+    // أقل عدد أدوار يتسع له المسطح على هذه الأرض (المطابخ تزيد بعدد الأدوار)
+    final b = blocks.first;
+    final avail = land * ratio;
+    var f = 1;
+    var built = b.builtArea ?? 0;
+    for (var pass = 0; pass < 3; pass++) {
+      final kitchens = noKitchens ? 0 : f * kitchensPerFloor;
+      built = (b.builtArea ?? 0) + (kitchens - b.kitchensReq) * kitchenArea / (1 - circulationRatio);
+      final need = ceilSafe(built / avail);
+      if (need <= f) break;
+      f = need;
+    }
+    if (maxFloors != null && f > maxFloors) f = maxFloors;
+    suggestedFloors = f;
+    final kitchens = noKitchens ? 0 : f * kitchensPerFloor;
+    blocks[0] = BlockResult(
+      index: b.index, persons: b.persons, personsPerRoom: b.personsPerRoom, bath: b.bath, rooms: b.rooms,
+      roomArea: b.roomArea, floors: f, toiletsReq: b.toiletsReq, sinksReq: b.sinksReq, showersReq: b.showersReq,
+      kitchensReq: kitchens, restReq: b.restReq,
+      builtArea: (b.builtArea ?? 0) + (kitchens - b.kitchensReq) * kitchenArea / (1 - circulationRatio),
+      floorsGiven: true,
+    );
+  }
   if (i.mode == CollectiveMode.target) {
     totalBuilt = blocks.fold<double>(0, (s, b) => s + (b.builtArea ?? 0));
     footprint = blocks.every((b) => b.floorsGiven)
@@ -640,6 +678,12 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
     }
   }
   codes.addAll(engine.ruleCodes.where((c) => !codes.contains(c)));
+  if (cat == HousingCategory.building) {
+    final h = blocks.map((b) => b.floors).reduce((a, b) => a > b ? a : b) * storeyHeight;
+    checks.add(CalcCheck('ارتفاع المبنى السكني لا يتجاوز {0} م', h <= r.v(RuleCodes.chMaxHeight) ? CheckStatus.met : CheckStatus.unmet,
+        args: [r.v(RuleCodes.chMaxHeight).round()], detailAr: 'بتقدير {0} م للدور', detailArgs: [storeyHeight],
+        ruleCode: RuleCodes.chMaxHeight));
+  }
 
   // المرافق والخدمات الأساسية (جدول 1 ص13، والفصل السادس)
   final facilities = <String>[
@@ -689,6 +733,8 @@ CollectiveStudyResult calculateCollectiveStudy(CollectiveStudyInput i, RuleSet r
     recommended: recommended,
     recommendReason: reason,
     roomOptions: options,
+    suggestedFloors: suggestedFloors,
+    maxFloors: maxFloors,
   );
 }
 
