@@ -457,21 +457,22 @@ Future<void> exportReportPdf(BuildContext context, CalcReport report) async {
   if (!context.mounted) return;
   await Navigator.of(context).push(MaterialPageRoute<void>(
     fullscreenDialog: true,
-    builder: (_) => _PdfPreviewPage(bytes: bytes, name: reportFileName(report), title: report.title),
+    builder: (_) => PdfPreviewPage(bytes: bytes, name: reportFileName(report), title: report.title),
   ));
 }
 
-class _PdfPreviewPage extends StatefulWidget {
-  const _PdfPreviewPage({required this.bytes, required this.name, required this.title});
+class PdfPreviewPage extends StatefulWidget {
+  const PdfPreviewPage({super.key, required this.bytes, required this.name, required this.title, this.heading});
   final Uint8List bytes;
   final String name;
   final String title;
+  final String? heading; // عنوان الشاشة
 
   @override
-  State<_PdfPreviewPage> createState() => _PdfPreviewPageState();
+  State<PdfPreviewPage> createState() => _PdfPreviewPageState();
 }
 
-class _PdfPreviewPageState extends State<_PdfPreviewPage> {
+class _PdfPreviewPageState extends State<PdfPreviewPage> {
   final List<Uint8List> _pages = [];
   bool _done = false;
   bool _failed = false;
@@ -508,7 +509,7 @@ class _PdfPreviewPageState extends State<_PdfPreviewPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(tr('معاينة التقرير')),
+        title: Text(widget.heading ?? tr('معاينة التقرير')),
         leading: IconButton(
           tooltip: tr('إغلاق'),
           icon: const Icon(Icons.close),

@@ -11,6 +11,7 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/permissions.dart';
+import '../documents/document_screen.dart' show ClientDocuments;
 import '../quick_add/quick_add_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/i18n.dart';
@@ -213,6 +214,8 @@ class _ClientBody extends ConsumerWidget {
           ),
         const SizedBox(height: 18),
         _ClientRequests(clientId: c.id),
+        const SizedBox(height: 18),
+        ClientDocuments(clientId: c.id, clientName: c.name),
         const SizedBox(height: 18),
         SectionHeader(tr('السجل')),
         if (d.activity.isEmpty)

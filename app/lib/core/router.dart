@@ -17,6 +17,8 @@ import '../features/calculator/calculator_repository.dart' show CalcStudy;
 import '../features/calculator/calculator_screen.dart';
 import '../features/calculator/collective_calc_screen.dart';
 import '../features/calculator/units_calc_screen.dart';
+import '../features/documents/document_screen.dart';
+import '../features/documents/documents_screen.dart';
 import '../features/finance/finance_screen.dart';
 import '../features/notes/notes_screen.dart';
 import '../features/notifications/notification_settings_screen.dart';
@@ -152,6 +154,13 @@ final appRouter = GoRouter(
                     path: 'collective',
                     builder: (_, s) => CollectiveCalcScreen(study: s.extra is CalcStudy ? s.extra as CalcStudy : null),
                   ),
+                ],
+              ),
+              GoRoute(
+                path: 'documents',
+                builder: (_, __) => const DocumentsScreen(),
+                routes: [
+                  GoRoute(path: ':id', builder: (_, s) => DocumentScreen(docId: s.pathParameters['id']!)),
                 ],
               ),
               GoRoute(path: 'daftra', builder: (_, __) => const DaftraScreen()),
