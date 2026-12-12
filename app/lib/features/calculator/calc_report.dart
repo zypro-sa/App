@@ -174,6 +174,7 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
       ];
 
   pw.Widget recordCard(List<String> header, List<String> row) => pw.Container(
+        width: double.infinity,
         margin: const pw.EdgeInsets.only(top: 6),
         padding: const pw.EdgeInsets.fromLTRB(12, 9, 12, 10),
         decoration: pw.BoxDecoration(
@@ -186,7 +187,7 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
           pw.Wrap(spacing: 18, runSpacing: 6, children: [
             for (var c = 1; c < row.length && c < header.length; c++)
               pw.SizedBox(
-                width: 150,
+                width: 160,
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                   pw.Text(pdfText(header[c]), style: small.copyWith(fontSize: 8)),
                   pw.Text(pdfText(row[c]), style: body.copyWith(fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
@@ -457,7 +458,7 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
       for (final t in r.tables) ...[
         if (t.pairs)
           pad(keep([heading(t.title), pairsTable(t.rows)]))
-        else if (t.header.length <= 3) ...[
+        else if (t.header.length <= 4) ...[
           pad(keep([heading(t.title), ...rowsList(t.header, t.rows.take(1).toList())])),
           for (final w in rowsList(t.header, t.rows.skip(1).toList())) pad(w),
         ] else ...[
