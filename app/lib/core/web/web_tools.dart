@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'web_tools_stub.dart' if (dart.library.js_interop) 'web_tools_web.dart' as impl;
 
 /// تنزيل نص كملف (CSV يُضاف له BOM ليفتح بالعربية في Excel).
@@ -43,3 +46,29 @@ Future<String> bioSeal(String credentialId, String text) => impl.bioSeal(credent
 
 /// فك التشفير بعد Face ID؛ يعيد ok:النص أو error:...
 Future<String> bioOpen(String credentialId, String sealed) => impl.bioOpen(credentialId, sealed);
+
+/// اختيار ملف من الجهاز. يُرجع null عند الإلغاء أو عدم الدعم.
+Future<PickedWebFile?> pickWebFile(String accept) async {
+  final raw = await impl.pickFile(accept);
+  if (raw.isEmpty || !raw.startsWith('{')) return null;
+  try {
+    final m = jsonDecode(raw) as Map<String, dynamic>;
+    final data = m['data'] as String? ?? '';
+    final comma = data.indexOf(',');
+    if (comma < 0) return null;
+    return PickedWebFile(
+      name: m['name'] as String? ?? 'file',
+      mime: m['type'] as String? ?? '',
+      bytes: base64Decode(data.substring(comma + 1)),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+class PickedWebFile {
+  PickedWebFile({required this.name, required this.mime, required this.bytes});
+  final String name;
+  final String mime;
+  final Uint8List bytes;
+}

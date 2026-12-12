@@ -2274,6 +2274,8 @@ const Map<String, String> enStrings = {
   'تسجيل التوقيع': 'Record signature',
   'سيُسجَّل العقد موقّعًا من الطرفين اليوم.': 'The contract will be recorded as signed by both parties today.',
   'رُفعت النسخة الموقعة': 'Signed copy uploaded',
+  'ارفع ملف PDF أو صورة': 'Upload a PDF or an image',
+  'حجم الملف أكبر من 15 ميجابايت': 'The file is larger than 15 MB',
   'تعذّر فتح الملف': 'Couldn\'t open the file',
   'عرض PDF ومشاركته': 'View and share PDF',
   'رفع النسخة الموقعة': 'Upload signed copy',
