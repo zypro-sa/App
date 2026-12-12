@@ -129,12 +129,7 @@ class _Frame {
         pw.SizedBox(height: 13),
         pw.Stack(children: [
           pw.Container(height: 3, color: _navy),
-          pw.Positioned(
-            right: en ? null : 0,
-            left: en ? 0 : null,
-            top: 0,
-            child: pw.Container(width: 96, height: 3, color: _teal),
-          ),
+          pw.Positioned(right: 0, top: 0, child: pw.Container(width: 96, height: 3, color: _teal)),
         ]),
         if (showMeta && meta != null && (metaOnFirst || ctx.pageNumber > 1))
           pw.Padding(
@@ -227,7 +222,7 @@ List<pw.Widget> _keepTogether(List<(pw.Widget, bool)> items) {
 pw.Widget _chip(String status, String text, {double? width}) {
   final (fg, bg, mark) = switch (status) {
     'ok' => (_okFg, _okBg, '✓ '),
-    'no' => (_noFg, _noBg, '✗ '),
+    'no' => (_noFg, _noBg, '× '),
     _ => (_navy, _infoBg, ''),
   };
   return pw.Container(
@@ -276,17 +271,24 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
     final col = switch (k.tone) { 'good' => _okFg, 'bad' => _noFg, _ => _navy };
     return pw.Expanded(
       child: pw.Container(
-        height: 70,
+        height: 80,
         margin: const pw.EdgeInsets.symmetric(horizontal: 4),
-        padding: const pw.EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 13, vertical: 10),
         decoration: pw.BoxDecoration(
           border: pw.Border.all(color: _border, width: 1),
           borderRadius: pw.BorderRadius.circular(7),
         ),
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text(pdfText(k.value), style: _st(22, color: col, bold: true)),
-          pw.SizedBox(height: 4),
-          _t(k.label, _st(8.8, color: _muted), maxLines: 2),
+          pw.SizedBox(
+            height: 28,
+            child: pw.FittedBox(
+              fit: pw.BoxFit.scaleDown,
+              alignment: en ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
+              child: pw.Text(pdfText(k.value), style: _st(21, color: col, bold: true)),
+            ),
+          ),
+          pw.SizedBox(height: 3),
+          _t(k.label, _st(8.6, color: _muted), maxLines: 2),
         ]),
       ),
     );
@@ -385,13 +387,16 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
                 pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                   pw.SizedBox(
                     width: 15,
-                    child: check
-                        ? pw.Text('✓', style: _st(10.4, color: _okFg, bold: true))
-                        : pw.Padding(
-                            padding: const pw.EdgeInsets.only(top: 6),
-                            child: pw.Container(
-                                width: 4, height: 4, decoration: pw.BoxDecoration(color: _ink, shape: pw.BoxShape.circle)),
-                          ),
+                    child: pw.Align(
+                      alignment: pw.AlignmentDirectional.topStart,
+                      child: check
+                          ? pw.Text('✓', style: _st(10.4, color: _okFg, bold: true))
+                          : pw.Padding(
+                              padding: const pw.EdgeInsets.only(top: 6.5),
+                              child: pw.Container(
+                                  width: 4, height: 4, decoration: pw.BoxDecoration(color: _ink, shape: pw.BoxShape.circle)),
+                            ),
+                    ),
                   ),
                   pw.Expanded(child: _t(e.text, _st(10.2, lineSpacing: 4.5))),
                 ]),
@@ -401,13 +406,12 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
                     child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                       pw.SizedBox(
                         width: 13,
-                        child: pw.Padding(
-                          padding: const pw.EdgeInsets.only(top: 6),
-                          child: pw.Container(
-                            width: 4,
-                            height: 4,
-                            decoration: pw.BoxDecoration(
-                                border: pw.Border.all(color: _ink, width: 0.7), shape: pw.BoxShape.circle),
+                        child: pw.Align(
+                          alignment: pw.AlignmentDirectional.topStart,
+                          child: pw.Padding(
+                            padding: const pw.EdgeInsets.only(top: 6.5),
+                            child: pw.Container(
+                                width: 3.4, height: 3.4, decoration: pw.BoxDecoration(color: _muted, shape: pw.BoxShape.circle)),
                           ),
                         ),
                       ),
@@ -577,6 +581,7 @@ Future<Uint8List> _letter(Doc d, PdfFonts f) async {
     pw.SizedBox(height: 18),
     // الموضوع قبل المرسَل إليه
     pw.Container(
+      width: double.infinity,
       padding: const pw.EdgeInsets.only(bottom: 7),
       decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _border, width: 1))),
       child: pw.RichText(
@@ -611,7 +616,7 @@ Future<Uint8List> _letter(Doc d, PdfFonts f) async {
         if (c.closing.isNotEmpty) ...[pw.SizedBox(height: 10), _t(c.closing, _st(10.8))],
         pw.SizedBox(height: 18),
         pw.Row(children: [
-          pw.Spacer(),
+          if (!en) pw.Spacer(),
           pw.SizedBox(
             width: 230,
             child: pw.Column(children: [
