@@ -36,6 +36,8 @@
     <span>جارٍ التحميل…</span>
   </div>
   <script>
+    // مكتبة عرض PDF (pdf.js) من داخل التطبيق بنسختها المتوافقة مع المتصفحات الأقدم (Safari على آيفون)
+    window.dartPdfJsBaseUrl = new URL('pdfjs/', document.baseURI).href;
     // ---- الإشعارات (Web Push) ----
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('push-sw.js').catch(function () {});
