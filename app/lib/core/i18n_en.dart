@@ -2242,4 +2242,11 @@ const Map<String, String> enStrings = {
   'أقصى أدوار المبنى السكني (23 م)': 'Maximum floors of a residential building (23 m)',
   'ارتفاع المبنى السكني لا يتجاوز {0} م': 'Residential building height does not exceed {0} m',
   'بتقدير {0} م للدور': 'At an estimated {0} m per floor',
+  'صفحة {0} من {1}': 'Page {0} of {1}',
+  'مقدم إلى': 'Prepared for',
+  'إعداد': 'Prepared by',
+  'أعدّ الدراسة': 'Study author',
+  'رقم الدراسة': 'Study No.',
+  'أساس التقرير': 'Basis of this report',
+  'أُعدّ هذا التقرير وفق اشتراطات وزارة البلديات والإسكان وأدلتها المعتمدة وقت إعداده، ويخضع الإصدار النهائي للتراخيص لاعتماد الجهات المختصة.': 'This report follows the requirements and approved guides of the Ministry of Municipalities and Housing at the time of preparation; final licensing is subject to approval by the competent authorities.',
 };
