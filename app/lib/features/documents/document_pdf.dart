@@ -419,7 +419,7 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
             false
           ));
         }
-      case BlockType.label:
+      case BlockType.subLabel:
         items.add((
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 7, bottom: 4),

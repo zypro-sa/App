@@ -674,7 +674,7 @@ class _BlockSheetState extends State<_BlockSheet> {
           BlockType.p => [
               _Field(label: tr('النص'), value: b.text, multiline: true, minLines: 5, onChanged: (v) => b.text = v),
             ],
-          BlockType.label => [
+          BlockType.subLabel => [
               _Field(label: tr('النص'), value: b.text, onChanged: (v) => b.text = v),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
