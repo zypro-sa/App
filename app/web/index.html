@@ -181,6 +181,28 @@
       window.zyproDownloadUrl(name, dataUrl);
       return 'downloaded';
     };
+    // اختيار ملف (PDF أو صورة) وإرجاعه JSON: {name,type,data} — '' عند الإلغاء
+    window.zyproPickFile = function (accept) {
+      return new Promise(function (resolve) {
+        var input = document.createElement('input');
+        var done = false;
+        function finish(v) { if (done) return; done = true; try { input.remove(); } catch (e) {} resolve(v); }
+        input.type = 'file';
+        input.accept = accept || '*/*';
+        input.style.display = 'none';
+        input.addEventListener('cancel', function () { finish(''); });
+        input.addEventListener('change', function () {
+          var f = input.files && input.files[0];
+          if (!f) { finish(''); return; }
+          var r = new FileReader();
+          r.onload = function () { finish(JSON.stringify({ name: f.name, type: f.type || '', size: f.size, data: String(r.result) })); };
+          r.onerror = function () { finish('error'); };
+          r.readAsDataURL(f);
+        });
+        document.body.appendChild(input);
+        input.click();
+      });
+    };
     window.zyproShare = async function (title, text) {
       try {
         if (navigator.share) { await navigator.share({ title: title, text: text }); return 'shared'; }

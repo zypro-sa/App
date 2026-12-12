@@ -23,6 +23,17 @@ Future<String> shareFile(String name, String dataUrl, String text) async {
   }
 }
 
+@JS('zyproPickFile')
+external JSPromise<JSString> _pickFile(JSString accept);
+
+Future<String> pickFile(String accept) async {
+  try {
+    return (await _pickFile(accept.toJS).toDart).toDart;
+  } catch (_) {
+    return 'error';
+  }
+}
+
 @JS('zyproPrimeAudio')
 external void _primeAudio();
 

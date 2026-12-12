@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -135,15 +138,38 @@ class _BodyState extends ConsumerState<_Body> {
   }
 
   Future<void> _uploadSigned() async {
-    XFile? x;
-    try {
-      x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2400);
-    } catch (_) {}
-    if (x == null || !mounted) return;
-    final bytes = await x.readAsBytes();
-    final mime = x.mimeType ?? 'image/jpeg';
+    Uint8List? bytes;
+    String name = '';
+    String mime = '';
+    if (kIsWeb) {
+      final f = await pickWebFile('application/pdf,image/*');
+      if (f == null) return;
+      bytes = f.bytes;
+      name = f.name;
+      mime = f.mime;
+    } else {
+      XFile? x;
+      try {
+        x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2400);
+      } catch (_) {}
+      if (x == null) return;
+      bytes = await x.readAsBytes();
+      name = x.name;
+      mime = x.mimeType ?? 'image/jpeg';
+    }
     if (!mounted) return;
-    if (await runAction(context, () => ref.read(documentRepositoryProvider).addSignedFile(d, bytes, x!.name, mime),
+    final lower = name.toLowerCase();
+    if (mime.isEmpty) mime = lower.endsWith('.pdf') ? 'application/pdf' : (lower.endsWith('.png') ? 'image/png' : 'image/jpeg');
+    if (mime != 'application/pdf' && !mime.startsWith('image/')) {
+      showSnack(context, tr('ارفع ملف PDF أو صورة'));
+      return;
+    }
+    if (bytes.lengthInBytes > 15 * 1024 * 1024) {
+      showSnack(context, tr('حجم الملف أكبر من 15 ميجابايت'));
+      return;
+    }
+    final data = bytes;
+    if (await runAction(context, () => ref.read(documentRepositoryProvider).addSignedFile(d, data, name, mime),
         success: tr('رُفعت النسخة الموقعة'))) {
       _refresh();
     }
@@ -152,6 +178,15 @@ class _BodyState extends ConsumerState<_Body> {
   Future<void> _openSigned(SignedFile f) async {
     try {
       final bytes = await ref.read(documentRepositoryProvider).downloadSigned(f);
+      if (!mounted) return;
+      final isPdf = f.mime.contains('pdf') || f.name.toLowerCase().endsWith('.pdf');
+      if (isPdf) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => PdfPreviewPage(bytes: bytes, name: f.name, title: d.displayTitle, heading: tr('النسخة الموقعة')),
+        ));
+        return;
+      }
       final url = 'data:${f.mime.isEmpty ? 'application/octet-stream' : f.mime};base64,${base64Encode(bytes)}';
       final res = await shareImage(f.name, url, d.refLabel);
       if (!mounted) return;
@@ -266,7 +301,7 @@ class _BodyState extends ConsumerState<_Body> {
                   ListTile(
                     leading: Icon(f.mime.contains('pdf') ? Icons.picture_as_pdf_outlined : Icons.image_outlined),
                     title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: const Icon(Icons.ios_share),
+                    trailing: Icon(f.mime.contains('pdf') ? Icons.visibility_outlined : Icons.ios_share),
                     onTap: () => _openSigned(f),
                   ),
               ]),
