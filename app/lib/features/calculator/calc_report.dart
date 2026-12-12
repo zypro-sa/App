@@ -89,20 +89,20 @@ Future<PdfFonts> loadPdfFonts() => _fonts ??= () async {
       final b = await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf');
       pw.ImageProvider? logo;
       try {
-        final l = await rootBundle.load('assets/brand/zypro_wordmark.png');
+        final l = await rootBundle.load('assets/brand/zypro_letterhead.png');
         logo = pw.MemoryImage(l.buffer.asUint8List());
       } catch (_) {}
       return PdfFonts(pw.Font.ttf(r), pw.Font.ttf(b), logo: logo);
     }();
 
-final _ink = PdfColor.fromHex('#34343F');
-final _muted = PdfColor.fromHex('#5B5E6B');
-final _line = PdfColor.fromHex('#E4E6EA');
-final _soft = PdfColor.fromHex('#F5F6F7');
-final _accent = PdfColor.fromHex('#18C894');
+final _ink = PdfColor.fromHex('#1F2433');
+final _muted = PdfColor.fromHex('#5A6275');
+final _line = PdfColor.fromHex('#E6E9EF');
+final _soft = PdfColor.fromHex('#F4F6F9');
+final _navy = PdfColor.fromHex('#2E3A59');
+final _teal = PdfColor.fromHex('#42C0C0');
 final _warnBg = PdfColor.fromHex('#FFF4D6');
 final _warnFg = PdfColor.fromHex('#7A4F00');
-final _dangerBg = PdfColor.fromHex('#FCEBEB');
 final _dangerFg = PdfColor.fromHex('#A32D2D');
 final _okFg = PdfColor.fromHex('#0F6E56');
 final _buildFill = PdfColor.fromHex('#E1F5EE');
@@ -128,47 +128,116 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
   final small = pw.TextStyle(fontSize: 8.5, color: _muted);
   final body = pw.TextStyle(fontSize: 10, color: _ink);
 
-  pw.Widget heading(String t) => pw.Container(
-        margin: const pw.EdgeInsets.only(top: 14, bottom: 6),
-        padding: const pw.EdgeInsets.only(bottom: 3),
-        decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _accent, width: 1.5))),
-        child: pw.Text(pdfText(t), style: pw.TextStyle(fontSize: 12.5, fontWeight: pw.FontWeight.bold, color: _ink)),
-      );
+  var section = 0;
+  pw.Widget heading(String t) {
+    section++;
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(top: 16, bottom: 7),
+      child: pw.Row(children: [
+        pw.Container(
+          width: 19,
+          height: 19,
+          alignment: pw.Alignment.center,
+          decoration: pw.BoxDecoration(color: _teal, borderRadius: pw.BorderRadius.circular(4)),
+          child: pw.Text('$section', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+        ),
+        pw.SizedBox(width: 7),
+        pw.Text(pdfText(t), style: pw.TextStyle(fontSize: 13.5, fontWeight: pw.FontWeight.bold, color: _navy)),
+      ]),
+    );
+  }
 
-  pw.Widget cell(String t, {bool header = false}) => pw.Padding(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-        child: pw.Text(pdfText(t),
-            style: header
-                ? pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _muted)
-                : body),
-      );
-
-  pw.Widget table(List<String> header, List<List<String>> rows, {Map<int, pw.TableColumnWidth>? widths}) => pw.Table(
-        border: pw.TableBorder.all(color: _line, width: 0.6),
-        columnWidths: widths,
-        defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
-        children: [
-          pw.TableRow(
-            repeat: true,
-            decoration: pw.BoxDecoration(color: _soft),
-            children: [for (final h in header) cell(h, header: true)],
+  // الجداول تُعرض قوائم وبطاقات (قالب Zypro بلا جداول)
+  List<pw.Widget> rowsList(List<String> header, List<List<String>> rows) => [
+        for (final row in rows)
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(vertical: 5),
+            decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.7))),
+            child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Expanded(
+                flex: 5,
+                child: pw.Text(pdfText(row.first), style: body.copyWith(fontWeight: pw.FontWeight.bold)),
+              ),
+              for (var c = 1; c < row.length; c++)
+                pw.Expanded(
+                  flex: c == row.length - 1 ? 4 : 3,
+                  child: pw.Text(
+                    pdfText(row[c]),
+                    textAlign: c == row.length - 1 ? (L.isEn ? pw.TextAlign.right : pw.TextAlign.left) : pw.TextAlign.center,
+                    style: c == row.length - 1
+                        ? body.copyWith(fontWeight: pw.FontWeight.bold, color: _navy)
+                        : body.copyWith(color: _muted),
+                  ),
+                ),
+            ]),
           ),
-          for (final row in rows) pw.TableRow(children: [for (final c in row) cell(c)]),
-        ],
+      ];
+
+  pw.Widget listHeader(List<String> header) => pw.Container(
+        padding: const pw.EdgeInsets.only(bottom: 3),
+        decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _navy, width: 0.8))),
+        child: pw.Row(children: [
+          pw.Expanded(flex: 5, child: pw.Text(pdfText(header.first), style: small.copyWith(fontSize: 8))),
+          for (var c = 1; c < header.length; c++)
+            pw.Expanded(
+              flex: c == header.length - 1 ? 4 : 3,
+              child: pw.Text(
+                pdfText(header[c]),
+                textAlign: c == header.length - 1 ? (L.isEn ? pw.TextAlign.right : pw.TextAlign.left) : pw.TextAlign.center,
+                style: small.copyWith(fontSize: 8),
+              ),
+            ),
+        ]),
+      );
+
+  pw.Widget recordCard(List<String> header, List<String> row) => pw.Container(
+        width: double.infinity,
+        margin: const pw.EdgeInsets.only(top: 6),
+        padding: const pw.EdgeInsets.fromLTRB(12, 9, 12, 10),
+        decoration: pw.BoxDecoration(
+          color: _soft,
+          borderRadius: pw.BorderRadius.circular(6),
+        ),
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(pdfText(row.first), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _navy)),
+          pw.SizedBox(height: 6),
+          pw.Wrap(spacing: 18, runSpacing: 6, children: [
+            for (var c = 1; c < row.length && c < header.length; c++)
+              pw.SizedBox(
+                width: 160,
+                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.Text(pdfText(header[c]), style: small.copyWith(fontSize: 8)),
+                  pw.Text(pdfText(row[c]), style: body.copyWith(fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+                ]),
+              ),
+          ]),
+        ]),
       );
 
   final kpis = r.kpis.isNotEmpty ? r.kpis : [ReportKpi(r.governing, r.headline)];
 
   pw.Widget kpiTile(ReportKpi k) => pw.Expanded(
         child: pw.Container(
-          margin: const pw.EdgeInsets.symmetric(horizontal: 3),
-          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: pw.BoxDecoration(color: k.alert ? _dangerBg : _soft, borderRadius: pw.BorderRadius.circular(6)),
+          height: 64,
+          margin: const pw.EdgeInsets.symmetric(horizontal: 4),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          decoration: pw.BoxDecoration(
+            color: PdfColors.white,
+            border: pw.Border.all(color: k.alert ? _dangerFg : _line, width: 1),
+            borderRadius: pw.BorderRadius.circular(7),
+          ),
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(pdfText(k.label), style: pw.TextStyle(fontSize: 8.5, color: k.alert ? _dangerFg : _muted)),
-            pw.SizedBox(height: 2),
-            pw.Text(pdfText(k.value),
-                style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: k.alert ? _dangerFg : _ink)),
+            pw.SizedBox(
+              height: 24,
+              child: pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                alignment: L.isEn ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
+                child: pw.Text(pdfText(k.value),
+                    style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: k.alert ? _dangerFg : _navy)),
+              ),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Text(pdfText(k.label), maxLines: 2, style: pw.TextStyle(fontSize: 8.5, color: k.alert ? _dangerFg : _muted)),
           ]),
         ),
       );
@@ -264,96 +333,178 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
 
   final sk = sketch();
   final doc = pw.Document(title: r.title, author: r.preparedBy ?? 'Zypro', creator: 'Zypro');
+  const side = 46.0; // هامش المحتوى الجانبي
+  pw.Widget pad(pw.Widget w) => pw.Padding(padding: const pw.EdgeInsets.symmetric(horizontal: side), child: w);
+  final en = L.isEn;
+  final company = en
+      ? ('Zypro Business Services & Solutions Company', 'C.R. 7050191373', 'Jubail – Kingdom of Saudi Arabia')
+      : ('شركة زدايبروا لخدمات وحلول الأعمال', 'سجل تجاري: 7050191373', 'الجبيل – المملكة العربية السعودية');
+
+  // ترويسة Zypro: بيانات الشركة بلغة التقرير والشعار في الجهة المقابلة، ثم شريط كحلي بطرف فيروزي
+  pw.Widget letterhead(int page) => pw.Padding(
+        padding: const pw.EdgeInsets.fromLTRB(side, 26, side, 0),
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+            pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text(pdfText(company.$1), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _navy)),
+                pw.SizedBox(height: 2),
+                pw.Text(pdfText(company.$2), style: small),
+                pw.Text(pdfText(company.$3), style: small),
+              ]),
+            ),
+            if (f.logo != null) pw.Image(f.logo!, height: 36),
+          ]),
+          pw.SizedBox(height: 12),
+          pw.Stack(children: [
+            pw.Container(height: 3, color: _navy),
+            pw.Positioned(
+              right: en ? null : 0,
+              left: en ? 0 : null,
+              top: 0,
+              child: pw.Container(width: 96, height: 3, color: _teal),
+            ),
+          ]),
+          if (page > 1)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 5),
+              child: pw.Row(children: [
+                pw.Expanded(child: pw.Text(pdfText(r.title), style: small.copyWith(fontSize: 8))),
+                pw.Text(pdfText(date), style: small.copyWith(fontSize: 8)),
+              ]),
+            ),
+          pw.SizedBox(height: 10),
+        ]),
+      );
+
+  // تذييل Zypro: وسائل التواصل، ثم شريط كحلي بعنوان التقرير ورقم الصفحة
+  pw.Widget footer(pw.Context ctx) => pw.Column(children: [
+        pw.Container(height: 1.4, color: _teal, margin: const pw.EdgeInsets.symmetric(horizontal: side)),
+        pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(side, 7, side, 7),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              for (final t in ['920002001', 'www.zypro.sa', 'info@zypro.sa', 'Jubail, KSA'])
+                pw.Text(t, textDirection: pw.TextDirection.ltr, style: pw.TextStyle(fontSize: 8, color: _navy)),
+            ],
+          ),
+        ),
+        pw.Container(
+          height: 20,
+          color: _navy,
+          padding: const pw.EdgeInsets.symmetric(horizontal: side),
+          child: pw.Row(children: [
+            pw.Expanded(
+              child: pw.Text(pdfText(r.title),
+                  maxLines: 1, style: pw.TextStyle(fontSize: 7.6, color: PdfColor.fromHex('#CFD6E4'))),
+            ),
+            pw.Text(pdfText(tr('صفحة {0} من {1}', [ctx.pageNumber, ctx.pagesCount])),
+                style: pw.TextStyle(fontSize: 7.6, color: PdfColors.white, fontWeight: pw.FontWeight.bold)),
+          ]),
+        ),
+      ]);
+
+  pw.Widget infoRow(String k, String v) => pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 7),
+        child: pw.Row(children: [
+          pw.SizedBox(width: 105, child: pw.Text(pdfText(k), style: pw.TextStyle(fontSize: 10.5, color: _muted))),
+          pw.Expanded(
+            child: pw.Text(pdfText(v), style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: _ink)),
+          ),
+        ]),
+      );
+
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4,
-    margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 30),
+    margin: pw.EdgeInsets.zero,
     textDirection: dir,
     theme: pw.ThemeData.withFont(base: f.regular, bold: f.bold),
-    header: (ctx) => ctx.pageNumber == 1
-        ? pw.SizedBox()
-        : pw.Container(
-            margin: const pw.EdgeInsets.only(bottom: 8),
-            child: pw.Row(children: [
-              pw.Expanded(child: pw.Text(pdfText(r.title), style: small)),
-              if (f.logo != null) pw.Image(f.logo!, height: 12),
-            ]),
-          ),
-    footer: (ctx) => pw.Container(
-      margin: const pw.EdgeInsets.only(top: 10),
-      padding: const pw.EdgeInsets.only(top: 5),
-      decoration: pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _line, width: 0.6))),
-      child: pw.Row(children: [
-        pw.Expanded(
-          child: pw.Text(pdfText(tr('النتائج ليست ترخيصًا أو اعتمادًا هندسيًا.')), style: small),
-        ),
-        pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: small),
-      ]),
-    ),
+    header: (ctx) => letterhead(ctx.pageNumber),
+    footer: footer,
     build: (ctx) => [
-      // الترويسة
-      pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 8),
-        decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _accent, width: 2))),
-        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Expanded(
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              pw.Text(pdfText(r.title), style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: _ink)),
-              pw.SizedBox(height: 2),
-              pw.Text(pdfText([r.kindLabel, if (r.location != null && r.location!.isNotEmpty) r.location!].join(' · ')),
-                  style: small.copyWith(fontSize: 9.5)),
+      // الغلاف
+      pad(pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.SizedBox(height: 34),
+        pw.Text(pdfText(r.kindLabel), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _teal)),
+        pw.SizedBox(height: 6),
+        pw.Text(pdfText(r.title), style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _navy)),
+        if (r.location != null && r.location!.isNotEmpty) ...[
+          pw.SizedBox(height: 4),
+          pw.Text(pdfText(r.location!), style: pw.TextStyle(fontSize: 11.5, color: _muted)),
+        ],
+        pw.Container(width: 80, height: 4.5, color: _teal, margin: const pw.EdgeInsets.only(top: 20, bottom: 24)),
+        pw.Text(pdfText(tr('مقدم إلى')), style: pw.TextStyle(fontSize: 10, color: _muted)),
+        pw.SizedBox(height: 6),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColor.fromHex('#DFE3EA'), width: 1),
+            borderRadius: pw.BorderRadius.circular(7),
+          ),
+          child: pw.Text(
+              pdfText(r.clientName != null && r.clientName!.isNotEmpty ? r.clientName! : tr('بدون عميل')),
+              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: _navy)),
+        ),
+        pw.SizedBox(height: 22),
+        infoRow(tr('إعداد'), company.$1),
+        if (r.preparedBy != null && r.preparedBy!.isNotEmpty) infoRow(tr('أعدّ الدراسة'), r.preparedBy!),
+        infoRow(tr('التاريخ'), date),
+        infoRow(tr('رقم الدراسة'), r.studyNumber ?? tr('دراسة غير محفوظة')),
+        pw.SizedBox(height: 20),
+        for (var i = 0; i < kpis.length; i += 3)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 8),
+            child: pw.Row(children: [
+              for (final k in kpis.skip(i).take(3)) kpiTile(k),
+              for (var j = kpis.skip(i).take(3).length; j < 3; j++)
+                pw.Expanded(child: pw.Container(margin: const pw.EdgeInsets.symmetric(horizontal: 4))),
             ]),
           ),
-          pw.SizedBox(width: 12),
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            if (f.logo != null) pw.Image(f.logo!, height: 22),
-            pw.SizedBox(height: 4),
-            pw.Text(
-                pdfText(r.studyNumber != null ? tr('رقم الدراسة {0}', [r.studyNumber]) : tr('دراسة غير محفوظة')),
-                style: small),
-            pw.Text(pdfText(tr('التاريخ: {0}', [date])), style: small),
-          ]),
-        ]),
-      ),
-      pw.SizedBox(height: 6),
-      pw.Row(children: [
-        pw.Expanded(
-          child: pw.Text(
-              pdfText(r.clientName != null && r.clientName!.isNotEmpty
-                  ? tr('العميل: {0}', [r.clientName])
-                  : tr('العميل: —')),
-              style: body),
-        ),
-        if (r.preparedBy != null && r.preparedBy!.isNotEmpty)
-          pw.Text(pdfText(tr('أعدّ الدراسة: {0}', [r.preparedBy])), style: body),
-      ]),
-      pw.SizedBox(height: 10),
-      // الأرقام الرئيسية
-      for (var i = 0; i < kpis.length; i += 4)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 6),
-          child: pw.Row(children: [
-            for (final k in kpis.skip(i).take(4)) kpiTile(k),
-            for (var j = kpis.skip(i).take(4).length; j < 4; j++) pw.Expanded(child: pw.SizedBox()),
-          ]),
-        ),
-      for (final w in r.warnings)
-        pw.Container(
-          margin: const pw.EdgeInsets.only(top: 4),
-          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: pw.BoxDecoration(color: _warnBg, borderRadius: pw.BorderRadius.circular(5)),
-          child: pw.Text(pdfText(w), style: pw.TextStyle(fontSize: 9.5, color: _warnFg)),
-        ),
-      if (sk != null) keep([heading(tr('كروكي الأرض والارتدادات')), sk]),
-      // الجداول القصيرة لا تنقسم، فلا يبقى عنوانها وحده في آخر الصفحة
-      for (final t in r.tables)
+        for (final w in r.warnings)
+          pw.Container(
+            margin: const pw.EdgeInsets.only(top: 6),
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: pw.BoxDecoration(color: _warnBg, borderRadius: pw.BorderRadius.circular(5)),
+            child: pw.Text(pdfText(w), style: pw.TextStyle(fontSize: 9.5, color: _warnFg)),
+          ),
+      ])),
+      pw.NewPage(),
+      if (sk != null) pad(keep([heading(tr('كروكي الأرض والارتدادات')), sk])),
+      for (final t in r.tables) ...[
         if (t.pairs)
-          keep([heading(t.title), pairsTable(t.rows)])
-        else if (t.rows.length <= 16)
-          keep([heading(t.title), table(t.header, t.rows)])
-        else ...[
-          heading(t.title),
-          table(t.header, t.rows),
+          pad(keep([heading(t.title), pairsTable(t.rows)]))
+        else if (t.header.length <= 4) ...[
+          pad(keep([heading(t.title), if (t.header.isNotEmpty) listHeader(t.header), ...rowsList(t.header, t.rows.take(1).toList())])),
+          for (final w in rowsList(t.header, t.rows.skip(1).toList())) pad(w),
+        ] else ...[
+          pad(keep([heading(t.title), if (t.rows.isNotEmpty) recordCard(t.header, t.rows.first)])),
+          for (final row in t.rows.skip(1)) pad(pw.Inseparable(child: recordCard(t.header, row))),
         ],
+      ],
+      // أساس التقرير
+      pad(pw.Inseparable(
+        child: pw.Container(
+          margin: const pw.EdgeInsets.only(top: 18),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: pw.BoxDecoration(
+            color: _soft,
+            border: pw.Border(
+              right: en ? pw.BorderSide.none : pw.BorderSide(color: _teal, width: 3.5),
+              left: en ? pw.BorderSide(color: _teal, width: 3.5) : pw.BorderSide.none,
+            ),
+          ),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text(pdfText(tr('أساس التقرير')), style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: _navy)),
+            pw.SizedBox(height: 3),
+            pw.Text(
+              pdfText(tr('أُعدّ هذا التقرير وفق اشتراطات وزارة البلديات والإسكان وأدلتها المعتمدة وقت إعداده، ويخضع الإصدار النهائي للتراخيص لاعتماد الجهات المختصة.')),
+              style: pw.TextStyle(fontSize: 9.2, color: _muted, lineSpacing: 2),
+            ),
+          ]),
+        ),
+      )),
     ],
   ));
   return doc.save();

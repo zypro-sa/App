@@ -457,6 +457,7 @@ void main() {
         ReportKpi('محلات', '${r.unitCounts[SpaceUse.shops]}'),
         ReportKpi('المواقف المطلوبة / المتاحة', '${r.parkingRequired} / ${r.parkingAvailable}'),
         const ReportKpi('عجز المواقف', '3', alert: true),
+        const ReportKpi('الفئة الأنسب', 'الفئة (ب) · مجمع سكني'),
         ReportKpi('إجمالي مسطح البناء', '${r.totalArea.round()} م²'),
       ],
       sketch: ReportSketch([
@@ -477,11 +478,16 @@ void main() {
         ReportTable('الارتدادات', ['الضلع', 'يحده', 'الطول', 'الارتداد'], [
           for (final s in r.setbacks) ['${s.index + 1}', s.boundary.kind!.labelAr, '${s.boundary.length}', '${s.setback}'],
         ]),
+        const ReportTable('المباني', ['المبنى', 'الأفراد', 'الغرف', 'دورات المياه', 'المطابخ', 'الاستراحة'], [
+          ['المبنى 1 · 10 أفراد للغرفة · دورات مياه مشتركة', '1200', '120 × 40 م² (12 بالدور)',
+              '150 مرحاض · 150 مغسلة · 150 مكان استحمام', '20', '840 م²'],
+          ['المبنى 2 · فردان للغرفة · غرفة بحمام', '200', '100 × 8 م² (25 بالدور)', '100 حمام', '8', '140 م²'],
+        ]),
         ReportTable('مسطحات البناء والوحدات', ['الدور', 'الاستخدام', 'المسطح', 'الوحدات'], [
           for (final f in r.floors) [fillArgs(f.name, [f.number]), f.use.labelAr, f.area.toStringAsFixed(1), '${f.units}'],
         ]),
       ],
-      checks: [...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks, ...r.checks],
+      checks: r.checks,
       studyNumber: 'RC-2026-0001',
       clientName: 'مؤسسة أفنار للعقارات والمقاولات',
       preparedBy: 'المالك',
@@ -603,6 +609,28 @@ void main() {
         rules,
       );
       expect(forced.ok, isFalse);
+    });
+
+    test('الأرض في العدد المحدد: أقل عدد أدوار يتسع على الأرض، وكفاية الأرض', () {
+      final r = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+            mode: CollectiveMode.target, category: null, targetTotal: 300, landArea: 1000, buildRatio: 0.6),
+        rules,
+      );
+      expect(r.ok, isTrue);
+      final f = r.suggestedFloors!;
+      expect(f, greaterThan(1));
+      expect(r.blocks.single.floors, f);
+      expect(r.blocks.single.kitchensReq, f * 2);
+      expect(r.footprint! <= 600 + 1e-6, isTrue); // يتسع على 60% من الأرض
+      expect(r.landFits, isTrue);
+      final small = calculateCollectiveStudy(
+        const CollectiveStudyInput(
+            mode: CollectiveMode.target, category: null, targetTotal: 450, landArea: 200, buildRatio: 0.6),
+        rules,
+      );
+      expect(small.suggestedFloors, small.maxFloors); // مبنى سكني بحد 23 م
+      expect(small.landFits, isFalse);
     });
 
     test('المبنى السكني مبنى واحد، والمجمع يقبل أكثر', () {
