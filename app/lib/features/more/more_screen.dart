@@ -70,7 +70,8 @@ class MoreScreen extends ConsumerWidget {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 1.05,
+              // على الشاشة العريضة مربعات أقصر (لا داعي للارتفاع الكبير)
+              childAspectRatio: MediaQuery.of(context).size.width > 560 ? 1.55 : 1.05,
               children: [for (final s in sections) _SectionTile(s)],
             ),
             const SizedBox(height: 16),
