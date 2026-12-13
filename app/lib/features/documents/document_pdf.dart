@@ -807,7 +807,8 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
       final dir = isAr ? rtl : ltr;
       if (l.$2 == null) return _rich(l.$1, st, dir);
       return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.SizedBox(width: 14, child: pw.Text('${l.$2}.', style: st, textDirection: ltr)),
+        // الرقم بجهة بداية السطر مع فراغ قبل النص (في العربي يُحاذى يمينًا)
+        pw.SizedBox(width: isAr ? 18 : 14, child: pw.Text('${l.$2}.', style: st, textDirection: dir)),
         pw.Expanded(child: _rich(l.$1, st, dir)),
       ]);
     }
