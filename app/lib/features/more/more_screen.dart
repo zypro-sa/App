@@ -64,16 +64,27 @@ class MoreScreen extends ConsumerWidget {
             ),
             ),
             const SizedBox(height: 16),
-            GridView.count(
-              crossAxisCount: MediaQuery.of(context).size.width > 560 ? 4 : 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              // على الشاشة العريضة مربعات أقصر (لا داعي للارتفاع الكبير)
-              childAspectRatio: MediaQuery.of(context).size.width > 560 ? 1.55 : 1.05,
-              children: [for (final s in sections) _SectionTile(s)],
-            ),
+            // الجوال: ٣ مربعات في الصف. الشاشة العريضة: مربعات بحجم ثابت (حتى ٢٠٠ بكسل) يزيد عددها مع العرض
+            if (MediaQuery.of(context).size.width > 600)
+              GridView.extent(
+                maxCrossAxisExtent: 200,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 1.35,
+                children: [for (final s in sections) _SectionTile(s)],
+              )
+            else
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 1.05,
+                children: [for (final s in sections) _SectionTile(s)],
+              ),
             const SizedBox(height: 16),
             CardBox(
               radius: 16,
