@@ -145,13 +145,15 @@ class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> wit
       theme: buildTheme(),
       themeMode: ThemeMode.light, // الألوان تُحسب في buildTheme حسب الاختيار
       routerConfig: appRouter,
-      builder: (context, child) => ValueListenableBuilder<bool>(
-        valueListenable: appLocked,
-        builder: (context, locked, _) => Stack(
-          children: [
-            if (child != null) AbsorbPointer(absorbing: locked, child: ExcludeSemantics(excluding: locked, child: child)),
-            if (locked) const Positioned.fill(child: LockScreen()),
-          ],
+      builder: (context, child) => _DesktopFrame(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: appLocked,
+          builder: (context, locked, _) => Stack(
+            children: [
+              if (child != null) AbsorbPointer(absorbing: locked, child: ExcludeSemantics(excluding: locked, child: child)),
+              if (locked) const Positioned.fill(child: LockScreen()),
+            ],
+          ),
         ),
       ),
       locale: Locale(settings.locale),
@@ -161,6 +163,38 @@ class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> wit
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+    );
+  }
+}
+
+/// على الشاشات العريضة (الكمبيوتر): التطبيق في عمود بعرض مناسب وسط الشاشة بدل التمدد على كامل العرض،
+/// فتبقى البطاقات والأقسام بأحجامها كما في الجوال. على الجوال لا يتغير شيء.
+class _DesktopFrame extends StatelessWidget {
+  const _DesktopFrame({required this.child});
+  final Widget child;
+  static const maxWidth = 720.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width <= maxWidth + 40) return child;
+    return ColoredBox(
+      color: AppColors.divider,
+      child: Center(
+        child: Container(
+          width: maxWidth,
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(color: AppColors.line),
+              end: BorderSide(color: AppColors.line),
+            ),
+          ),
+          child: MediaQuery(
+            data: mq.copyWith(size: Size(maxWidth, mq.size.height)),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

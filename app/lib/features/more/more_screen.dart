@@ -65,7 +65,7 @@ class MoreScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             GridView.count(
-              crossAxisCount: 3,
+              crossAxisCount: MediaQuery.of(context).size.width > 560 ? 4 : 3,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
