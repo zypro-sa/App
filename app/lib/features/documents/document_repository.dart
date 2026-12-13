@@ -66,6 +66,7 @@ class DocumentRepository {
       contractEnd: d.contractEnd,
       contractValue: d.contractValue,
       renewalNoticeDays: d.renewalNoticeDays,
+      renewalNotice: d.renewalNotice,
       parentId: rootId,
     );
     return save(copy);

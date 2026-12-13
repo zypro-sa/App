@@ -504,6 +504,7 @@ class Doc {
     this.contractEnd,
     this.contractValue,
     this.renewalNoticeDays = 30,
+    this.renewalNotice = true,
     List<SignedFile>? signedFiles,
     this.issuedAt,
     this.createdBy,
@@ -531,6 +532,7 @@ class Doc {
   DateTime? contractEnd;
   num? contractValue;
   int renewalNoticeDays;
+  bool renewalNotice; // تنبيه التجديد مفعّل؟
   List<SignedFile> signedFiles;
   DateTime? issuedAt;
   String? createdBy;
@@ -576,6 +578,7 @@ class Doc {
       contractEnd: _date(m['contract_end']),
       contractValue: m['contract_value'] is num ? m['contract_value'] as num : num.tryParse('${m['contract_value']}'),
       renewalNoticeDays: (m['renewal_notice_days'] ?? 30) as int,
+      renewalNotice: m['renewal_notice'] != false,
       signedFiles: [
         for (final f in _list(m['signed_files']))
           if (f is Map) SignedFile.fromJson(Map<String, dynamic>.from(f)),
@@ -604,5 +607,6 @@ class Doc {
         'contract_end': _d(contractEnd),
         'contract_value': contractValue,
         'renewal_notice_days': renewalNoticeDays,
+        'renewal_notice': renewalNotice,
       };
 }
