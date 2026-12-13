@@ -288,7 +288,7 @@ class _BodyState extends ConsumerState<_Body> {
             infoRow(tr('يبدأ في'), d.contractStart == null ? '—' : docDateText(d.contractStart!, en: L.isEn)),
             infoRow(tr('ينتهي في'), d.contractEnd == null ? '—' : docDateText(d.contractEnd!, en: L.isEn)),
             infoRow(tr('قيمة العقد'), d.contractValue == null ? '—' : money(d.contractValue!)),
-            infoRow(tr('تنبيه التجديد قبل الانتهاء'), tr('{0} يومًا', [d.renewalNoticeDays])),
+            infoRow(tr('تنبيه التجديد'), d.renewalNotice ? tr('قبل الانتهاء بـ {0} يومًا', [d.renewalNoticeDays]) : tr('لا')),
           ]),
           if (d.signedFiles.isNotEmpty) ...[
             const SizedBox(height: 18),

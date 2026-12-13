@@ -3,7 +3,8 @@
 //
 // الأسرار: ANTHROPIC_API_KEY (مطلوب) · TRANSLATE_MODEL (اختياري، الافتراضي MARKETING_MODEL أو claude-sonnet-5-5)
 //
-// الطلب (POST): { target: "ar" | "en", texts: string[] }   (حتى ٤٠ نصًا، كل نص حتى ٤٠٠٠ حرف)
+// الطلب (POST): { target: "ar" | "en", texts: string[], style?: "legal" }   (حتى ٤٠ نصًا، كل نص حتى ٤٠٠٠ حرف؛ ٨٠٠٠ للعقود)
+//   style "legal": صياغة قانونية لنصوص العقود والاتفاقيات (محرر العقود)
 // الرد:         { translations: (string | null)[] }        بنفس ترتيب texts
 //
 // كل ترجمة تُحفظ في جدول translations فلا يُترجم النص نفسه مرة أخرى لأي مستخدم.
@@ -37,9 +38,28 @@ function langOf(s: string): "ar" | "en" | null {
   return ar >= en ? "ar" : "en";
 }
 
-async function translate(key: string, target: string, texts: string[], model = MODEL): Promise<string[]> {
+// صياغة العقود والاتفاقيات (محرر العقود في التطبيق)
+function legalSystem(target: string, n: number): string {
+  const to = target === "en" ? "English" : "Arabic";
+  const from = target === "en" ? "Arabic" : "English";
+  return `You are a professional legal translator for Saudi commercial contracts and agreements prepared by Zypro, a Saudi business-services company.
+Translate every item from ${from} into ${to}. The items are fields of a bilingual contract (title, party names, cities, representative names and titles, article headings and article bodies). The two language versions are printed side by side, so the translation must be complete and faithful.
+Rules:
+- Use formal contract drafting style${target === "en" ? ' as used in bilingual Saudi contracts: "First Party", "Second Party", "the Parties", "shall" for obligations, "may" for permissions, "hereinafter referred to as", "This Agreement", "Effective Date", "Article (1)"' : ' as used in Saudi contracts: «الطرف الأول»، «الطرف الثاني»، «الطرفان»، «يلتزم»، «يحق»، «ويشار إليه فيما بعد بـ»'}.
+- Translate the full meaning accurately. Do not summarise, omit, add or soften any obligation, condition, amount, period, exception or party reference.
+- Keep placeholders such as [ ], [____], [date] exactly as they are, in the same position in the sentence.
+- Keep numbers, amounts, percentages, dates, reference numbers, CR numbers, ID numbers, phone numbers, emails and URLs exactly as written (use Western digits 0-9 in English).
+- Keep line breaks, numbering and list markers (1-, 2-, -, •, أ-, ب-) in the same structure; in English write Arabic letter markers as (a), (b), (c).
+- Proper nouns: transliterate Arabic names of people, cities and districts into Latin letters (e.g. "الدمام" → "Dammam", "الخبر" → "Al Khobar", "عبدالله العجمي" → "Abdullah Al-Ajmi"). Company names: translate the legal-form words (شركة → Company, مؤسسة → Establishment, ذات مسؤولية محدودة → LLC) and transliterate the distinctive name. "Zypro" always stays "Zypro"; "شركة زدايبروا" is "Zypro Company".
+- Job titles: use the standard equivalent (مدير عام → General Manager, الرئيس التنفيذي → CEO, المفوض بالتوقيع → Authorized Signatory).
+- Saudi authorities and laws keep their official English names (e.g. Ministry of Commerce, Ministry of Human Resources and Social Development, Civil Transactions Law, Saudi Center for Commercial Arbitration).
+- An item that is already in ${to}, or has no words, is returned unchanged.
+- Never add notes or explanations. Output only the JSON array requested, with exactly ${n} items in the same order.`;
+}
+
+async function translate(key: string, target: string, texts: string[], model = MODEL, style = ""): Promise<string[]> {
   const lang = target === "en" ? "English" : "Arabic (clear Modern Standard Arabic as used in Saudi business)";
-  const system = `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
+  const system = style === "legal" ? legalSystem(target, texts.length) : `You translate short business texts written by staff of Zypro, a Saudi business-services company (government transactions, licenses, HR, compliance), inside their internal app.
 Translate every item into ${lang}.
 Rules:
 - Translate the MEANING, not word by word. Write the way a native professional would naturally phrase it in an internal work app: short, clear, idiomatic. Restructure the sentence when needed and drop filler words that only exist in the source language.
@@ -58,7 +78,7 @@ Rules:
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
       model,
-      max_tokens: 4000,
+      max_tokens: style === "legal" ? 12000 : 4000,
       system,
       messages: [{
         role: "user",
@@ -101,11 +121,12 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const target = body?.target === "en" ? "en" : body?.target === "ar" ? "ar" : null;
   if (!target) return json({ error: "bad_target" }, 400);
+  const style = body?.style === "legal" ? "legal" : "";
   const texts: string[] = (Array.isArray(body?.texts) ? body.texts : [])
-    .slice(0, 40).map((t: unknown) => String(t ?? "").slice(0, 4000));
+    .slice(0, style ? 10 : 40).map((t: unknown) => String(t ?? "").slice(0, style ? 8000 : 4000));
   if (!texts.length) return json({ translations: [] });
 
-  const hashes = await Promise.all(texts.map((t) => sha256(target + "\n" + t)));
+  const hashes = await Promise.all(texts.map((t) => sha256((style ? style + "\n" : "") + target + "\n" + t)));
   const out: (string | null)[] = texts.map(() => null);
   const { data: cached } = await db.from("translations").select("hash, translated").in("hash", [...new Set(hashes)]);
   const hit = new Map((cached ?? []).map((c) => [c.hash as string, c.translated as string]));
@@ -116,14 +137,14 @@ Deno.serve(async (req) => {
     else if (texts[i].trim()) miss.push(i);
   });
 
-  console.log("translate", JSON.stringify({ target, n: texts.length, cached: texts.length - miss.length, miss: miss.length }));
+  console.log("translate", JSON.stringify({ target, style, n: texts.length, cached: texts.length - miss.length, miss: miss.length }));
   if (miss.length) {
     // نترجم النصوص المختلفة فقط، على دفعات صغيرة
     const uniq = [...new Map(miss.map((i) => [hashes[i], i])).values()];
     for (let s = 0; s < uniq.length; s += 20) {
       const part = uniq.slice(s, s + 20);
       try {
-        let res = await translate(key, target, part.map((i) => texts[i]));
+        let res = await translate(key, target, part.map((i) => texts[i]), MODEL, style);
         // ترجمة مقبولة: بلغة الهدف (أحيانًا يعيد النموذج النص كما هو)
         // للإنجليزية: لا تبقى أي كلمة عربية (نصوص مختلطة مثل «شركة Zypro»)؛ للعربية: النتيجة عربية في أغلبها
         const ok = (src: string, t: string) => !!t && (target === "en"
@@ -133,7 +154,7 @@ Deno.serve(async (req) => {
         if (bad.length) {
           try {
             // إعادة المحاولة بنموذج أقوى
-            const again = await translate(key, target, bad.map((k) => texts[part[k]]), RETRY_MODEL);
+            const again = await translate(key, target, bad.map((k) => texts[part[k]]), RETRY_MODEL, style);
             res = [...res];
             bad.forEach((k, j) => { res[k] = again[j]; });
           } catch (e) { console.error("translate retry", (e as Error).message); }

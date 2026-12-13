@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../calculator/calc_widgets.dart' show PdfPreviewPage;
 import 'document_models.dart';
 import 'document_pdf.dart';
 import 'document_repository.dart';
+import 'legal_translate.dart';
 
 /// محرر المستند (المسودة): الحقول العامة ثم محتوى كل نوع. يعيد المستند المحفوظ.
 class DocumentEditor extends ConsumerStatefulWidget {
@@ -57,6 +59,7 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
       contractEnd: w.contractEnd,
       contractValue: w.contractValue,
       renewalNoticeDays: w.renewalNoticeDays,
+      renewalNotice: w.renewalNotice,
     );
     report = ReportContent.fromJson(d.content);
     letter = LetterContent.fromJson(d.content);
@@ -436,8 +439,14 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
     final client = clients.where((x) => x.id == d.clientId).firstOrNull;
     return [
       SectionHeader(tr('عنوان العقد')),
-      _Field(label: tr('العنوان بالعربي'), value: c.titleAr, onChanged: (v) => _touch(() => c.titleAr = v)),
-      _Field(label: tr('العنوان بالإنجليزي'), value: c.titleEn, ltr: true, onChanged: (v) => _touch(() => c.titleEn = v)),
+      _BiField(
+        labelAr: tr('العنوان بالعربي'),
+        labelEn: tr('العنوان بالإنجليزي'),
+        ar: c.titleAr,
+        en: c.titleEn,
+        onAr: (v) => _touch(() => c.titleAr = v),
+        onEn: (v) => _touch(() => c.titleEn = v),
+      ),
       const SizedBox(height: 8),
       SectionHeader(tr('مدة العقد وقيمته')),
       FormCard(children: [
@@ -468,14 +477,21 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
             if (v != null) _touch(() => d.contractValue = v);
           },
         ),
-        FormRow(
-          label: tr('تنبيه التجديد قبل الانتهاء'),
-          value: tr('{0} يومًا', [d.renewalNoticeDays]),
-          onTap: () async {
-            final v = await promptNumber(context, tr('تنبيه التجديد قبل الانتهاء (بالأيام)'), initial: d.renewalNoticeDays);
-            if (v != null) _touch(() => d.renewalNoticeDays = v.round().clamp(0, 365));
-          },
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('تنبيه التجديد'), style: const TextStyle(fontSize: 14)),
+          value: d.renewalNotice,
+          onChanged: (v) => _touch(() => d.renewalNotice = v),
         ),
+        if (d.renewalNotice)
+          FormRow(
+            label: tr('التنبيه قبل الانتهاء بـ'),
+            value: tr('{0} يومًا', [d.renewalNoticeDays]),
+            onTap: () async {
+              final v = await promptNumber(context, tr('تنبيه التجديد قبل الانتهاء (بالأيام)'), initial: d.renewalNoticeDays);
+              if (v != null) _touch(() => d.renewalNoticeDays = v.round().clamp(1, 365));
+            },
+          ),
       ]),
       const SizedBox(height: 18),
       _partyEditor(tr('الطرف الأول (مزود الخدمة)'), c.first, company: false),
@@ -546,16 +562,40 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
           ),
       ]),
       if (company) ...[
-        _Field(label: tr('الاسم بالعربي'), value: p.nameAr, onChanged: (v) => _touch(() => p.nameAr = v)),
-        _Field(label: tr('الاسم بالإنجليزي'), value: p.nameEn, ltr: true, onChanged: (v) => _touch(() => p.nameEn = v)),
+        _BiField(
+          labelAr: tr('الاسم بالعربي'),
+          labelEn: tr('الاسم بالإنجليزي'),
+          ar: p.nameAr,
+          en: p.nameEn,
+          onAr: (v) => _touch(() => p.nameAr = v),
+          onEn: (v) => _touch(() => p.nameEn = v),
+        ),
         _Field(label: tr('رقم السجل التجاري'), value: p.cr, ltr: true, onChanged: (v) => _touch(() => p.cr = v)),
-        _Field(label: tr('المدينة بالعربي'), value: p.cityAr, onChanged: (v) => _touch(() => p.cityAr = v)),
-        _Field(label: tr('المدينة بالإنجليزي'), value: p.cityEn, ltr: true, onChanged: (v) => _touch(() => p.cityEn = v)),
+        _BiField(
+          labelAr: tr('المدينة بالعربي'),
+          labelEn: tr('المدينة بالإنجليزي'),
+          ar: p.cityAr,
+          en: p.cityEn,
+          onAr: (v) => _touch(() => p.cityAr = v),
+          onEn: (v) => _touch(() => p.cityEn = v),
+        ),
       ],
-      _Field(label: tr('اسم الممثل بالعربي'), value: p.repNameAr, onChanged: (v) => _touch(() => p.repNameAr = v)),
-      _Field(label: tr('اسم الممثل بالإنجليزي'), value: p.repNameEn, ltr: true, onChanged: (v) => _touch(() => p.repNameEn = v)),
-      _Field(label: tr('صفته بالعربي'), value: p.repTitleAr, onChanged: (v) => _touch(() => p.repTitleAr = v)),
-      _Field(label: tr('صفته بالإنجليزي'), value: p.repTitleEn, ltr: true, onChanged: (v) => _touch(() => p.repTitleEn = v)),
+      _BiField(
+        labelAr: tr('اسم الممثل بالعربي'),
+        labelEn: tr('اسم الممثل بالإنجليزي'),
+        ar: p.repNameAr,
+        en: p.repNameEn,
+        onAr: (v) => _touch(() => p.repNameAr = v),
+        onEn: (v) => _touch(() => p.repNameEn = v),
+      ),
+      _BiField(
+        labelAr: tr('صفته بالعربي'),
+        labelEn: tr('صفته بالإنجليزي'),
+        ar: p.repTitleAr,
+        en: p.repTitleEn,
+        onAr: (v) => _touch(() => p.repTitleAr = v),
+        onEn: (v) => _touch(() => p.repTitleEn = v),
+      ),
       _Field(label: tr('رقم الهوية'), value: p.repId, ltr: true, onChanged: (v) => _touch(() => p.repId = v)),
       _Field(label: tr('الجوال'), value: p.repMobile, ltr: true, onChanged: (v) => _touch(() => p.repMobile = v)),
       _Field(label: tr('البريد الإلكتروني'), value: p.repEmail, ltr: true, onChanged: (v) => _touch(() => p.repEmail = v)),
@@ -750,11 +790,188 @@ class _ArticleSheetState extends State<_ArticleSheet> {
       submitLabel: tr('تم'),
       onSubmit: () => Navigator.pop(context, a),
       children: [
-        _Field(label: tr('العنوان بالعربي'), value: a.titleAr, onChanged: (v) => a.titleAr = v),
-        _Field(label: tr('النص بالعربي'), value: a.bodyAr, multiline: true, minLines: 5, onChanged: (v) => a.bodyAr = v),
-        _Field(label: tr('العنوان بالإنجليزي'), value: a.titleEn, ltr: true, onChanged: (v) => a.titleEn = v),
-        _Field(label: tr('النص بالإنجليزي'), value: a.bodyEn, ltr: true, multiline: true, minLines: 5, onChanged: (v) => a.bodyEn = v),
+        _BiField(
+          labelAr: tr('العنوان بالعربي'),
+          labelEn: tr('العنوان بالإنجليزي'),
+          ar: a.titleAr,
+          en: a.titleEn,
+          onAr: (v) => a.titleAr = v,
+          onEn: (v) => a.titleEn = v,
+        ),
+        _BiField(
+          labelAr: tr('النص بالعربي'),
+          labelEn: tr('النص بالإنجليزي'),
+          ar: a.bodyAr,
+          en: a.bodyEn,
+          multiline: true,
+          minLines: 5,
+          onAr: (v) => a.bodyAr = v,
+          onEn: (v) => a.bodyEn = v,
+        ),
       ],
     );
+  }
+}
+
+/// حقلان عربي وإنجليزي: ما يُكتب بالعربي يُترجم تلقائيًا إلى الحقل الإنجليزي
+/// بعد توقف الكتابة لحظة. إذا عدّل المستخدم الإنجليزي بنفسه تتوقف الترجمة التلقائية
+/// لهذا الحقل حتى يضغط زر الترجمة.
+class _BiField extends StatefulWidget {
+  const _BiField({
+    required this.labelAr,
+    required this.labelEn,
+    required this.ar,
+    required this.en,
+    required this.onAr,
+    required this.onEn,
+    this.multiline = false,
+    this.minLines = 3,
+  });
+  final String labelAr;
+  final String labelEn;
+  final String ar;
+  final String en;
+  final ValueChanged<String> onAr;
+  final ValueChanged<String> onEn;
+  final bool multiline;
+  final int minLines;
+
+  @override
+  State<_BiField> createState() => _BiFieldState();
+}
+
+class _BiFieldState extends State<_BiField> {
+  late final TextEditingController _ar = TextEditingController(text: widget.ar);
+  late final TextEditingController _en = TextEditingController(text: widget.en);
+  Timer? _debounce;
+  bool _auto = true; // يتوقف عند تعديل الإنجليزي يدويًا
+  bool _busy = false;
+  bool _failed = false;
+  int _seq = 0;
+
+  @override
+  void didUpdateWidget(covariant _BiField old) {
+    super.didUpdateWidget(old);
+    if (widget.ar != _ar.text && widget.ar != old.ar) {
+      _ar.text = widget.ar;
+      _schedule(immediate: true);
+    }
+    if (widget.en != _en.text && widget.en != old.en) _en.text = widget.en;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _ar.dispose();
+    _en.dispose();
+    super.dispose();
+  }
+
+  void _onArChanged(String v) {
+    widget.onAr(v);
+    if (_auto) _schedule();
+  }
+
+  void _onEnChanged(String v) {
+    widget.onEn(v);
+    _seq++; // تُهمل أي ترجمة جارية
+    setState(() {
+      _auto = v.trim().isEmpty; // الحقل الفارغ يعود للترجمة التلقائية
+      _busy = false;
+      _failed = false;
+    });
+  }
+
+  void _schedule({bool immediate = false}) {
+    _debounce?.cancel();
+    if (!_auto) return;
+    final text = _ar.text.trim();
+    if (text.isEmpty) {
+      _seq++;
+      if (_en.text.isNotEmpty) {
+        _en.text = '';
+        widget.onEn('');
+      }
+      if (_busy || _failed) setState(() => _busy = _failed = false);
+      return;
+    }
+    _debounce = Timer(Duration(milliseconds: immediate ? 50 : 1200), _translate);
+  }
+
+  Future<void> _translate() async {
+    final text = _ar.text.trim();
+    if (text.isEmpty) return;
+    final seq = ++_seq;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    final res = await LegalTranslate.toEnglish(text);
+    if (!mounted || seq != _seq) return;
+    setState(() {
+      _busy = false;
+      _failed = res == null;
+    });
+    if (res == null || _ar.text.trim() != text) return;
+    _en.text = res;
+    widget.onEn(res);
+  }
+
+  void _translateNow() {
+    _debounce?.cancel();
+    setState(() => _auto = true);
+    _translate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = widget.multiline ? widget.minLines : 1;
+    final maxLines = widget.multiline ? 14 : 1;
+    String? helper;
+    if (_busy) {
+      helper = tr('جارٍ الترجمة…');
+    } else if (_failed) {
+      helper = tr('تعذّرت الترجمة، اضغط زر الترجمة للمحاولة مجددًا');
+    } else if (!_auto) {
+      helper = tr('عُدّل يدويًا، اضغط زر الترجمة لتحديثه من العربي');
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: _ar,
+          minLines: lines,
+          maxLines: maxLines,
+          decoration: InputDecoration(labelText: widget.labelAr, alignLabelWithHint: widget.multiline),
+          onChanged: _onArChanged,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: _en,
+          minLines: lines,
+          maxLines: maxLines,
+          textDirection: TextDirection.ltr,
+          decoration: InputDecoration(
+            labelText: widget.labelEn,
+            alignLabelWithHint: widget.multiline,
+            helperText: helper,
+            helperMaxLines: 2,
+            suffixIcon: _busy
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : IconButton(
+                    tooltip: tr('ترجمة من العربي'),
+                    icon: const Icon(Icons.translate),
+                    onPressed: _ar.text.trim().isEmpty ? null : _translateNow,
+                  ),
+          ),
+          onChanged: _onEnChanged,
+        ),
+      ),
+    ]);
   }
 }
