@@ -807,8 +807,22 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
       final dir = isAr ? rtl : ltr;
       if (l.$2 == null) return _rich(l.$1, st, dir);
       return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        // الرقم بجهة بداية السطر مع فراغ قبل النص (في العربي يُحاذى يمينًا)
-        pw.SizedBox(width: isAr ? 18 : 14, child: pw.Text('${l.$2}.', style: st, textDirection: dir)),
+        // الرقم بصيغة «1.» في اللغتين، وفي العربي بجهة اليمين مع فراغ قبل النص
+        pw.SizedBox(
+          width: isAr ? 18 : 14,
+          child: isAr
+              ? pw.Align(
+                  alignment: pw.Alignment.topRight,
+                  child: pw.Directionality(
+                    textDirection: ltr,
+                    child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+                      pw.Text('${l.$2}', style: st, textDirection: ltr),
+                      pw.Text('.', style: st, textDirection: ltr),
+                    ]),
+                  ),
+                )
+              : pw.Text('${l.$2}.', style: st, textDirection: ltr),
+        ),
         pw.Expanded(child: _rich(l.$1, st, dir)),
       ]);
     }
@@ -831,48 +845,74 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
   }
 
   // التوقيع
-  pw.Widget field(String ar, String en) => pw.Container(
-        padding: const pw.EdgeInsets.only(top: 9, bottom: 2),
-        decoration: pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: PdfColor.fromHex('#C9CED8'), width: 0.7, style: pw.BorderStyle.dashed))),
-        child: pw.Row(children: [
-          pw.Text(pdfText(ar), textDirection: rtl, style: _st(8.8, color: _faint)),
-          pw.Spacer(),
-          pw.Text(en, textDirection: ltr, style: _st(8.8, color: _faint)),
+  // خانة توقيع كل طرف: بطاقة بحد علوي كحلي، الصفة، الاسم، المنصب والهوية، ثم سطر التوقيع والتاريخ والختم
+  pw.Widget signLine(String ar, String en, [String value = '']) => pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 3),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(pdfText('$ar: '), textDirection: rtl, style: _st(8.4, color: _muted)),
+          pw.Expanded(
+            child: pw.Text(pdfText(value), textDirection: rtl, style: _st(8.6, color: _ink)),
+          ),
+          pw.Text(en, textDirection: ltr, style: _st(7.8, color: _faint)),
         ]),
       );
-  pw.Widget signBox(String ar, String en) => pw.Expanded(
-        child: pw.Container(
-          margin: const pw.EdgeInsets.symmetric(horizontal: 6),
-          padding: const pw.EdgeInsets.all(11),
-          decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: _border, width: 1), borderRadius: pw.BorderRadius.circular(6)),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-            pw.Row(children: [
-              pw.Text(pdfText(ar), textDirection: rtl, style: _st(10, color: _navy, bold: true)),
-              pw.Spacer(),
-              pw.Text(en, textDirection: ltr, style: _st(10, color: _navy, bold: true)),
-            ]),
-            field('الاسم', 'Name'),
-            field('الصفة', 'Title'),
-            field('التوقيع', 'Signature'),
-            field('التاريخ', 'Date'),
-            pw.SizedBox(height: 10),
-            pw.Center(
-              child: pw.Container(
-                width: 60,
-                height: 60,
-                alignment: pw.Alignment.center,
-                decoration: pw.BoxDecoration(
-                  shape: pw.BoxShape.circle,
-                  border: pw.Border.all(color: PdfColor.fromHex('#C9CED8'), width: 0.8, style: pw.BorderStyle.dashed),
-                ),
-                child: pw.Text(pdfText('الختم / Stamp'), style: _st(7, color: PdfColor.fromHex('#A8AFBD'))),
-              ),
-            ),
-          ]),
+  pw.Widget signBox(ContractParty p, {required bool first}) {
+    String or(String v) => v.trim().isEmpty ? '' : v.trim();
+    return pw.Expanded(
+      child: pw.Container(
+        margin: const pw.EdgeInsets.symmetric(horizontal: 6),
+        padding: const pw.EdgeInsets.fromLTRB(10, 9, 10, 9),
+        decoration: pw.BoxDecoration(
+          border: pw.Border(
+            top: pw.BorderSide(color: _navy, width: 3.6),
+            left: pw.BorderSide(color: _border, width: 1),
+            right: pw.BorderSide(color: _border, width: 1),
+            bottom: pw.BorderSide(color: _border, width: 1),
+          ),
         ),
-      );
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          pw.Row(children: [
+            pw.Text(pdfText(first ? 'الطرف الأول (مزود الخدمة)' : 'الطرف الثاني (العميل)'),
+                textDirection: rtl, style: _st(8.6, color: _teal, bold: true)),
+            pw.Spacer(),
+            pw.Text(first ? 'First Party' : 'Second Party', textDirection: ltr, style: _st(8, color: _teal, bold: true)),
+          ]),
+          pw.SizedBox(height: 3),
+          pw.Text(pdfText(or(p.nameAr)), textDirection: rtl, style: _st(10, color: _navy, bold: true)),
+          if (or(p.nameEn).isNotEmpty)
+            pw.Text(or(p.nameEn), textDirection: ltr, textAlign: pw.TextAlign.left, style: _st(8.2, color: _muted)),
+          pw.SizedBox(height: 4),
+          signLine('الاسم', 'Name', or(p.repNameAr)),
+          signLine('الصفة', 'Title', or(p.repTitleAr)),
+          signLine('رقم الهوية', 'ID No.', or(p.repId)),
+          pw.SizedBox(height: 26),
+          pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border(
+                  bottom: pw.BorderSide(color: PdfColor.fromHex('#8A93A6'), width: 0.8, style: pw.BorderStyle.dashed)),
+            ),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Center(child: pw.Text(pdfText('التوقيع / Signature'), style: _st(8.2, color: _muted))),
+          pw.SizedBox(height: 8),
+          signLine('التاريخ', 'Date', '      /      /  ${d.docDate.year}'),
+          pw.SizedBox(height: 8),
+          pw.Center(
+            child: pw.Container(
+              width: 56,
+              height: 56,
+              alignment: pw.Alignment.center,
+              decoration: pw.BoxDecoration(
+                shape: pw.BoxShape.circle,
+                border: pw.Border.all(color: PdfColor.fromHex('#C9CED8'), width: 0.8, style: pw.BorderStyle.dashed),
+              ),
+              child: pw.Text(pdfText('الختم / Stamp'), style: _st(7, color: PdfColor.fromHex('#A8AFBD'))),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 
   items.add((
     pair([pw.Text(pdfText('وعليه جرى التوقيع من الطرفين.'), textDirection: rtl, style: arBody)],
@@ -884,8 +924,8 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
     pw.Padding(
       padding: const pw.EdgeInsets.only(top: 8),
       child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        signBox('الطرف الأول', 'First Party'),
-        signBox('الطرف الثاني', 'Second Party'),
+        signBox(c.first, first: true),
+        signBox(c.second, first: false),
       ]),
     ),
     false
