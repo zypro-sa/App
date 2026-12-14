@@ -444,7 +444,7 @@ class ErrorsCard extends StatelessWidget {
 }
 
 /// ينشئ ملف PDF للتقرير ويعرض معاينة صفحاته داخل التطبيق،
-/// وفيها زر «مشاركة أو حفظ» يفتح نافذة المشاركة في الجوال أو ينزّل الملف.
+/// وفيها زر «تنزيل» للملف مباشرة، وزر «مشاركة» يفتح نافذة المشاركة.
 Future<void> exportReportPdf(BuildContext context, CalcReport report) async {
   final Uint8List bytes;
   try {
@@ -494,6 +494,10 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
       if (mounted) setState(() => _failed = true);
     }
     if (mounted) setState(() => _done = true);
+  }
+
+  void _download() {
+    downloadDataUrl(widget.name, 'data:application/pdf;base64,${base64Encode(widget.bytes)}');
   }
 
   Future<void> _share() async {
@@ -554,11 +558,24 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: FilledButton.icon(
-            icon: const Icon(Icons.ios_share),
-            label: Text(tr('مشاركة أو حفظ')),
-            onPressed: _share,
-          ),
+          child: Row(children: [
+            // تنزيل مباشر للملف (في الكمبيوتر يُحفظ في التنزيلات؛ في الآيفون تظهر «حفظ في الملفات»)
+            Expanded(
+              child: FilledButton.icon(
+                icon: const Icon(Icons.download_rounded),
+                label: Text(tr('تنزيل')),
+                onPressed: _download,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.ios_share),
+                label: Text(tr('مشاركة')),
+                onPressed: _share,
+              ),
+            ),
+          ]),
         ),
       ),
     );
