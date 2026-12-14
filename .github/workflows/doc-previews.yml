@@ -1,0 +1,24 @@
+name: Doc PDF previews (temporary)
+on:
+  push:
+    branches: [tmp/doc-previews]
+permissions:
+  contents: write
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+        working-directory: app
+      - run: flutter test test/documents_test.dart
+        working-directory: app
+        env:
+          DOC_PDF_DUMP: ${{ github.workspace }}/previews
+      - run: |
+          git config user.name ci && git config user.email ci@example.com
+          git add previews && git commit -m "previews [skip ci]" && git push
