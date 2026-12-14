@@ -349,6 +349,7 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
     switch (b.type) {
       case BlockType.h2:
         h2n++;
+        cardN = 0; // ترقيم البطاقات يبدأ من 1 في كل قسم
         items.add((
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 14, bottom: 8),
