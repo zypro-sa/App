@@ -846,12 +846,14 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
 
   // التوقيع
   // خانة توقيع كل طرف: بطاقة بحد علوي كحلي، الصفة، الاسم، المنصب والهوية، ثم سطر التوقيع والتاريخ والختم
-  pw.Widget signLine(String ar, String en, [String value = '']) => pw.Padding(
+  pw.Widget signLine(String ar, String en, [String value = '', bool ltrValue = false]) => pw.Padding(
         padding: const pw.EdgeInsets.only(top: 3),
         child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Text(pdfText('$ar: '), textDirection: rtl, style: _st(8.4, color: _muted)),
           pw.Expanded(
-            child: pw.Text(pdfText(value), textDirection: rtl, style: _st(8.6, color: _ink)),
+            child: ltrValue
+                ? pw.Text(value, textDirection: ltr, textAlign: pw.TextAlign.right, style: _st(8.6, color: _ink))
+                : pw.Text(pdfText(value), textDirection: rtl, style: _st(8.6, color: _ink)),
           ),
           pw.Text(en, textDirection: ltr, style: _st(7.8, color: _faint)),
         ]),
@@ -878,13 +880,19 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
             pw.Text(first ? 'First Party' : 'Second Party', textDirection: ltr, style: _st(8, color: _teal, bold: true)),
           ]),
           pw.SizedBox(height: 3),
-          pw.Text(pdfText(or(p.nameAr)), textDirection: rtl, style: _st(10, color: _navy, bold: true)),
-          if (or(p.nameEn).isNotEmpty)
-            pw.Text(or(p.nameEn), textDirection: ltr, textAlign: pw.TextAlign.left, style: _st(8.2, color: _muted)),
+          // ارتفاع ثابت لاسم الشركة حتى تتساوى الخانتان
+          pw.SizedBox(
+            height: 34,
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+              pw.Text(pdfText(or(p.nameAr)), textDirection: rtl, maxLines: 1, style: _st(10, color: _navy, bold: true)),
+              if (or(p.nameEn).isNotEmpty)
+                pw.Text(or(p.nameEn),
+                    textDirection: ltr, textAlign: pw.TextAlign.left, maxLines: 1, style: _st(8.2, color: _muted)),
+            ]),
+          ),
           pw.SizedBox(height: 4),
           signLine('الاسم', 'Name', or(p.repNameAr)),
           signLine('الصفة', 'Title', or(p.repTitleAr)),
-          signLine('رقم الهوية', 'ID No.', or(p.repId)),
           pw.SizedBox(height: 26),
           pw.Container(
             decoration: pw.BoxDecoration(
@@ -895,7 +903,7 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
           pw.SizedBox(height: 2),
           pw.Center(child: pw.Text(pdfText('التوقيع / Signature'), style: _st(8.2, color: _muted))),
           pw.SizedBox(height: 8),
-          signLine('التاريخ', 'Date', '      /      /  ${d.docDate.year}'),
+          signLine('التاريخ', 'Date', '      /      /  ${d.docDate.year}', true),
           pw.SizedBox(height: 8),
           pw.Center(
             child: pw.Container(

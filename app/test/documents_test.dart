@@ -97,5 +97,21 @@ void main() {
     final bytes = await buildDocPdf(contract, f);
     expect(bytes.length, greaterThan(10000));
     _dump('contract.pdf', bytes);
+
+    // أرقام بصيغ مختلفة داخل النص العربي
+    final cc = ContractContent.starter();
+    cc.articles.insert(
+        0,
+        ContractArticle(
+          titleAr: 'البند الأول: أرقام',
+          titleEn: 'Article 1: Numbers',
+          bodyAr: '- رقم العقد: 12345678901.\n- مساحة الموقع: 20,000 متر مربع.\n- الطاقة الاستيعابية: (1,600) فرد.\n'
+              'قيمة العقد: (150,000) ريال غير شاملة الضريبة (15%)، والإجمالي (172,500) ريال.\n'
+              'رقم الآيبان: SA0000000000000000000000\nمدة الإنجاز (25) يوم عمل.',
+          bodyEn: '- Contract No.: 12345678901.\n- Area: 20,000 m2.\n- Capacity: (1,600) persons.',
+        ));
+    final b2 = await buildDocPdf(
+        Doc(kind: DocKind.contract, lang: 'bi', docDate: DateTime(2026, 12, 14), content: cc.toJson()), f);
+    _dump('contract-nums.pdf', b2);
   });
 }
