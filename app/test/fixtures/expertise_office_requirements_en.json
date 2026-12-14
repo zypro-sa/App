@@ -1,0 +1,171 @@
+{
+ "kind": "report",
+ "lang": "en",
+ "title": "Selected Activities and Office Licensing Requirements",
+ "subject": "Selected activities and office licensing requirements – Expertise Company CRs",
+ "doc_date": "2026-12-14",
+ "content": {
+  "kicker": "LICENSING REQUIREMENTS",
+  "subtitle": "Selected activity, office area and application requirements per CR",
+  "prepared_for": {
+   "name": "Expertise Company",
+   "logo": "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",
+   "logo_on_dark": true
+  },
+  "cover_info": [
+   [
+    "Prepared by",
+    "Zypro Business Services & Solutions Company"
+   ],
+   [
+    "Date",
+    "14 December 2026"
+   ],
+   [
+    "CRs",
+    "10 commercial registrations (CRs)"
+   ],
+   [
+    "Quotation No.",
+    "000025 – Item 2"
+   ]
+  ],
+  "kpis": [
+   {
+    "value": "10",
+    "label": "CRs"
+   },
+   {
+    "value": "8",
+    "label": "Not linked to another authority",
+    "tone": "good"
+   },
+   {
+    "value": "2",
+    "label": "Linked to another authority"
+   }
+  ],
+  "blocks": [
+   {
+    "type": "h2",
+    "text": "Introduction"
+   },
+   {
+    "type": "p",
+    "text": "This document relates to Item 2 (Administrative Office Licenses – 10 CRs) of Annex A to Quotation No. 000025. It sets out the activity selected by Expertise Company for each CR from the activities licensable as an office in the Office Licensing Feasibility Report (RPT-2026-0002), the required office area, and what the company needs to provide to submit the applications."
+   },
+   {
+    "type": "h2",
+    "text": "Selected CRs and Activities"
+   },
+   {
+    "type": "table",
+    "columns": [
+     "CR No.",
+     "Company name",
+     "Activity code",
+     "Required area",
+     "Linked to another authority license?"
+    ],
+    "rows": [
+     [
+      "7001549372",
+      "Muhammad Ashbak Company for Contracting",
+      "410010\nGeneral construction of residential buildings",
+      "18 m²",
+      "No"
+     ],
+     [
+      "7001845283",
+      "Expertise Company (Closed Joint Stock Company)",
+      "410010\nGeneral construction of residential buildings",
+      "18 m²",
+      "No"
+     ],
+     [
+      "7009225116",
+      "Meyar Arabia Inspection Company (One Person LLC)",
+      "712062\nInspection and survey of ships",
+      "18 m²",
+      "Yes – Transport General Authority"
+     ],
+     [
+      "7009436317",
+      "Ajnihat Al-Muhit Trading Company",
+      "465995\nWholesale of spare parts for industrial machinery and equipment",
+      "48 m²",
+      "No"
+     ],
+     [
+      "7021663625",
+      "Scorpion Arabia Contracting Company (One Person Company)",
+      "422020\nLaying of oil and gas pipelines",
+      "18 m²",
+      "No"
+     ],
+     [
+      "7023389344",
+      "Expertise Prefabricated Building Systems Industrial Company",
+      "410010\nGeneral construction of residential buildings",
+      "18 m²",
+      "No"
+     ],
+     [
+      "7023389336",
+      "Expertise Construction Company Ltd.",
+      "410010\nGeneral construction of residential buildings",
+      "18 m²",
+      "No"
+     ],
+     [
+      "7023389302",
+      "Expertise Equipment Rental Company",
+      "410030\nOn-site construction of prefabricated buildings",
+      "18 m²",
+      "No"
+     ],
+     [
+      "7032385853",
+      "TRANSPORT EXPERTISE Company",
+      "492306\nRenting of trucks with driver",
+      "18 m²",
+      "Yes – Transport General Authority"
+     ],
+     [
+      "7051518392",
+      "Expertise Metals Company",
+      "431101\nDemolition and removal of buildings and other structures",
+      "18 m²",
+      "No"
+     ]
+    ],
+    "widths": [
+     1.25,
+     2.6,
+     2.6,
+     1.05,
+     1.6
+    ]
+   },
+   {
+    "type": "h2",
+    "text": "Requirements from the Company"
+   },
+   {
+    "type": "bullets",
+    "items": [
+     "An office lease contract for each CR, with the area specified for it in the table above.",
+     "An exterior photo of the office signboard.",
+     "The national address of the office.",
+     "Login details for the Balady platform.",
+     "Login details for the Salama portal."
+    ]
+   },
+   {
+    "type": "basis",
+    "label": "Basis of this document:",
+    "text": "This document was prepared based on the activities selected by the company and the approved municipal requirements on the Balady platform as of its date of preparation. License issuance is subject to approval by the competent authorities."
+   }
+  ]
+ }
+}

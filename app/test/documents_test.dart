@@ -16,8 +16,8 @@ PdfFonts _fonts() {
       logo: pw.MemoryImage(File('assets/brand/zypro_letterhead.png').readAsBytesSync()));
 }
 
-Doc _fixture(String lang) {
-  final m = jsonDecode(File('test/fixtures/expertise_office_licensing_$lang.json').readAsStringSync()) as Map<String, dynamic>;
+Doc _fixture(String lang, {String name = 'expertise_office_licensing', String? ref}) {
+  final m = jsonDecode(File('test/fixtures/${name}_$lang.json').readAsStringSync()) as Map<String, dynamic>;
   return Doc(
     id: 'x',
     kind: DocKind.from(m['kind'] as String),
@@ -27,7 +27,7 @@ Doc _fixture(String lang) {
     docDate: DateTime.parse(m['doc_date'] as String),
     content: Map<String, dynamic>.from(m['content'] as Map),
     status: DocStatus.issued,
-    ref: lang == 'ar' ? 'RPT-2026-0001' : 'RPT-2026-0002',
+    ref: ref ?? (lang == 'ar' ? 'RPT-2026-0001' : 'RPT-2026-0002'),
   );
 }
 
@@ -63,6 +63,18 @@ void main() {
       final bytes = await buildDocPdf(_fixture(lang), f);
       expect(bytes.length, greaterThan(20000));
       _dump('report-$lang.pdf', bytes);
+    }
+
+    // مستند بجدول (الأنشطة المختارة ومتطلبات ترخيص المكاتب)
+    for (final lang in ['ar', 'en']) {
+      final d = _fixture(lang, name: 'expertise_office_requirements', ref: lang == 'ar' ? 'RPT-2026-0003' : 'RPT-2026-0004');
+      final t = d.report.blocks.firstWhere((b) => b.type == BlockType.table);
+      expect(t.columns.length, 5);
+      expect(t.rows.length, 10);
+      expect(DocBlock.fromJson(t.toJson()).rows.first.length, 5);
+      final bytes = await buildDocPdf(d, f);
+      expect(bytes.length, greaterThan(20000));
+      _dump('requirements-$lang.pdf', bytes);
     }
 
     for (final en in [false, true]) {
