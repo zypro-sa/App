@@ -26,3 +26,9 @@ jobs:
       - run: flutter test
       - name: Build web (check it compiles)
         run: flutter build web --release
+      - name: TEMP contract preview
+        run: |
+          DOC_PDF_DUMP=/tmp/out flutter test test/documents_test.dart
+          (which pdftoppm || sudo apt-get install -y poppler-utils) >/dev/null
+          pdftoppm -r 80 -png /tmp/out/contract.pdf /tmp/out/c
+          for f in /tmp/out/c*.png; do echo "B64BEGIN $f"; base64 -w0 "$f"; echo; echo "B64END"; done

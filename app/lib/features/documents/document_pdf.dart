@@ -884,7 +884,6 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
           pw.SizedBox(height: 4),
           signLine('الاسم', 'Name', or(p.repNameAr)),
           signLine('الصفة', 'Title', or(p.repTitleAr)),
-          signLine('رقم الهوية', 'ID No.', or(p.repId)),
           pw.SizedBox(height: 26),
           pw.Container(
             decoration: pw.BoxDecoration(
