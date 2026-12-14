@@ -675,6 +675,8 @@ class _BlockSheetState extends State<_BlockSheet> {
   late final DocBlock b = DocBlock.fromJson(widget.block.toJson());
   late String _items = ListEntry.format(b.items);
   late String _meta = [for (final kv in b.meta) '${kv[0]}: ${kv[1]}'].join('\n');
+  late String _cols = b.columns.join(' | ');
+  late String _rows = [for (final r in b.rows) r.map((c) => c.replaceAll('\n', ' // ')).join(' | ')].join('\n');
 
   Widget _status() => Row(children: [
         Expanded(
@@ -703,6 +705,12 @@ class _BlockSheetState extends State<_BlockSheet> {
             for (final line in _meta.split('\n'))
               if (line.contains(':')) [line.substring(0, line.indexOf(':')).trim(), line.substring(line.indexOf(':') + 1).trim()],
           ];
+        }
+        if (t == BlockType.table) {
+          List<String> split(String line) => [for (final c in line.split('|')) c.trim().replaceAll(' // ', '\n').replaceAll('//', '\n')];
+          b.columns = _cols.trim().isEmpty ? [] : split(_cols);
+          b.rows = [for (final line in _rows.split('\n')) if (line.trim().isNotEmpty) split(line)];
+          if (b.widths.length != b.columns.length) b.widths = [];
         }
         Navigator.pop(context, b);
       },
@@ -759,6 +767,16 @@ class _BlockSheetState extends State<_BlockSheet> {
                 title: Text(tr('يبقى مع الكتلة التالية في الصفحة نفسها')),
                 value: b.keep,
                 onChanged: (v) => setState(() => b.keep = v),
+              ),
+            ],
+          BlockType.table => [
+              _Field(label: tr('عناوين الأعمدة، مفصولة بـ |'), value: _cols, onChanged: (v) => _cols = v),
+              _Field(
+                label: tr('صف في كل سطر، والخلايا مفصولة بـ | (واكتب // لسطر ثانٍ داخل الخلية)'),
+                value: _rows,
+                multiline: true,
+                minLines: 8,
+                onChanged: (v) => _rows = v,
               ),
             ],
           BlockType.basis => [

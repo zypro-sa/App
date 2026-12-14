@@ -2284,6 +2284,8 @@ const Map<String, String> enStrings = {
   'ينتهي في': 'Ends on',
   'تنبيه التجديد قبل الانتهاء': 'Renewal reminder before expiry',
   'تنبيه التجديد': 'Renewal reminder',
+  'عناوين الأعمدة، مفصولة بـ |': 'Column headings, separated by |',
+  'صف في كل سطر، والخلايا مفصولة بـ | (واكتب // لسطر ثانٍ داخل الخلية)': 'One row per line, cells separated by | (write // for a second line inside a cell)',
   'التنبيه قبل الانتهاء بـ': 'Remind before expiry by',
   'قبل الانتهاء بـ {0} يومًا': '{0} days before expiry',
   'جارٍ الترجمة…': 'Translating…',

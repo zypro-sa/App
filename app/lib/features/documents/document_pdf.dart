@@ -219,6 +219,48 @@ List<pw.Widget> _keepTogether(List<(pw.Widget, bool)> items) {
   return out;
 }
 
+/// جدول؛ في العربية تُعكس الأعمدة لأن جداول pdf لا تتبع اتجاه النص
+pw.Widget _table(DocBlock b, {required bool rtl}) {
+  final n = b.columns.length;
+  if (n == 0) return pw.SizedBox();
+  final order = [for (var i = 0; i < n; i++) i];
+  final cols = rtl ? order.reversed.toList() : order;
+  pw.Widget cell(String s, {bool head = false}) {
+    final lines = s.split('\n');
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4.5),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        _t(lines.first, _st(head ? 8.2 : 8.6, color: head ? PdfColors.white : _ink, bold: head, lineSpacing: 2)),
+        for (final l in lines.skip(1))
+          pw.Padding(padding: const pw.EdgeInsets.only(top: 1.5), child: _t(l, _st(7.6, color: _muted, lineSpacing: 1.5))),
+      ]),
+    );
+  }
+
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 2, bottom: 8),
+    child: pw.Table(
+      border: pw.TableBorder.all(color: _line, width: .7),
+      columnWidths: {
+        for (var k = 0; k < n; k++)
+          k: pw.FlexColumnWidth(cols[k] < b.widths.length && b.widths[cols[k]] > 0 ? b.widths[cols[k]] : 1),
+      },
+      children: [
+        pw.TableRow(
+          repeat: true,
+          decoration: pw.BoxDecoration(color: _navy),
+          children: [for (final k in cols) cell(b.columns[k], head: true)],
+        ),
+        for (var r = 0; r < b.rows.length; r++)
+          pw.TableRow(
+            decoration: pw.BoxDecoration(color: r.isOdd ? _codeBg : PdfColors.white),
+            children: [for (final k in cols) cell(k < b.rows[r].length ? b.rows[r][k] : '')],
+          ),
+      ],
+    ),
+  );
+}
+
 pw.Widget _chip(String status, String text, {double? width}) {
   final (fg, bg, mark) = switch (status) {
     'ok' => (_okFg, _okBg, '✓ '),
@@ -504,6 +546,8 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
           ),
           b.keep
         ));
+      case BlockType.table:
+        items.add((_table(b, rtl: !en), false));
       case BlockType.note:
         items.add((
           pw.Padding(

@@ -55,6 +55,7 @@ enum BlockType {
   card('card', 'بطاقة'),
   item('item', 'بند برمز'),
   note('note', 'سبب أو ملاحظة'),
+  table('table', 'جدول'),
   basis('basis', 'أساس التقرير');
 
   const BlockType(this.db, this.labelAr);
@@ -107,8 +108,14 @@ class DocBlock {
     this.keep = false,
     List<ListEntry>? items,
     List<List<String>>? meta,
+    List<String>? columns,
+    List<List<String>>? rows,
+    List<double>? widths,
   })  : items = items ?? [],
-        meta = meta ?? [];
+        meta = meta ?? [],
+        columns = columns ?? [],
+        rows = rows ?? [],
+        widths = widths ?? [];
 
   BlockType type;
   String text; // النص، أو الاسم في سطر النتيجة، أو العنوان في البطاقة، أو التسمية في «أساس التقرير»
@@ -120,6 +127,9 @@ class DocBlock {
   bool keep; // يبقى مع الكتلة التالية في الصفحة نفسها
   List<ListEntry> items;
   List<List<String>> meta; // [[المفتاح، القيمة]]
+  List<String> columns; // عناوين أعمدة الجدول
+  List<List<String>> rows; // صفوف الجدول (سطر جديد داخل الخلية = سطر ثانٍ أصغر)
+  List<double> widths; // نسب عرض الأعمدة (اختياري)
 
   factory DocBlock.fromJson(Map<String, dynamic> m) {
     final t = BlockType.from(m['type'] as String?);
@@ -137,6 +147,10 @@ class DocBlock {
       BlockType.bullets || BlockType.checks =>
         DocBlock(t, items: [for (final x in _list(m['items'])) ListEntry.fromJson(x)]),
       BlockType.basis => DocBlock(t, text: _s(m['label']), text2: _s(m['text'])),
+      BlockType.table => DocBlock(t,
+          columns: [for (final c in _list(m['columns'])) _s(c)],
+          rows: [for (final r in _list(m['rows'])) if (r is List) [for (final c in r) _s(c)]],
+          widths: [for (final w in _list(m['widths'])) if (w is num) w.toDouble()]),
       _ => DocBlock(t, text: _s(m['text'])),
     };
   }
@@ -155,6 +169,7 @@ class DocBlock {
           BlockType.subLabel => {'text': text, if (red) 'tone': 'red'},
           BlockType.bullets || BlockType.checks => {'items': [for (final e in items) e.toJson()]},
           BlockType.basis => {'label': text, 'text': text2},
+          BlockType.table => {'columns': columns, 'rows': rows, if (widths.isNotEmpty) 'widths': widths},
           _ => {'text': text},
         },
       };
@@ -165,6 +180,7 @@ class DocBlock {
         BlockType.item => code.isEmpty ? text : '$code  $text',
         BlockType.statusRow => '$text · $text2 · $statusText',
         BlockType.basis => '$text $text2',
+        BlockType.table => '${columns.join(' | ')} · ${rows.length}',
         _ => text,
       };
 }
