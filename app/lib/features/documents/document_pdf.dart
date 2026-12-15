@@ -851,7 +851,7 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
       final dir = isAr ? rtl : ltr;
       if (l.$2 == null) return _rich(l.$1, st, dir);
       return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        // الرقم بصيغة «1.» في اللغتين، وفي العربي بجهة اليمين مع فراغ قبل النص
+        // الرقم ثم النقطة بترتيب القراءة: في العربي الرقم يمينًا والنقطة على يساره
         pw.SizedBox(
           width: isAr ? 18 : 14,
           child: isAr
@@ -859,9 +859,10 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
                   alignment: pw.Alignment.topRight,
                   child: pw.Directionality(
                     textDirection: ltr,
+                    // القارئ العربي يقرأ من اليمين: الرقم أولًا ثم النقطة على يساره بجهة النص
                     child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-                      pw.Text('${l.$2}', style: st, textDirection: ltr),
                       pw.Text('.', style: st, textDirection: ltr),
+                      pw.Text('${l.$2}', style: st, textDirection: ltr),
                     ]),
                   ),
                 )
