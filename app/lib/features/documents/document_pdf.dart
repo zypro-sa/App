@@ -859,9 +859,9 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
                   alignment: pw.Alignment.topRight,
                   child: pw.Directionality(
                     textDirection: ltr,
-                    // القارئ العربي يقرأ من اليمين: الرقم أولًا ثم النقطة على يساره بجهة النص
+                    // القارئ العربي يقرأ من اليمين: الرقم أولًا ثم الشرطة على يساره بجهة النص «1-»
                     child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-                      pw.Text('.', style: st, textDirection: ltr),
+                      pw.Text('-', style: st, textDirection: ltr),
                       pw.Text('${l.$2}', style: st, textDirection: ltr),
                     ]),
                   ),
