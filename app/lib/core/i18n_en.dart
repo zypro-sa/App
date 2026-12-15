@@ -2396,4 +2396,6 @@ const Map<String, String> enStrings = {
   'من يملك «إنشاء» يرى مستنداته ويعدّل مسوداته دائمًا': 'Anyone with "Create" always sees their own documents and edits their drafts',
   'مستند': 'Document',
   'عنوان قسم': 'Section heading',
+  'تصغير': 'Zoom out',
+  'تكبير': 'Zoom in',
 };
