@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
@@ -473,6 +474,11 @@ class PdfPreviewPage extends StatefulWidget {
 }
 
 class _PdfPreviewPageState extends State<PdfPreviewPage> {
+  // الكمبيوتر: عجلة الفأرة تمرّر الصفحات (لا تكبّر)، والتكبير بزرّي + و −
+  static final bool _desktop = defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.linux;
+  double _zoom = 1;
   final List<Uint8List> _pages = [];
   bool _done = false;
   bool _failed = false;
@@ -513,6 +519,20 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        actions: _desktop
+            ? [
+                IconButton(
+                  tooltip: tr('تصغير'),
+                  icon: const Icon(Icons.zoom_out),
+                  onPressed: _zoom <= 0.6 ? null : () => setState(() => _zoom = (_zoom - 0.2).clamp(0.6, 2.0)),
+                ),
+                IconButton(
+                  tooltip: tr('تكبير'),
+                  icon: const Icon(Icons.zoom_in),
+                  onPressed: _zoom >= 2.0 ? null : () => setState(() => _zoom = (_zoom + 0.2).clamp(0.6, 2.0)),
+                ),
+              ]
+            : null,
         title: Text(widget.heading ?? tr('معاينة التقرير')),
         leading: IconButton(
           tooltip: tr('إغلاق'),
@@ -532,6 +552,7 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
             )
           : InteractiveViewer(
               maxScale: 4,
+              scaleEnabled: !_desktop,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
                 children: [
@@ -540,7 +561,7 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 820),
+                          constraints: BoxConstraints(maxWidth: 820 * _zoom),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: Colors.white,
