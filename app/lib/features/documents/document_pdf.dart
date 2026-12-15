@@ -855,17 +855,8 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
         pw.SizedBox(
           width: isAr ? 18 : 14,
           child: isAr
-              ? pw.Align(
-                  alignment: pw.Alignment.topRight,
-                  child: pw.Directionality(
-                    textDirection: ltr,
-                    // القارئ العربي يقرأ من اليمين: الرقم أولًا ثم النقطة على يساره بجهة النص
-                    child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-                      pw.Text('.', style: st, textDirection: ltr),
-                      pw.Text('${l.$2}', style: st, textDirection: ltr),
-                    ]),
-                  ),
-                )
+              // نص واحد بترتيب الرسم من اليسار: «-1» فيُقرأ من اليمين «1-»
+              ? pw.Text('-${l.$2}', style: st, textDirection: ltr, textAlign: pw.TextAlign.right)
               : pw.Text('${l.$2}.', style: st, textDirection: ltr),
         ),
         pw.Expanded(child: _rich(l.$1, st, dir)),
