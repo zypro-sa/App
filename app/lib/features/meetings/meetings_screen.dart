@@ -213,6 +213,7 @@ class _MeetingCardCompact extends StatelessWidget {
           ),
           Text(
             [
+              if (m.ref != null) m.ref!,
               tr('{0} دقيقة', [m.durationMinutes]),
               m.type.label,
               if (m.clientName != null) m.clientName!,
@@ -247,7 +248,7 @@ class _MeetingCardExpanded extends StatelessWidget {
             children: [
               Pill.info(started ? tr('جارٍ الآن') : timeUntil(m.startAt)),
               const Spacer(),
-              Text(tr('{0} دقيقة · {1}', [m.durationMinutes, m.type.label]),
+              Text([if (m.ref != null) m.ref!, tr('{0} دقيقة · {1}', [m.durationMinutes, m.type.label])].join(' · '),
                   style: TextStyle(fontSize: 12, color: AppColors.muted)),
               MeetingActions(meeting: m),
             ],
@@ -396,8 +397,15 @@ class _MinutesSheetState extends ConsumerState<_MinutesSheet> {
           Row(
             children: [
               Expanded(
-                child: Text(tr('محضر: {0}', [widget.meeting.title]),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('محضر: {0}', [widget.meeting.title]),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    if (widget.meeting.ref != null)
+                      Text(widget.meeting.ref!, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ],
+                ),
               ),
               IconButton.filledTonal(
                 tooltip: tr('إملاء بالصوت'),
