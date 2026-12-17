@@ -2428,4 +2428,5 @@ const Map<String, String> enStrings = {
   'نص الإيميل · راجعه وعدّله قبل الإرسال': 'Email text · review and edit before sending',
   'إعادة الصياغة': 'Redraft',
   'إرسال للعميل': 'Send to client',
+  'موسيقى خلفية هادئة': 'Soft background music',
 };
