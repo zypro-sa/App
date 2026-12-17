@@ -409,6 +409,33 @@ class Repository {
     await _db.from('meetings').update({'status': 'done'}).eq('id', meetingId).eq('status', 'scheduled');
   }
 
+  /// إيميلات جهات اتصال العميل (لإرسال ملخص المحضر)
+  Future<List<Contact>> clientEmailContacts(String clientId) async {
+    final rows = await _db
+        .from('contacts')
+        .select()
+        .eq('client_id', clientId)
+        .isFilter('deleted_at', null)
+        .not('email', 'is', null)
+        .order('is_primary', ascending: false);
+    return rows
+        .map((m) => Contact.fromMap(Map<String, dynamic>.from(m)))
+        .where((c) => (c.email ?? '').contains('@'))
+        .toList();
+  }
+
+  /// دالة send-minutes: status | draft | send
+  Future<Map<String, dynamic>> minutesEmail(Map<String, dynamic> body) async {
+    try {
+      final res = await _db.functions.invoke('send-minutes', body: body);
+      return res.data is Map ? Map<String, dynamic>.from(res.data as Map) : <String, dynamic>{};
+    } on FunctionException catch (e) {
+      final d = e.details;
+      if (d is Map) return Map<String, dynamic>.from(d);
+      return {'error': 'http_${e.status}'};
+    }
+  }
+
   Future<void> createMeeting({
     required String title,
     required DateTime startAt,

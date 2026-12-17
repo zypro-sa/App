@@ -15,6 +15,7 @@ import '../../widgets/voice_input.dart';
 import '../../core/permissions.dart';
 import '../../widgets/people_picker.dart';
 import 'edit_meeting_sheet.dart';
+import 'send_minutes_sheet.dart';
 import '../../core/auto_translate.dart';
 
 /// ٤ · الاجتماعات
@@ -354,7 +355,7 @@ class _MinutesSheetState extends ConsumerState<_MinutesSheet> {
     _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
   }
 
-  Future<void> _save({bool thenTasks = false}) async {
+  Future<void> _save({bool thenTasks = false, bool thenEmail = false}) async {
     setState(() => _saving = true);
     try {
       final text = _controller.text.trim();
@@ -372,6 +373,9 @@ class _MinutesSheetState extends ConsumerState<_MinutesSheet> {
         messenger.showSnackBar(SnackBar(content: Text(tr('تم حفظ المحضر'))));
         if (thenTasks && text.isNotEmpty && rootContext.mounted) {
           await openTasksFromMinutes(rootContext, widget.meeting, text);
+        }
+        if (thenEmail && text.isNotEmpty && rootContext.mounted) {
+          await openSendMinutes(rootContext, widget.meeting);
         }
       }
     } catch (e) {
@@ -428,6 +432,22 @@ class _MinutesSheetState extends ConsumerState<_MinutesSheet> {
                 child: FilledButton(onPressed: _saving ? null : _save, child: Text(tr('حفظ المحضر'))),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: _saving
+                ? null
+                : () {
+                    if (_controller.text.trim().isEmpty) {
+                      showSnack(context, tr('المحضر فارغ'));
+                      return;
+                    }
+                    _save(thenEmail: true);
+                  },
+            icon: const Icon(Icons.forward_to_inbox_outlined),
+            label: Text(widget.meeting.minutesSentAt == null
+                ? tr('حفظ وإرسال الملخص للعميل بالإيميل')
+                : tr('حفظ وإعادة إرسال الملخص للعميل')),
           ),
         ],
       ),

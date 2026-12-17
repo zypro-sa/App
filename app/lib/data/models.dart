@@ -299,9 +299,12 @@ class Meeting {
     this.agenda = const [],
     this.attendeeCount = 0,
     this.status = MeetingStatus.scheduled,
+    this.minutesSentAt,
   });
 
   final MeetingStatus status;
+  /// متى أُرسل ملخص المحضر للعميل بالإيميل
+  final DateTime? minutesSentAt;
   final String id;
   final String title;
   final DateTime startAt;
@@ -317,7 +320,7 @@ class Meeting {
   int get durationMinutes => endAt.difference(startAt).inMinutes;
 
   static const select =
-      'id, title, start_at, end_at, type, location, minutes, client_id, status, '
+      'id, title, start_at, end_at, type, location, minutes, client_id, status, minutes_sent_at, '
       'client:clients(name), agenda_items(order, title), meeting_attendees(count)';
 
   factory Meeting.fromMap(Map<String, dynamic> m) {
@@ -340,6 +343,7 @@ class Meeting {
       agenda: agenda,
       attendeeCount: count,
       status: MeetingStatus.from(m['status'] as String?),
+      minutesSentAt: _date(m['minutes_sent_at']),
     );
   }
 }
