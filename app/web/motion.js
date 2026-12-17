@@ -425,12 +425,21 @@
           // حتى لا يتعلّق التسجيل. نلتقط إطارًا كل ١/٣٠ ث بالضبط حسب ساعة الصوت.
           var lastCap = -1, FPS = 30;
           // rAF للنعومة، ومؤقّت احتياطي إن تأخّر rAF (لوحة مخفية أو جهاز مشغول)؛ أيّهما يسبق ينفّذ الإطار
-          var pending = false;
+          // جدولة واحدة فقط في كل مرة: ما يسبق يلغي الآخر. بدون الإلغاء كان المؤقّت المتأخر ينفّذ
+          // إطارًا إضافيًا ويبدأ سلسلة جديدة، فتتضاعف الاستدعاءات حتى تنفد ذاكرة المتصفح (Out of Memory).
+          var pending = false, gen = 0, rafId = 0, tmId = 0;
           function next() {
             if (pending) return; pending = true;
-            var go = function () { if (!pending) return; pending = false; frame(); };
-            if (!document.hidden) requestAnimationFrame(go);
-            setTimeout(go, 1000 / FPS + 4);
+            var my = ++gen;
+            var go = function () {
+              if (!pending || my !== gen) return;
+              pending = false;
+              try { cancelAnimationFrame(rafId); } catch (e) {}
+              clearTimeout(tmId);
+              frame();
+            };
+            rafId = document.hidden ? 0 : requestAnimationFrame(go);
+            tmId = setTimeout(go, 1000 / FPS + 4);
           }
           function frame() {
             if (cancelled) return;
