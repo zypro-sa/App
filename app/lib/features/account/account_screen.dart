@@ -193,7 +193,7 @@ class _ChangeEmailSheetState extends ConsumerState<_ChangeEmailSheet> {
     }
     setState(() => _busy = true);
     final ok = await runAction(context, () => ref.read(sectionRepoProvider).changeMyEmail(v),
-        success: tr('أرسلنا رابط تأكيد إلى {0} · يتغير البريد بعد الضغط عليه', [v]));
+        success: tr('أرسلنا رابطَي تأكيد: إلى بريدك الحالي {0} وإلى البريد الجديد {1} · يتغير البريد بعد الضغط على الرابطين', [widget.current, v]));
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) Navigator.pop(context);
