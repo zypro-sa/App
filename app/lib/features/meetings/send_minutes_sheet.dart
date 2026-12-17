@@ -177,6 +177,8 @@ class _SendMinutesSheetState extends ConsumerState<SendMinutesSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(tr('إرسال ملخص المحضر للعميل'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  if (widget.meeting.ref != null)
+                    Text(widget.meeting.ref!, style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   const SizedBox(height: 4),
                   Text(
                     tr('من: {0}', [_from ?? 'meetings@zypro.sa']),

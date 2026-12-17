@@ -296,7 +296,7 @@ class Repository {
     if (status != null) q = q.eq('status', status.db);
     if (withoutMinutes) q = q.or('minutes.is.null,minutes.eq.');
     final text = (query ?? '').replaceAll(RegExp(r'[,()%*\\]'), ' ').trim();
-    if (text.isNotEmpty) q = q.or('title.ilike.*$text*,location.ilike.*$text*,minutes.ilike.*$text*');
+    if (text.isNotEmpty) q = q.or('ref.ilike.*$text*,title.ilike.*$text*,location.ilike.*$text*,minutes.ilike.*$text*');
     final rows = await q.order('start_at', ascending: false).range(offset, offset + limit - 1);
     return rows.map(Meeting.fromMap).toList();
   }

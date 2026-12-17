@@ -64,8 +64,9 @@ Rules:
 - Plain text only: no markdown symbols other than "- " bullets, no ** or #.
 - Keep it concise: usually under 200 words.
 - Transliterate Arabic personal and place names when writing English. "Zypro" always stays "Zypro".
-Reply with JSON only: {"subject": "...", "body": "..."}. The subject is short, e.g. ${en ? '"Meeting summary – <topic> – <date>"' : '"ملخص اجتماع – <الموضوع> – <التاريخ>"'}.`;
-  const user = `Meeting title: ${m.title}
+Reply with JSON only: {"subject": "...", "body": "..."}. The subject is short and starts with the meeting reference when there is one, e.g. ${en ? '"Meeting summary MTG-26-12-04 – <topic>"' : '"ملخص اجتماع MTG-26-12-04 – <الموضوع>"'}. Mention the reference once in the body too, next to the meeting name and date.`;
+  const user = `Meeting reference: ${m.ref ?? "-"}
+Meeting title: ${m.title}
 Client: ${m.client_name ?? "-"}
 Date: ${fmtDate(m.start_at, lang)}
 Location / type: ${m.location ?? "-"} / ${m.type ?? "-"}
@@ -149,7 +150,7 @@ Deno.serve(async (req) => {
   });
   const meetingId = String(body?.meeting_id ?? "");
   const { data: m, error: mErr } = await userDb.from("meetings")
-    .select("id, title, start_at, type, location, minutes, client:clients(name), agenda_items(order, title)")
+    .select("id, ref, title, start_at, type, location, minutes, client:clients(name), agenda_items(order, title)")
     .eq("id", meetingId).maybeSingle();
   if (mErr || !m) return json({ error: "meeting_not_found" }, 404);
   // deno-lint-ignore no-explicit-any

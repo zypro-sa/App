@@ -130,7 +130,7 @@ class _PastMeetingsScreenState extends ConsumerState<PastMeetingsScreen> {
                 onChanged: _onSearch,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: tr('ابحث بالعنوان أو المكان أو نص المحضر'),
+                  hintText: tr('ابحث بالرقم أو العنوان أو المكان أو نص المحضر'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _search.text.isEmpty
                       ? null
@@ -234,6 +234,7 @@ class _PastMeetingTile extends StatelessWidget {
                 AutoBuilder(
                   builder: (_) => Text(
                     [
+                      if (m.ref != null) m.ref!,
                       formatTime(m.startAt),
                       m.type.label,
                       if (m.clientName != null) m.clientName!,

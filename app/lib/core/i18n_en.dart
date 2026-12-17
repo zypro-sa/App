@@ -2430,4 +2430,5 @@ const Map<String, String> enStrings = {
   'إرسال للعميل': 'Send to client',
   'موسيقى خلفية هادئة': 'Soft background music',
   'أرسلنا رابطَي تأكيد: إلى بريدك الحالي {0} وإلى البريد الجديد {1} · يتغير البريد بعد الضغط على الرابطين': 'We sent two confirmation links: to your current email {0} and to the new email {1} · the email changes after you open both links',
+  'ابحث بالرقم أو العنوان أو المكان أو نص المحضر': 'Search by number, title, location or minutes text',
 };
