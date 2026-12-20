@@ -438,6 +438,18 @@ class _ListsTab extends ConsumerWidget {
                         for (final o in f.options)
                           InputChip(
                             label: Text(o),
+                            // الضغط على الخيار يعيد تسميته (السجلات السابقة تبقى بالاسم القديم)
+                            onPressed: canAddOptions
+                                ? () async {
+                                    final v = await promptText(context, tr('إعادة تسمية «{0}»', [o]),
+                                        initial: o,
+                                        label: tr('السجلات المحفوظة سابقًا تبقى بالاسم القديم'),
+                                        confirmLabel: tr('حفظ'));
+                                    final n = v?.trim() ?? '';
+                                    if (n.isEmpty || n == o || f.options.contains(n)) return;
+                                    await saveOptions(f, [for (final x in f.options) x == o ? n : x]);
+                                  }
+                                : null,
                             onDeleted: canDeleteOptions ? () => saveOptions(f, f.options.where((x) => x != o).toList()) : null,
                           ),
                       ],

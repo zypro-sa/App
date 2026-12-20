@@ -1,5 +1,6 @@
 // المستندات: تقارير ودراسات وخطابات وعقود بقالب Zypro المعتمد.
 import '../../core/i18n.dart';
+import '../../core/company_info.dart';
 
 enum DocKind {
   report('report', 'تقرير', 'RPT'),
@@ -374,11 +375,11 @@ class ContractParty {
       };
 
   static ContractParty zypro() => ContractParty(
-        nameAr: 'شركة زدايبروا لخدمات وحلول الأعمال',
-        nameEn: 'Zypro Business Services & Solutions Company',
-        cr: '7050191373',
-        cityAr: 'الجبيل',
-        cityEn: 'Jubail',
+        nameAr: CompanyInfo.nameAr,
+        nameEn: CompanyInfo.nameEn,
+        cr: CompanyInfo.cr,
+        cityAr: CompanyInfo.cityShortAr,
+        cityEn: CompanyInfo.cityShortEn,
       );
 }
 
