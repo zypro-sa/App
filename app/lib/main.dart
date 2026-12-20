@@ -31,8 +31,24 @@ Future<void> main() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabaseKey,
   );
+  await _handleRecoveryLink();
   await applyStartupSecurity();
   runApp(const ProviderScope(child: PersonalAssistantApp()));
+}
+
+/// رابط استعادة كلمة المرور بصيغة token_hash (?token_hash=…&type=recovery):
+/// يعمل حتى لو فُتح الرابط في متصفح غير الذي طُلب منه (مثل تطبيق الجوال المثبّت ثم Safari)،
+/// بخلاف رابط ?code= الذي يحتاج نفس المتصفح.
+Future<void> _handleRecoveryLink() async {
+  final q = Uri.base.queryParameters;
+  final hash = q['token_hash'];
+  if (hash == null || hash.isEmpty || q['type'] != 'recovery') return;
+  try {
+    await Supabase.instance.client.auth.verifyOTP(tokenHash: hash, type: OtpType.recovery);
+    passwordRecovery.value = true;
+  } catch (_) {
+    // رابط مستخدم أو منتهي: تظهر صفحة الدخول ويمكن طلب رابط جديد
+  }
 }
 
 class PersonalAssistantApp extends ConsumerStatefulWidget {
