@@ -193,14 +193,16 @@ void main() {
       // الترتيب بالرقم تصاعديًا: الأصغر في الأعلى
       await tester.tap(find.text('رقم').first);
       await tester.pumpAndSettle();
-      final first = tester.getTopLeft(find.text('${_requests.last.number}')).dy;
-      final last = tester.getTopLeft(find.text('${_requests.first.number}').first).dy;
-      expect(first < last, isTrue);
+      // الأصغر (1023) فوق التالي (1024)، والأكبر (1036) خارج الشاشة الآن
+      final a = tester.getTopLeft(find.text('1023')).dy;
+      final b = tester.getTopLeft(find.text('1024')).dy;
+      expect(a < b, isTrue);
+      expect(find.text('1036'), findsNothing);
 
       // اختيار صف يغيّر لوحة التفاصيل
-      await tester.tap(find.text('1033'));
+      await tester.tap(find.text('1025'));
       await tester.pumpAndSettle();
-      expect(find.text('طلب 1033'), findsOneWidget);
+      expect(find.text('طلب 1025'), findsOneWidget);
     });
 
     testWidgets('الطلبات: التصفية بالحالة', (tester) async {
@@ -220,14 +222,15 @@ void main() {
       await _shot(tester, 'desktop_clients');
       await tester.enterText(find.byType(TextField).first, 'عميل 7');
       await tester.pumpAndSettle();
-      expect(find.text('عميل 7'), findsOneWidget);
+      expect(find.descendant(of: find.byType(ListView), matching: find.text('عميل 7')), findsOneWidget);
       expect(find.text('عميل 8'), findsNothing);
     });
 
     testWidgets('المهام: جدول + أزرار التبويب', (tester) async {
       await _pump(tester, const TasksScreen(), _desktop);
       expect(find.byType(DesktopTablePage<TaskItem>), findsOneWidget);
-      expect(find.textContaining('مهمة تجريبية رقم'), findsNWidgets(_tasks.length));
+      // الجدول يبني الصفوف الظاهرة فقط (٩ صفوف تقريبًا بارتفاع ٨٠٠)
+      expect(find.textContaining('مهمة تجريبية رقم').evaluate().length, greaterThanOrEqualTo(8));
       await _shot(tester, 'desktop_tasks');
       await tester.tap(find.text('المنجزة · مهامي'));
       await tester.pumpAndSettle();
