@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/i18n.dart';
+import '../documents/sign_assets.dart';
 import '../../core/security.dart';
 import '../../core/web/web_tools.dart';
 import '../auth/lock_screen.dart';
@@ -146,6 +147,51 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 const SizedBox(height: 6),
                 Text(tr('المسمى الوظيفي والدور يحددهما المالك'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ],
+              const SizedBox(height: 18),
+              SectionHeader(tr('اسمي وتوقيعي في المستندات')),
+              FormCard(children: [
+                FormRow(
+                  label: tr('الاسم الكامل (عربي)'),
+                  value: (p.fullNameAr ?? '').isEmpty ? tr('أضف اسمك الكامل') : p.fullNameAr!,
+                  muted: (p.fullNameAr ?? '').isEmpty,
+                  onTap: () async {
+                    final v = await promptText(context, tr('الاسم الكامل (عربي)'), initial: p.fullNameAr ?? '');
+                    if (v == null || !context.mounted) return;
+                    if (await runAction(context, () => repo.updateMyProfile(fullNameAr: v), success: tr('حُفظ التعديل'))) _refresh();
+                  },
+                ),
+                FormRow(
+                  label: tr('الاسم الكامل (إنجليزي)'),
+                  value: (p.fullNameEn ?? '').isEmpty ? tr('أضف اسمك الكامل') : p.fullNameEn!,
+                  muted: (p.fullNameEn ?? '').isEmpty,
+                  onTap: () async {
+                    final v = await promptText(context, tr('الاسم الكامل (إنجليزي)'), initial: p.fullNameEn ?? '');
+                    if (v == null || !context.mounted) return;
+                    if (await runAction(context, () => repo.updateMyProfile(fullNameEn: v), success: tr('حُفظ التعديل'))) _refresh();
+                  },
+                ),
+                FormRow(
+                  label: tr('صورة التوقيع'),
+                  value: p.signaturePath == null ? tr('أضف توقيعك') : tr('مضافة'),
+                  muted: p.signaturePath == null,
+                  onTap: () async {
+                    final changed = await openSignImageSheet(
+                      context,
+                      SignImageSheet(
+                        title: tr('صورة التوقيع'),
+                        hint: tr('وقّع على ورقة بيضاء بقلم أزرق أو أسود وصوّرها عن قرب، أو ارفع صورة PNG بخلفية شفافة. تظهر في المستندات التي تحفظها بالتوقيع.'),
+                        path: p.signaturePath,
+                        onUpload: SignAssets.uploadMySignature,
+                        onRemove: SignAssets.removeMySignature,
+                      ),
+                    );
+                    if (changed == true) _refresh();
+                  },
+                ),
+              ]),
+              const SizedBox(height: 6),
+              Text(tr('يظهر اسمك الكامل وتوقيعك وختم الشركة تلقائيًا في المستندات التي تحفظها بالتوقيع.'),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => showFormSheet(context, const _ChangePasswordSheet()),

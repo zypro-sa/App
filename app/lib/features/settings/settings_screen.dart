@@ -10,6 +10,8 @@ import '../../data/section_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
+import '../../data/models.dart' show UserRole;
+import '../documents/sign_assets.dart';
 
 /// ١٧ · لوحة التحكم
 class SettingsScreen extends ConsumerWidget {
@@ -27,7 +29,8 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(profileProvider).valueOrNull;
     bool can(String k) => me?.can(k) ?? false;
-    if (me != null && !can(Permissions.settingsFields) && !can(Permissions.settingsLists) && !can(Permissions.dataDelete) && !can(Permissions.settingsListsView) && !can(Permissions.settingsFieldsView) && !can(Permissions.statusesView)) {
+    final isOwner = me?.role == UserRole.owner;
+    if (me != null && !isOwner && !can(Permissions.settingsFields) && !can(Permissions.settingsLists) && !can(Permissions.dataDelete) && !can(Permissions.settingsListsView) && !can(Permissions.settingsFieldsView) && !can(Permissions.statusesView)) {
       return Scaffold(appBar: sectionAppBar(tr('لوحة التحكم')), body: EmptyState(tr('ليست لديك صلاحية لوحة التحكم'), icon: Icons.lock_outline));
     }
     final counts = ref.watch(fieldCountsProvider).valueOrNull ?? const {};
@@ -80,6 +83,35 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (isOwner) ...[
+            const SizedBox(height: 16),
+            Text(tr('المستندات'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
+            const SizedBox(height: 8),
+            CardBox(
+              radius: 16,
+              padding: EdgeInsets.zero,
+              child: _row(context,
+                  title: tr('ختم الشركة'),
+                  subtitle: ref.watch(stampPathProvider).valueOrNull == null
+                      ? tr('لم يُرفع بعد · يظهر تلقائيًا في المستندات المحفوظة بالتوقيع')
+                      : tr('مضاف · يظهر تلقائيًا في المستندات المحفوظة بالتوقيع'),
+                  onTap: () async {
+                    final path = await ref.read(stampPathProvider.future);
+                    if (!context.mounted) return;
+                    final changed = await openSignImageSheet(
+                      context,
+                      SignImageSheet(
+                        title: tr('ختم الشركة'),
+                        hint: tr('ارفع صورة الختم بخلفية شفافة (PNG) أو بيضاء. يُوضع تلقائيًا بجانب توقيع من يحفظ المستند بالتوقيع.'),
+                        path: path,
+                        onUpload: SignAssets.uploadStamp,
+                        onRemove: SignAssets.removeStamp,
+                      ),
+                    );
+                    if (changed == true) ref.invalidate(stampPathProvider);
+                  }),
+            ),
+          ],
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
