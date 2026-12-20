@@ -115,6 +115,7 @@ class Permissions {
   static const documentsAdd = 'documents.add';
   static const documentsEdit = 'documents.edit';
   static const documentsIssue = 'documents.issue';
+  static const documentsAnnotate = 'documents.annotate';
   static const documentsDelete = 'documents.delete';
 
   static const modules = <PermModule>[
@@ -185,12 +186,13 @@ class Permissions {
           PermItem('review', 'مراجعة', 'رؤية دراسات بقية الأعضاء'),
         ]),
     PermModule('documents', 'المستندات', groupAr: 'الإدارة',
-        noteAr: 'من يملك «إنشاء» يرى مستنداته ويعدّل مسوداته دائمًا',
+        noteAr: 'من يملك «إعداد مسودة» يرى مستنداته ويعدّل مسوداته ويؤشّر عليها دائمًا',
         items: [
           PermItem('view', 'عرض', 'رؤية كل التقارير والدراسات والخطابات والعقود'),
-          PermItem('add', 'إنشاء', 'كتابة مستندات جديدة ونسخ جديدة من الصادرة'),
+          PermItem('add', 'إعداد مسودة', 'كتابة مسودات جديدة ونسخ جديدة من الصادرة'),
           PermItem('edit', 'تعديل', 'تعديل مسودات الآخرين'),
-          PermItem('issue', 'إصدار', 'إصدار المستندات برقم مرجعي وإلغاؤها وتسجيل توقيع العقود'),
+          PermItem('annotate', 'إضافة تأشيرة', 'كتابة تأشيرة داخلية على المسودات'),
+          PermItem('issue', 'حفظ بالتوقيع', 'اعتماد المسودة بالتوقيع فتأخذ رقمًا صادرًا ويظهر اسمه وصفته أسفلها، وإلغاء الصادر وتسجيل توقيع العقود'),
           PermItem('delete', 'حذف', 'حذف المسودات'),
         ]),
     PermModule('reports', 'التقارير', groupAr: 'الإدارة',

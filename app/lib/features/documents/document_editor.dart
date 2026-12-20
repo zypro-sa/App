@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/i18n.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
@@ -60,6 +61,7 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
       contractValue: w.contractValue,
       renewalNoticeDays: w.renewalNoticeDays,
       renewalNotice: w.renewalNotice,
+      signerId: w.signerId,
     );
     report = ReportContent.fromJson(d.content);
     letter = LetterContent.fromJson(d.content);
@@ -416,8 +418,12 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
       _Field(label: tr('الخاتمة'), value: c.closing, onChanged: (v) => _touch(() => c.closing = v)),
       const SizedBox(height: 8),
       SectionHeader(tr('التوقيع')),
-      _Field(label: tr('المنصب'), value: c.signerTitle, onChanged: (v) => _touch(() => c.signerTitle = v)),
-      _Field(label: tr('الاسم'), value: c.signerName, onChanged: (v) => _touch(() => c.signerName = v)),
+      CardBox(
+        child: Text(
+          tr('يظهر أسفل الخطاب اسم وصفة من يحفظه بالتوقيع تلقائيًا، ويأخذ الخطاب عندها رقمه الصادر.'),
+          style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5),
+        ),
+      ),
       const SizedBox(height: 8),
       SectionHeader(tr('المرفقات')),
       _Field(
@@ -494,6 +500,20 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
           ),
       ]),
       const SizedBox(height: 18),
+      SectionHeader(tr('من يمثّل الطرف الأول ويوقّع العقد')),
+      FormCard(children: [
+        FormRow(
+          label: tr('ممثل الطرف الأول'),
+          value: _signerLabel(),
+          onTap: _pickSigner,
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(tr('لا يحفظ العقد بالتوقيع إلا الممثل المختار أو المالك، وتُعبّأ بياناته في خانة الطرف الأول.'),
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+      ),
+      const SizedBox(height: 18),
       _partyEditor(tr('الطرف الأول (مزود الخدمة)'), c.first, company: false),
       const SizedBox(height: 18),
       _partyEditor(tr('الطرف الثاني (العميل)'), c.second, company: true, client: client),
@@ -545,6 +565,75 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
         label: Text(tr('إضافة بند')),
       ),
     ];
+  }
+
+  String _signerLabel() {
+    if (d.signerId == null) return tr('اختر');
+    final team = ref.watch(teamProvider).valueOrNull ?? const <Profile>[];
+    final p = team.where((x) => x.id == d.signerId).firstOrNull;
+    return p?.name ?? (contract.first.repNameAr.isNotEmpty ? contract.first.repNameAr : tr('محدد'));
+  }
+
+  /// النص بالعربي والإنجليزي (يُترجم الناقص منهما)
+  Future<(String, String)> _bi(String text) async {
+    final t = text.trim();
+    if (t.isEmpty) return ('', '');
+    if (LegalTranslate.needs(t)) return (t, await LegalTranslate.toEnglish(t) ?? '');
+    return (await LegalTranslate.toArabic(t) ?? t, t);
+  }
+
+  /// اختيار ممثل الطرف الأول من أعضاء الفريق الذين يملكون «حفظ بالتوقيع»
+  Future<void> _pickSigner() async {
+    final team = await ref.read(teamProvider.future);
+    if (!mounted) return;
+    final signers = team.where((p) => p.can(Permissions.documentsIssue)).toList();
+    final picked = await showModalBottomSheet<Profile>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(tr('ممثل الطرف الأول'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ),
+          if (signers.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(tr('لا يوجد عضو يملك صلاحية «حفظ بالتوقيع»'), style: TextStyle(color: AppColors.muted)),
+            ),
+          for (final p in signers)
+            ListTile(
+              leading: Icon(p.id == d.signerId ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.accentText),
+              title: Text(p.name),
+              subtitle: (p.jobTitle ?? '').trim().isEmpty ? null : Text(p.jobTitle!),
+              onTap: () => Navigator.pop(ctx, p),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final first = contract.first;
+    _touch(() {
+      d.signerId = picked.id;
+      first.repNameAr = picked.name;
+      first.repTitleAr = picked.jobTitle ?? '';
+    });
+    setState(() => _busy = true);
+    try {
+      final (nameAr, nameEn) = await _bi(picked.name);
+      final (titleAr, titleEn) = await _bi(picked.jobTitle ?? '');
+      if (!mounted || d.signerId != picked.id) return;
+      _touch(() {
+        first.repNameAr = nameAr;
+        first.repNameEn = nameEn;
+        first.repTitleAr = titleAr;
+        first.repTitleEn = titleEn;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _partyEditor(String title, ContractParty p, {required bool company, Client? client}) {

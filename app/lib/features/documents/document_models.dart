@@ -525,6 +525,11 @@ class Doc {
     this.issuedAt,
     this.createdBy,
     this.updatedAt,
+    this.signerId,
+    this.signerName,
+    this.signerTitle,
+    this.signerNameEn,
+    this.signerTitleEn,
   })  : docDate = docDate ?? DateTime.now(),
         content = content ?? {},
         signedFiles = signedFiles ?? [];
@@ -553,6 +558,18 @@ class Doc {
   DateTime? issuedAt;
   String? createdBy;
   DateTime? updatedAt;
+  /// العقد: ممثل الطرف الأول المحدد وقت الإعداد (هو من يحفظه بالتوقيع)
+  String? signerId;
+  /// من حفظ بالتوقيع وصفته الوظيفية وقت التوقيع (ثابتة)
+  String? signerName;
+  String? signerTitle;
+  String? signerNameEn;
+  String? signerTitleEn;
+
+  /// اسم وصفة الموقّع بلغة المستند
+  String? signerNameFor(bool en) => en ? (_nz(signerNameEn) ?? _nz(signerName)) : _nz(signerName);
+  String? signerTitleFor(bool en) => en ? (_nz(signerTitleEn) ?? _nz(signerTitle)) : _nz(signerTitle);
+  static String? _nz(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
 
   bool get isDraft => status == DocStatus.draft;
   bool get en => lang == 'en';
@@ -602,6 +619,11 @@ class Doc {
       issuedAt: _date(m['issued_at'])?.toLocal(),
       createdBy: m['created_by'] as String?,
       updatedAt: _date(m['updated_at'])?.toLocal(),
+      signerId: m['signer_id'] as String?,
+      signerName: m['signer_name'] as String?,
+      signerTitle: m['signer_title'] as String?,
+      signerNameEn: m['signer_name_en'] as String?,
+      signerTitleEn: m['signer_title_en'] as String?,
     );
   }
 
@@ -624,5 +646,27 @@ class Doc {
         'contract_value': contractValue,
         'renewal_notice_days': renewalNoticeDays,
         'renewal_notice': renewalNotice,
+        'signer_id': signerId,
       };
+}
+
+/// تأشيرة داخلية على المسودة (لا تُطبع في المستند)
+class DocAnnotation {
+  DocAnnotation({required this.id, required this.body, required this.createdAt, this.authorName, this.authorTitle});
+  final String id;
+  final String body;
+  final DateTime createdAt;
+  final String? authorName;
+  final String? authorTitle;
+
+  factory DocAnnotation.fromMap(Map<String, dynamic> m) {
+    final a = m['author'];
+    return DocAnnotation(
+      id: m['id'] as String,
+      body: _s(m['body']),
+      createdAt: (DateTime.tryParse('${m['created_at']}') ?? DateTime.now()).toLocal(),
+      authorName: a is Map ? a['name'] as String? : null,
+      authorTitle: a is Map ? a['job_title'] as String? : null,
+    );
+  }
 }
