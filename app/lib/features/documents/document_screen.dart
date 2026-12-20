@@ -8,10 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/formatters.dart';
 import '../../core/i18n.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/web/web_tools.dart';
+import '../../data/models.dart' show UserRole;
 import '../../data/repository.dart' show profileProvider;
 import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
@@ -21,6 +23,7 @@ import 'document_models.dart';
 import 'document_pdf.dart';
 import 'document_repository.dart';
 import 'documents_screen.dart';
+import 'legal_translate.dart';
 
 /// صفحة المستند: معاينة الملف ومشاركته، والإصدار والنسخ والتوقيع
 class DocumentScreen extends ConsumerWidget {
@@ -80,17 +83,38 @@ class _BodyState extends ConsumerState<_Body> {
     if (saved != null) _refresh(saved);
   }
 
-  Future<void> _issue() async {
+  /// الحفظ بالتوقيع: رقم صادر + اسم الموقّع وصفته أسفل المستند
+  Future<void> _sign() async {
+    final me = ref.read(profileProvider).valueOrNull;
+    if (me == null) return;
+    final title = (me.jobTitle ?? '').trim();
     final ok = await confirmAction(
       context,
-      title: tr('إصدار المستند'),
-      message: tr('سيأخذ المستند رقمًا مرجعيًا ({0}-{1}-…) ولن يُعدّل بعد الإصدار؛ أي تعديل لاحق يكون بنسخة جديدة.',
-          [d.kind.prefix, DateTime.now().year]),
-      confirmLabel: tr('إصدار'),
+      title: tr('حفظ بالتوقيع'),
+      message: [
+        tr('سيُعتمد المستند بتوقيعك ويأخذ رقمًا صادرًا ({0}-{1}-…).', [d.kind.prefix, DateTime.now().year]),
+        if (d.kind != DocKind.contract)
+          title.isEmpty
+              ? tr('يظهر اسمك «{0}» أسفل المستند. لا توجد صفة وظيفية في ملفك، فيمكنك إضافتها من حسابك قبل التوقيع.', [me.name])
+              : tr('يظهر أسفل المستند: {0} — {1}.', [me.name, title]),
+        tr('لا يُعدّل المستند بعد ذلك؛ أي تعديل يكون بنسخة جديدة.'),
+      ].join('\n\n'),
+      confirmLabel: tr('حفظ بالتوقيع'),
     );
     if (!ok || !mounted) return;
     final repo = ref.read(documentRepositoryProvider);
-    if (await runAction(context, () => repo.setStatus(d.id!, DocStatus.issued), success: tr('صدر المستند'))) _refresh();
+    if (await runAction(context, () async {
+      String? nameEn, titleEn;
+      if (d.lang != 'ar') {
+        // اسم الموقّع وصفته بالإنجليزي للمستند الإنجليزي (تبقى العربية إن تعذّرت الترجمة)
+        final r = await Future.wait([LegalTranslate.toEnglish(me.name), LegalTranslate.toEnglish(title)]);
+        nameEn = r[0];
+        titleEn = title.isEmpty ? null : r[1];
+      }
+      await repo.signAndIssue(d, nameEn: nameEn, titleEn: titleEn);
+    }, success: tr('حُفظ المستند بالتوقيع وصدر برقمه'))) {
+      _refresh();
+    }
   }
 
   Future<void> _newVersion() async {
@@ -204,6 +228,14 @@ class _BodyState extends ConsumerState<_Body> {
     final canEdit = d.isDraft && (can(Permissions.documentsEdit) || (mine && can(Permissions.documentsAdd)));
     final canIssue = can(Permissions.documentsIssue);
     final canAdd = can(Permissions.documentsAdd);
+    final isOwner = profile?.role == UserRole.owner;
+    // العقد يوقّعه ممثل الطرف الأول المحدد فيه (أو المالك)
+    final designated = d.kind == DocKind.contract && d.signerId != null;
+    final signBlocked = designated && d.signerId != profile?.id && !isOwner;
+    final designatedName = designated
+        ? (d.contract.first.repNameAr.trim().isNotEmpty ? d.contract.first.repNameAr.trim() : tr('الممثل المحدد'))
+        : null;
+    final canAnnotate = d.isDraft && (can(Permissions.documentsAnnotate) || (mine && canAdd));
     final versions = ref.watch(_versionsProvider((d.id!, d.parentId, d.ref)));
 
     Widget infoRow(String k, String v, {VoidCallback? onTap}) => FormRow(
@@ -251,7 +283,11 @@ class _BodyState extends ConsumerState<_Body> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (canEdit) OutlinedButton.icon(onPressed: _edit, icon: const Icon(Icons.edit_outlined), label: Text(tr('تعديل'))),
           if (d.isDraft && canIssue)
-            FilledButton.tonalIcon(onPressed: _issue, icon: const Icon(Icons.verified_outlined), label: Text(tr('إصدار'))),
+            FilledButton.icon(
+              onPressed: signBlocked ? null : _sign,
+              icon: const Icon(Icons.draw_outlined),
+              label: Text(tr('حفظ بالتوقيع')),
+            ),
           if (!d.isDraft && d.status != DocStatus.cancelled && canAdd)
             OutlinedButton.icon(onPressed: _newVersion, icon: const Icon(Icons.copy_all_outlined), label: Text(tr('نسخة جديدة'))),
           if (d.kind == DocKind.contract && d.status == DocStatus.issued && canIssue)
@@ -271,6 +307,17 @@ class _BodyState extends ConsumerState<_Body> {
               label: Text(tr('حذف المسودة'), style: TextStyle(color: AppColors.danger)),
             ),
         ]),
+        if (d.isDraft && canIssue && signBlocked) ...[
+          const SizedBox(height: 6),
+          Text(tr('هذا العقد يحفظه بالتوقيع ممثل الطرف الأول: {0}', [designatedName!]),
+              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        ],
+        if (d.isDraft) ...[
+          const SizedBox(height: 18),
+          SectionHeader(tr('التأشيرات')),
+          _Annotations(docId: d.id!, canAdd: canAnnotate),
+        ] else
+          _Annotations(docId: d.id!, canAdd: false, headerIfAny: true),
         const SizedBox(height: 18),
         SectionHeader(tr('البيانات')),
         FormCard(children: [
@@ -280,6 +327,9 @@ class _BodyState extends ConsumerState<_Body> {
           if (d.requestLabel != null)
             infoRow(tr('الطلب'), d.requestLabel!, onTap: () => context.go('/requests/${d.requestId}')),
           if (d.issuedAt != null) infoRow(tr('تاريخ الإصدار'), docDateText(d.issuedAt!, en: L.isEn)),
+          if (!d.isDraft && d.signerName != null)
+            infoRow(tr('بتوقيع'), [d.signerName!, if ((d.signerTitle ?? '').trim().isNotEmpty) d.signerTitle!.trim()].join(' — ')),
+          if (d.isDraft && designatedName != null) infoRow(tr('يوقّعه'), designatedName),
         ]),
         if (d.kind == DocKind.contract) ...[
           const SizedBox(height: 18),
@@ -360,6 +410,106 @@ class ClientDocuments extends ConsumerWidget {
                 for (final d in list) Padding(padding: const EdgeInsets.only(bottom: 8), child: DocumentTile(d, showClient: false)),
               ]),
       ),
+    ]);
+  }
+}
+
+/// التأشيرات: ملاحظات داخلية متسلسلة على المسودة (لا تُطبع في المستند)
+class _Annotations extends ConsumerStatefulWidget {
+  const _Annotations({required this.docId, required this.canAdd, this.headerIfAny = false});
+  final String docId;
+  final bool canAdd;
+  /// للمستند الصادر: يظهر القسم بعنوانه فقط إن كانت له تأشيرات سابقة
+  final bool headerIfAny;
+
+  @override
+  ConsumerState<_Annotations> createState() => _AnnotationsState();
+}
+
+class _AnnotationsState extends ConsumerState<_Annotations> {
+  final _c = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _c.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _sending = true);
+    final ok = await runAction(context, () => ref.read(documentRepositoryProvider).addAnnotation(widget.docId, text),
+        success: tr('أُضيفت التأشيرة'));
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (ok) {
+      _c.clear();
+      ref.invalidate(documentAnnotationsProvider(widget.docId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = ref.watch(documentAnnotationsProvider(widget.docId));
+    final items = list.valueOrNull ?? const <DocAnnotation>[];
+    if (widget.headerIfAny && items.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.headerIfAny) ...[const SizedBox(height: 18), SectionHeader(tr('التأشيرات'))],
+      if (list.isLoading && items.isEmpty)
+        const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
+      else if (items.isEmpty && !widget.canAdd)
+        CardBox(child: Text(tr('لا توجد تأشيرات'), style: TextStyle(color: AppColors.muted)))
+      else
+        for (final a in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CardBox(
+              radius: 14,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.edit_note, size: 18, color: AppColors.accentText),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      [a.authorName ?? '—', if ((a.authorTitle ?? '').trim().isNotEmpty) a.authorTitle!.trim()].join(' · '),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                  ),
+                  Text('${formatShortDate(a.createdAt)} ${formatTime(a.createdAt)}',
+                      style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                ]),
+                const SizedBox(height: 6),
+                Text(a.body, style: const TextStyle(height: 1.5)),
+              ]),
+            ),
+          ),
+      if (widget.canAdd) ...[
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: TextField(
+              controller: _c,
+              minLines: 1,
+              maxLines: 5,
+              maxLength: 2000,
+              decoration: InputDecoration(
+                hintText: tr('اكتب تأشيرتك (داخلية، لا تظهر في المستند)'),
+                isDense: true,
+                counterText: '',
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            onPressed: _sending ? null : _send,
+            icon: _sending
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.send),
+            tooltip: tr('إضافة تأشيرة'),
+          ),
+        ]),
+      ],
     ]);
   }
 }

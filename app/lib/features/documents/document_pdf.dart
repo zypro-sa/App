@@ -589,9 +589,45 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
       ...cover,
       pw.NewPage(),
       ..._keepTogether(items),
+      if (_approval(d) case final a?) a,
     ],
   ));
   return doc.save();
+}
+
+/// خانة الاعتماد أسفل التقرير/الدراسة: اسم من حفظه بالتوقيع وصفته وتاريخ الإصدار
+pw.Widget? _approval(Doc d) {
+  final en = d.en;
+  final name = d.signerNameFor(en);
+  if (d.isDraft || name == null) return null;
+  final title = d.signerTitleFor(en);
+  return pw.Inseparable(
+    child: pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 26),
+      child: pw.Row(children: [
+        if (!en) pw.Spacer(),
+        pw.Container(
+          width: 230,
+          padding: const pw.EdgeInsets.fromLTRB(14, 10, 14, 12),
+          decoration: pw.BoxDecoration(
+            color: _soft,
+            border: pw.Border(top: pw.BorderSide(color: _navy, width: 1.6)),
+          ),
+          child: pw.Column(children: [
+            _t(en ? 'Approved by' : 'اعتمده', _st(8.6, color: _faint), align: pw.TextAlign.center),
+            pw.SizedBox(height: 6),
+            _t(name, _st(10.8, bold: true), align: pw.TextAlign.center),
+            if (title != null) ...[pw.SizedBox(height: 2), _t(title, _st(9.6, color: _navy), align: pw.TextAlign.center)],
+            if (d.issuedAt != null) ...[
+              pw.SizedBox(height: 6),
+              _t(docDateText(d.issuedAt!, en: en), _st(8.4, color: _faint), align: pw.TextAlign.center),
+            ],
+          ]),
+        ),
+        if (en) pw.Spacer(),
+      ]),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------
@@ -602,6 +638,9 @@ Future<Uint8List> _letter(Doc d, PdfFonts f) async {
   final en = d.en;
   final c = d.letter;
   final fr = _Frame(f, lang: d.lang, bandTitle: d.ref ?? (en ? 'Draft' : 'مسودة'));
+  // من حفظ الخطاب بالتوقيع (والمسودات القديمة تبقى بما كُتب فيها)
+  final sTitle = d.signerTitleFor(en) ?? c.signerTitle;
+  final sName = d.signerNameFor(en) ?? c.signerName;
 
   pw.Widget refCell(String label, String value) => pw.Expanded(
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -664,14 +703,14 @@ Future<Uint8List> _letter(Doc d, PdfFonts f) async {
           pw.SizedBox(
             width: 230,
             child: pw.Column(children: [
-              if (c.signerTitle.isNotEmpty) _t(c.signerTitle, _st(10.6, color: _navy, bold: true), align: pw.TextAlign.center),
+              if (sTitle.isNotEmpty) _t(sTitle, _st(10.6, color: _navy, bold: true), align: pw.TextAlign.center),
               pw.Container(
                 height: 30,
                 margin: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 4),
                 decoration: pw.BoxDecoration(
                     border: pw.Border(bottom: pw.BorderSide(color: PdfColor.fromHex('#B8BFCC'), width: 0.8, style: pw.BorderStyle.dashed))),
               ),
-              if (c.signerName.isNotEmpty) _t(c.signerName, _st(10.2, bold: true), align: pw.TextAlign.center),
+              if (sName.isNotEmpty) _t(sName, _st(10.2, bold: true), align: pw.TextAlign.center),
               pw.SizedBox(height: 8),
               pw.Container(
                 width: 66,

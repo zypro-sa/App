@@ -110,6 +110,7 @@ class DocumentsScreen extends ConsumerStatefulWidget {
 class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   DocKind? _kind;
   String _q = '';
+  bool _issued = false; // القسمان: مسودة | صادر
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +130,29 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           children: [
+            Builder(builder: (context) {
+              final all = docs.valueOrNull ?? const <Doc>[];
+              final nDraft = all.where((d) => d.isDraft).length;
+              final nIssued = all.length - nDraft;
+              return SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    icon: const Icon(Icons.edit_note, size: 20),
+                    label: Text(docs.hasValue ? tr('مسودة ({0})', [nDraft]) : tr('مسودة')),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: const Icon(Icons.verified_outlined, size: 20),
+                    label: Text(docs.hasValue ? tr('صادر ({0})', [nIssued]) : tr('صادر')),
+                  ),
+                ],
+                selected: {_issued},
+                onSelectionChanged: (v) => setState(() => _issued = v.first),
+              );
+            }),
+            const SizedBox(height: 12),
             TextField(
               decoration: InputDecoration(
                 hintText: tr('بحث بالعنوان أو الرقم أو العميل'),
@@ -162,6 +186,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               onRetry: () => ref.invalidate(documentsProvider),
               builder: (list) {
                 final shown = list.where((d) {
+                  if (d.isDraft == _issued) return false;
                   if (_kind != null && d.kind != _kind) return false;
                   if (_q.isEmpty) return true;
                   return [d.displayTitle, d.subject, d.ref ?? '', d.clientName ?? '']
@@ -169,7 +194,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 }).toList();
                 if (shown.isEmpty) {
                   return EmptyState(
-                    list.isEmpty ? tr('لا توجد مستندات بعد') : tr('لا نتائج'),
+                    list.isEmpty
+                        ? tr('لا توجد مستندات بعد')
+                        : (_q.isEmpty && _kind == null)
+                            ? (_issued ? tr('لا توجد مستندات صادرة') : tr('لا توجد مسودات'))
+                            : tr('لا نتائج'),
                     icon: Icons.description_outlined,
                   );
                 }
@@ -219,6 +248,11 @@ class DocumentTile extends StatelessWidget {
             if (d.ref != null) ...[
               const SizedBox(height: 2),
               Text(d.ref!, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: AppColors.accentText, fontWeight: FontWeight.w600)),
+            ],
+            if (!d.isDraft && d.signerName != null) ...[
+              const SizedBox(height: 2),
+              Text(tr('بتوقيع: {0}', [d.signerName!]),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ],
           ]),
         ),

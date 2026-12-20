@@ -43,13 +43,31 @@ class DocumentRepository {
     return Doc.fromMap(Map<String, dynamic>.from(res));
   }
 
-  Future<Doc> setStatus(String id, DocStatus status) async {
-    final res = await _db.from('documents').update({'status': status.db}).eq('id', id).select(_select).single();
+  Future<Doc> setStatus(String id, DocStatus status, {Map<String, dynamic> extra = const {}}) async {
+    final res = await _db.from('documents').update({'status': status.db, ...extra}).eq('id', id).select(_select).single();
     return Doc.fromMap(Map<String, dynamic>.from(res));
   }
 
   Future<void> deleteDraft(String id) =>
       _db.from('documents').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+
+  /// الحفظ بالتوقيع: يأخذ المستند رقمه الصادر، ويُحفظ اسم الموقّع وصفته (والإنجليزية مترجمة للمستند الإنجليزي)
+  Future<Doc> signAndIssue(Doc d, {String? nameEn, String? titleEn}) => setStatus(d.id!, DocStatus.issued, extra: {
+        if (nameEn != null) 'signer_name_en': nameEn,
+        if (titleEn != null) 'signer_title_en': titleEn,
+      });
+
+  Future<List<DocAnnotation>> annotations(String docId) async {
+    final rows = await _db
+        .from('document_annotations')
+        .select('id, body, created_at, author:profiles(name, job_title)')
+        .eq('document_id', docId)
+        .order('created_at');
+    return (rows as List).map((r) => DocAnnotation.fromMap(Map<String, dynamic>.from(r as Map))).toList();
+  }
+
+  Future<void> addAnnotation(String docId, String body) =>
+      _db.from('document_annotations').insert({'document_id': docId, 'body': body.trim()});
 
   /// نسخة جديدة من مستند صادر: مسودة بنفس الرقم ولاحقة جديدة
   Future<Doc> newVersion(Doc d) async {
@@ -67,6 +85,7 @@ class DocumentRepository {
       contractValue: d.contractValue,
       renewalNoticeDays: d.renewalNoticeDays,
       renewalNotice: d.renewalNotice,
+      signerId: d.signerId,
       parentId: rootId,
     );
     return save(copy);
@@ -107,6 +126,10 @@ final documentsProvider = FutureProvider<List<Doc>>((ref) => ref.watch(documentR
 
 final clientDocumentsProvider = FutureProvider.family<List<Doc>, String>(
   (ref, clientId) => ref.watch(documentRepositoryProvider).documents(clientId: clientId),
+);
+
+final documentAnnotationsProvider = FutureProvider.family<List<DocAnnotation>, String>(
+  (ref, id) => ref.watch(documentRepositoryProvider).annotations(id),
 );
 
 final documentProvider = FutureProvider.family<Doc, String>(
