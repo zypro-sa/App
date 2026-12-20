@@ -530,6 +530,9 @@ class Doc {
     this.signerTitle,
     this.signerNameEn,
     this.signerTitleEn,
+    this.issuedBy,
+    this.signerSignature,
+    this.stampPath,
   })  : docDate = docDate ?? DateTime.now(),
         content = content ?? {},
         signedFiles = signedFiles ?? [];
@@ -565,6 +568,10 @@ class Doc {
   String? signerTitle;
   String? signerNameEn;
   String? signerTitleEn;
+  String? issuedBy;
+  /// صورة توقيع الموقّع والختم المثبتان لحظة الحفظ بالتوقيع (bucket: signatures)
+  String? signerSignature;
+  String? stampPath;
 
   /// اسم وصفة الموقّع بلغة المستند
   String? signerNameFor(bool en) => en ? (_nz(signerNameEn) ?? _nz(signerName)) : _nz(signerName);
@@ -624,6 +631,9 @@ class Doc {
       signerTitle: m['signer_title'] as String?,
       signerNameEn: m['signer_name_en'] as String?,
       signerTitleEn: m['signer_title_en'] as String?,
+      issuedBy: m['issued_by'] as String?,
+      signerSignature: m['signer_signature'] as String?,
+      stampPath: m['stamp_path'] as String?,
     );
   }
 

@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../calculator/calc_report.dart' show PdfFonts, loadPdfFonts, pdfText;
 import 'document_models.dart';
+import 'sign_assets.dart';
 
 export '../calculator/calc_report.dart' show PdfFonts, loadPdfFonts;
 
@@ -50,21 +51,67 @@ String docFileName(Doc d) {
   return 'Zypro-$base.pdf';
 }
 
+/// صورتا التوقيع والختم المثبتتان على المستند الصادر
+class SignMarks {
+  const SignMarks({this.signature, this.stamp});
+  final pw.ImageProvider? signature;
+  final pw.ImageProvider? stamp;
+  static const none = SignMarks();
+}
+
 /// ينشئ ملف PDF للمستند حسب نوعه.
-Future<Uint8List> buildDocPdf(Doc d, PdfFonts f) {
+Future<Uint8List> buildDocPdf(Doc d, PdfFonts f, [SignMarks m = SignMarks.none]) {
   switch (d.kind) {
     case DocKind.letter:
-      return _letter(d, f);
+      return _letter(d, f, m);
     case DocKind.contract:
-      return _contract(d, f);
+      return _contract(d, f, m);
     case DocKind.report:
     case DocKind.study:
-      return _report(d, f);
+      return _report(d, f, m);
   }
 }
 
-/// يحمّل الخطوط ثم ينشئ الملف.
-Future<Uint8List> renderDocPdf(Doc d) async => buildDocPdf(d, await loadPdfFonts());
+/// يحمّل الخطوط وصورتي التوقيع والختم (للمستند الصادر) ثم ينشئ الملف.
+Future<Uint8List> renderDocPdf(Doc d) async {
+  final fonts = loadPdfFonts();
+  SignMarks m = SignMarks.none;
+  if (!d.isDraft) {
+    final r = await Future.wait([SignAssets.load(d.signerSignature), SignAssets.load(d.stampPath)]);
+    m = SignMarks(
+      signature: r[0] == null ? null : pw.MemoryImage(r[0]!),
+      stamp: r[1] == null ? null : pw.MemoryImage(r[1]!),
+    );
+  }
+  final f = await fonts;
+  try {
+    return await buildDocPdf(d, f, m);
+  } catch (_) {
+    // صورة بصيغة لا يدعمها PDF (مثل webp): يُنشأ الملف بدونها
+    if (identical(m, SignMarks.none)) rethrow;
+    return buildDocPdf(d, f);
+  }
+}
+
+/// التوقيع والختم متراكبان قليلًا (الختم بجانب التوقيع) كما في الخطابات الرسمية
+pw.Widget _marksBlock(SignMarks m, {double width = 200, double sigH = 46, double stampSize = 78, bool rtl = true}) {
+  if (m.signature == null && m.stamp == null) return pw.SizedBox(height: 22);
+  return pw.SizedBox(
+    width: width,
+    height: m.stamp != null ? stampSize : sigH + 6,
+    child: pw.Stack(alignment: pw.Alignment.center, children: [
+      if (m.stamp != null)
+        pw.Positioned(
+          left: rtl ? 0 : null,
+          right: rtl ? null : 0,
+          top: 0,
+          child: pw.Opacity(opacity: 0.92, child: pw.Image(m.stamp!, width: stampSize, height: stampSize, fit: pw.BoxFit.contain)),
+        ),
+      if (m.signature != null)
+        pw.Center(child: pw.Image(m.signature!, height: sigH, width: width * 0.62, fit: pw.BoxFit.contain)),
+    ]),
+  );
+}
 
 // ---------------------------------------------------------------------
 // الإطار المشترك
@@ -280,7 +327,7 @@ pw.Widget _chip(String status, String text, {double? width}) {
 // التقرير والدراسة
 // ---------------------------------------------------------------------
 
-Future<Uint8List> _report(Doc d, PdfFonts f) async {
+Future<Uint8List> _report(Doc d, PdfFonts f, [SignMarks marks = SignMarks.none]) async {
   final en = d.en;
   final c = d.report;
   final date = docDateText(d.docDate, en: en);
@@ -589,14 +636,14 @@ Future<Uint8List> _report(Doc d, PdfFonts f) async {
       ...cover,
       pw.NewPage(),
       ..._keepTogether(items),
-      if (_approval(d) case final a?) a,
+      if (_approval(d, marks) case final a?) a,
     ],
   ));
   return doc.save();
 }
 
 /// خانة الاعتماد أسفل التقرير/الدراسة: اسم من حفظه بالتوقيع وصفته وتاريخ الإصدار
-pw.Widget? _approval(Doc d) {
+pw.Widget? _approval(Doc d, SignMarks marks) {
   final en = d.en;
   final name = d.signerNameFor(en);
   if (d.isDraft || name == null) return null;
@@ -615,6 +662,10 @@ pw.Widget? _approval(Doc d) {
           ),
           child: pw.Column(children: [
             _t(en ? 'Approved by' : 'اعتمده', _st(8.6, color: _faint), align: pw.TextAlign.center),
+            if (marks.signature != null || marks.stamp != null) ...[
+              pw.SizedBox(height: 4),
+              _marksBlock(marks, width: 200, sigH: 40, stampSize: 66, rtl: !en),
+            ],
             pw.SizedBox(height: 6),
             _t(name, _st(10.8, bold: true), align: pw.TextAlign.center),
             if (title != null) ...[pw.SizedBox(height: 2), _t(title, _st(9.6, color: _navy), align: pw.TextAlign.center)],
@@ -634,7 +685,7 @@ pw.Widget? _approval(Doc d) {
 // الخطاب
 // ---------------------------------------------------------------------
 
-Future<Uint8List> _letter(Doc d, PdfFonts f) async {
+Future<Uint8List> _letter(Doc d, PdfFonts f, [SignMarks marks = SignMarks.none]) async {
   final en = d.en;
   final c = d.letter;
   final fr = _Frame(f, lang: d.lang, bandTitle: d.ref ?? (en ? 'Draft' : 'مسودة'));
@@ -704,24 +755,10 @@ Future<Uint8List> _letter(Doc d, PdfFonts f) async {
             width: 230,
             child: pw.Column(children: [
               if (sTitle.isNotEmpty) _t(sTitle, _st(10.6, color: _navy, bold: true), align: pw.TextAlign.center),
-              pw.Container(
-                height: 30,
-                margin: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                decoration: pw.BoxDecoration(
-                    border: pw.Border(bottom: pw.BorderSide(color: PdfColor.fromHex('#B8BFCC'), width: 0.8, style: pw.BorderStyle.dashed))),
-              ),
+              pw.SizedBox(height: 4),
+              _marksBlock(marks, width: 230, rtl: !en),
+              pw.SizedBox(height: 4),
               if (sName.isNotEmpty) _t(sName, _st(10.2, bold: true), align: pw.TextAlign.center),
-              pw.SizedBox(height: 8),
-              pw.Container(
-                width: 66,
-                height: 66,
-                alignment: pw.Alignment.center,
-                decoration: pw.BoxDecoration(
-                  shape: pw.BoxShape.circle,
-                  border: pw.Border.all(color: PdfColor.fromHex('#C9CED8'), width: 0.8, style: pw.BorderStyle.dashed),
-                ),
-                child: _t(en ? 'Stamp' : 'الختم', _st(8, color: PdfColor.fromHex('#A8AFBD'))),
-              ),
             ]),
           ),
         ]),
@@ -786,7 +823,7 @@ List<(String, int?)> _lines(String body) {
   return out;
 }
 
-Future<Uint8List> _contract(Doc d, PdfFonts f) async {
+Future<Uint8List> _contract(Doc d, PdfFonts f, [SignMarks marks = SignMarks.none]) async {
   final c = d.contract;
   final ref = d.ref;
   final fr = _Frame(f,
@@ -933,8 +970,13 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
           pw.Text(en, textDirection: ltr, style: _st(7.8, color: _faint)),
         ]),
       );
+  // توقيع الطرف الأول وختمه عند الحفظ بالتوقيع (التوقيع فقط إن كان الموقّع هو الممثل المحدد)
+  final firstSig = !d.isDraft && (d.signerId == null || d.signerId == d.issuedBy) ? marks.signature : null;
+  final firstStamp = !d.isDraft ? marks.stamp : null;
   pw.Widget signBox(ContractParty p, {required bool first}) {
     String or(String v) => v.trim().isEmpty ? '' : v.trim();
+    final sig = first ? firstSig : null;
+    final stamp = first ? firstStamp : null;
     return pw.Expanded(
       child: pw.Container(
         margin: const pw.EdgeInsets.symmetric(horizontal: 6),
@@ -968,7 +1010,10 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
           pw.SizedBox(height: 4),
           signLine('الاسم', 'Name', or(p.repNameAr)),
           signLine('الصفة', 'Title', or(p.repTitleAr)),
-          pw.SizedBox(height: 26),
+          if (sig != null)
+            pw.SizedBox(height: 32, child: pw.Center(child: pw.Image(sig, height: 30, fit: pw.BoxFit.contain)))
+          else
+            pw.SizedBox(height: 26),
           pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border(
@@ -981,16 +1026,18 @@ Future<Uint8List> _contract(Doc d, PdfFonts f) async {
           signLine('التاريخ', 'Date', '      /      /  ${d.docDate.year}', true),
           pw.SizedBox(height: 8),
           pw.Center(
-            child: pw.Container(
-              width: 56,
-              height: 56,
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                shape: pw.BoxShape.circle,
-                border: pw.Border.all(color: PdfColor.fromHex('#C9CED8'), width: 0.8, style: pw.BorderStyle.dashed),
-              ),
-              child: pw.Text(pdfText('الختم / Stamp'), style: _st(7, color: PdfColor.fromHex('#A8AFBD'))),
-            ),
+            child: stamp != null
+                ? pw.Image(stamp, width: 56, height: 56, fit: pw.BoxFit.contain)
+                : pw.Container(
+                    width: 56,
+                    height: 56,
+                    alignment: pw.Alignment.center,
+                    decoration: pw.BoxDecoration(
+                      shape: pw.BoxShape.circle,
+                      border: pw.Border.all(color: PdfColor.fromHex('#C9CED8'), width: 0.8, style: pw.BorderStyle.dashed),
+                    ),
+                    child: pw.Text(pdfText('الختم / Stamp'), style: _st(7, color: PdfColor.fromHex('#A8AFBD'))),
+                  ),
           ),
         ]),
       ),

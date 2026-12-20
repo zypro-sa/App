@@ -331,8 +331,11 @@ class SectionRepository {
   // ------------------------------------------------------------------
   // الحساب الشخصي
   // ------------------------------------------------------------------
-  Future<void> updateMyProfile({String? name, String? phone}) => _db.from('profiles').update({
+  Future<void> updateMyProfile({String? name, String? phone, String? fullNameAr, String? fullNameEn}) =>
+      _db.from('profiles').update({
         if (name != null) 'name': name.trim(),
+        if (fullNameAr != null) 'full_name_ar': fullNameAr.trim().isEmpty ? null : fullNameAr.trim(),
+        if (fullNameEn != null) 'full_name_en': fullNameEn.trim().isEmpty ? null : fullNameEn.trim(),
         if (phone != null) 'phone': phone.trim().isEmpty ? null : phone.trim(),
       }).eq('id', _db.auth.currentUser!.id);
 

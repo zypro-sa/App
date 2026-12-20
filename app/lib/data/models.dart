@@ -125,8 +125,16 @@ class Profile {
     this.email,
     this.phone,
     this.avatarUrl,
+    this.fullNameAr,
+    this.fullNameEn,
+    this.signaturePath,
   });
 
+  /// الاسم الكامل كما يظهر في المستندات الموقّعة
+  final String? fullNameAr;
+  final String? fullNameEn;
+  /// صورة التوقيع (bucket: signatures)
+  final String? signaturePath;
   final String? email;
   final String? phone;
   final String? avatarUrl;
@@ -153,6 +161,9 @@ class Profile {
         email: m['email'] as String?,
         phone: m['phone'] as String?,
         avatarUrl: m['avatar_url'] as String?,
+        fullNameAr: m['full_name_ar'] as String?,
+        fullNameEn: m['full_name_en'] as String?,
+        signaturePath: m['signature_path'] as String?,
       );
 }
 

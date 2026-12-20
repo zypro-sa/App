@@ -615,14 +615,18 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
     );
     if (picked == null || !mounted) return;
     final first = contract.first;
+    final fullAr = (picked.fullNameAr ?? '').trim();
+    final fullEn = (picked.fullNameEn ?? '').trim();
+    final baseName = fullAr.isNotEmpty ? fullAr : (fullEn.isNotEmpty ? fullEn : picked.name);
     _touch(() {
       d.signerId = picked.id;
-      first.repNameAr = picked.name;
+      first.repNameAr = baseName;
       first.repTitleAr = picked.jobTitle ?? '';
     });
     setState(() => _busy = true);
     try {
-      final (nameAr, nameEn) = await _bi(picked.name);
+      // الاسم الكامل من ملف العضو إن وُجد، وإلا يُترجم
+      final (nameAr, nameEn) = fullAr.isNotEmpty && fullEn.isNotEmpty ? (fullAr, fullEn) : await _bi(baseName);
       final (titleAr, titleEn) = await _bi(picked.jobTitle ?? '');
       if (!mounted || d.signerId != picked.id) return;
       _touch(() {
