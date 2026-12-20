@@ -88,6 +88,8 @@ class DesktopTablePage<T> extends StatefulWidget {
 class _DesktopTablePageState<T> extends State<DesktopTablePage<T>> {
   String _q = '';
   String? _selected;
+  String? _lastTapId;
+  DateTime? _lastTapAt;
   late int _sort = widget.initialSort;
   late bool _asc = widget.initialAsc;
 
@@ -182,10 +184,21 @@ class _DesktopTablePageState<T> extends State<DesktopTablePage<T>> {
           return Material(
             color: isSel ? AppColors.primarySoft : (widget.rowColor?.call(r) ?? Colors.transparent),
             child: InkWell(
+              // نقرة تحدد الصف فورًا، ونقرتان متتاليتان تفتحانه (بلا انتظار onDoubleTap)
               onTap: widget.detail != null
-                  ? () => setState(() => _selected = widget.idOf(r))
+                  ? () {
+                      final id = widget.idOf(r);
+                      final now = DateTime.now();
+                      final dbl = _lastTapId == id && _lastTapAt != null && now.difference(_lastTapAt!) < const Duration(milliseconds: 400);
+                      _lastTapId = id;
+                      _lastTapAt = now;
+                      if (dbl && widget.onOpen != null) {
+                        widget.onOpen!(r);
+                      } else {
+                        setState(() => _selected = id);
+                      }
+                    }
                   : (widget.onOpen == null ? null : () => widget.onOpen!(r)),
-              onDoubleTap: widget.onOpen == null ? null : () => widget.onOpen!(r),
               child: Row(children: [
                 for (final c in widget.columns)
                   Expanded(
