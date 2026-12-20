@@ -88,9 +88,9 @@ begin
       end if;
       new.issued_at := now();
       new.issued_by := auth.uid();
-      new.signer_name := me.name;
-      new.signer_title := me.job_title;
-      -- الاسم والصفة بالإنجليزي يرسلهما التطبيق مع التوقيع (مترجمة)؛ وإلا تبقى فارغة
+      -- الموقّع نفسه يرسل اسمه وصفته بلغة المستند (مترجمة من ملفه)؛ وإلا تؤخذ من ملفه كما هي
+      new.signer_name := coalesce(nullif(btrim(new.signer_name), ''), me.name);
+      new.signer_title := coalesce(nullif(btrim(new.signer_title), ''), me.job_title);
     end if;
     if new.status = 'signed' and new.signed_at is null then new.signed_at := now(); end if;
     if new.status = 'cancelled' then new.cancelled_at := now(); end if;

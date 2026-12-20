@@ -31,4 +31,25 @@ class LegalTranslate {
     } catch (_) {}
     return null;
   }
+
+  /// نص لاتيني (اسم أو صفة) بالعربي، أو null عند الفشل
+  static Future<String?> toArabic(String text) async {
+    final t = text.trim();
+    if (t.isEmpty) return '';
+    if (needs(t)) return t;
+    final key = 'ar\u0001$t';
+    final hit = _mem[key];
+    if (hit != null) return hit;
+    try {
+      final res = await Supabase.instance.client.functions.invoke('translate', body: {'target': 'ar', 'texts': [t]});
+      final data = res.data is Map ? res.data as Map : const {};
+      final out = (data['translations'] as List?) ?? const [];
+      final v = out.isNotEmpty ? out.first : null;
+      if (v is String && v.trim().isNotEmpty && needs(v)) {
+        _mem[key] = v.trim();
+        return v.trim();
+      }
+    } catch (_) {}
+    return null;
+  }
 }

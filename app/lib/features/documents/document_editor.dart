@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/i18n.dart';
@@ -575,25 +574,12 @@ class _DocumentEditorState extends ConsumerState<DocumentEditor> {
     return p?.name ?? (contract.first.repNameAr.isNotEmpty ? contract.first.repNameAr : tr('محدد'));
   }
 
-  static final _arabic = RegExp(r'[؀-ۿ]');
-
-  Future<String?> _toArabic(String text) async {
-    try {
-      final res = await Supabase.instance.client.functions.invoke('translate', body: {'target': 'ar', 'texts': [text]});
-      final out = (res.data is Map ? (res.data as Map)['translations'] as List? : null) ?? const [];
-      final v = out.isNotEmpty ? out.first : null;
-      return v is String && v.trim().isNotEmpty ? v.trim() : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// النص بالعربي والإنجليزي (يُترجم الناقص منهما)
   Future<(String, String)> _bi(String text) async {
     final t = text.trim();
     if (t.isEmpty) return ('', '');
-    if (_arabic.hasMatch(t)) return (t, await LegalTranslate.toEnglish(t) ?? '');
-    return (await _toArabic(t) ?? t, t);
+    if (LegalTranslate.needs(t)) return (t, await LegalTranslate.toEnglish(t) ?? '');
+    return (await LegalTranslate.toArabic(t) ?? t, t);
   }
 
   /// اختيار ممثل الطرف الأول من أعضاء الفريق الذين يملكون «حفظ بالتوقيع»

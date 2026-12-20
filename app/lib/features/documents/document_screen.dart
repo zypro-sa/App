@@ -104,14 +104,19 @@ class _BodyState extends ConsumerState<_Body> {
     if (!ok || !mounted) return;
     final repo = ref.read(documentRepositoryProvider);
     if (await runAction(context, () async {
-      String? nameEn, titleEn;
+      // اسم الموقّع وصفته بلغة المستند (يبقى ما في ملفه إن تعذّرت الترجمة)
+      String? nameAr, titleAr, nameEn, titleEn;
+      if (d.lang != 'en') {
+        final r = await Future.wait([LegalTranslate.toArabic(me.name), LegalTranslate.toArabic(title)]);
+        nameAr = r[0];
+        titleAr = title.isEmpty ? null : r[1];
+      }
       if (d.lang != 'ar') {
-        // اسم الموقّع وصفته بالإنجليزي للمستند الإنجليزي (تبقى العربية إن تعذّرت الترجمة)
         final r = await Future.wait([LegalTranslate.toEnglish(me.name), LegalTranslate.toEnglish(title)]);
         nameEn = r[0];
         titleEn = title.isEmpty ? null : r[1];
       }
-      await repo.signAndIssue(d, nameEn: nameEn, titleEn: titleEn);
+      await repo.signAndIssue(d, nameAr: nameAr, titleAr: titleAr, nameEn: nameEn, titleEn: titleEn);
     }, success: tr('حُفظ المستند بالتوقيع وصدر برقمه'))) {
       _refresh();
     }

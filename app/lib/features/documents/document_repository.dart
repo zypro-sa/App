@@ -52,7 +52,10 @@ class DocumentRepository {
       _db.from('documents').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
 
   /// الحفظ بالتوقيع: يأخذ المستند رقمه الصادر، ويُحفظ اسم الموقّع وصفته (والإنجليزية مترجمة للمستند الإنجليزي)
-  Future<Doc> signAndIssue(Doc d, {String? nameEn, String? titleEn}) => setStatus(d.id!, DocStatus.issued, extra: {
+  Future<Doc> signAndIssue(Doc d, {String? nameAr, String? titleAr, String? nameEn, String? titleEn}) =>
+      setStatus(d.id!, DocStatus.issued, extra: {
+        if (nameAr != null) 'signer_name': nameAr,
+        if (titleAr != null) 'signer_title': titleAr,
         if (nameEn != null) 'signer_name_en': nameEn,
         if (titleEn != null) 'signer_title_en': titleEn,
       });
