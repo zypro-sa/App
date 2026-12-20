@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import '../../core/formatters.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
@@ -35,6 +37,56 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final active = counts[ProjectStatus.active] ?? 0;
     final soon = projects.valueOrNull?.where((p) => (p.daysLeft ?? 99) <= 7 && (p.daysLeft ?? -1) >= 0).length ?? 0;
     final canCreate = ref.watch(profileProvider).valueOrNull?.can(Permissions.projectsManage) ?? false;
+
+    if (isDesktopWidth(context)) {
+      String end(Project p) => p.endDate == null ? '' : '${p.endDate!.year}-${p.endDate!.month.toString().padLeft(2, '0')}-${p.endDate!.day.toString().padLeft(2, '0')}';
+      return DesktopTablePage<Project>(
+        title: tr('المشاريع'),
+        subtitle: tr('{0} مشاريع جارية{1}', [active, soon > 0 ? tr(' · {0} يقترب موعده', [soon]) : '']),
+        rows: projects.valueOrNull ?? const [],
+        loading: projects.isLoading,
+        error: projects.error,
+        onRetry: () => ref.invalidate(projectsProvider(_status)),
+        idOf: (p) => p.id,
+        searchText: (p) => '${p.name} ${p.clientName ?? ''} ${p.managerName ?? ''}',
+        searchHint: tr('بحث في المشاريع…'),
+        exportName: 'zypro-projects',
+        emptyText: tr('لا توجد مشاريع هنا'),
+        initialSort: 4,
+        chips: [
+          for (final st in ProjectStatus.values)
+            DeskChip('${labels[st.db]?.label ?? st.label} ${counts[st] ?? 0}', selected: st == _status, onTap: () => setState(() => _status = st)),
+        ],
+        actions: [
+          if (canCreate)
+            FilledButton.icon(
+              onPressed: () => showFormSheet(context, const NewProjectSheet()),
+              icon: const Icon(Icons.add),
+              label: Text(tr('مشروع جديد')),
+            ),
+        ],
+        columns: [
+          DeskCol(tr('المشروع'), flex: 30, cell: (p) => deskText(p.name, weight: FontWeight.w600), sortKey: (p) => p.name, csv: (p) => p.name),
+          DeskCol(tr('العميل'), flex: 20, cell: (p) => deskText(p.clientName), sortKey: (p) => p.clientName ?? '', csv: (p) => p.clientName),
+          DeskCol(tr('المدير'), flex: 15, cell: (p) => deskText(p.managerName), sortKey: (p) => p.managerName ?? '', csv: (p) => p.managerName),
+          DeskCol(tr('الإنجاز'), flex: 15,
+              cell: (p) => Row(children: [
+                    Expanded(child: ProgressLine(p.progress)),
+                    const SizedBox(width: 8),
+                    Text('${p.progress}٪', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+              sortKey: (p) => p.progress, csv: (p) => '${p.progress}%'),
+          DeskCol(tr('الموعد النهائي'), flex: 14,
+              cell: (p) {
+                final d = p.daysLeft;
+                final warn = d != null && d <= 7 && p.status == ProjectStatus.active;
+                return deskText(p.endDate == null ? null : formatShortDate(p.endDate!), color: warn ? AppColors.urgent : AppColors.muted);
+              },
+              sortKey: (p) => p.endDate, csv: end),
+        ],
+        onOpen: (p) => context.go('/more/projects/${p.id}'),
+      );
+    }
 
     return Scaffold(
       appBar: sectionAppBar(

@@ -12,6 +12,9 @@ import '../../widgets/people_picker.dart';
 import '../../core/i18n.dart';
 import '../../core/auto_translate.dart';
 import 'task_detail_sheet.dart';
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
+import '../quick_add/quick_add_sheet.dart';
 
 /// ٣ · المهام
 class TasksScreen extends ConsumerStatefulWidget {
@@ -24,6 +27,7 @@ class TasksScreen extends ConsumerStatefulWidget {
 class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this);
   bool _doneByMe = false; // في «المنجزة»: مهامي أم ما أسندته
+  int _deskView = 0; // الكمبيوتر: 0 مهامي · 1 أسندتها · 2 منجزة لي · 3 منجزة أسندتها
 
   @override
   void dispose() {
@@ -62,6 +66,64 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
         );
 
     final doneAsync = ref.watch(doneTasksProvider(_doneByMe));
+
+    if (isDesktopWidth(context)) {
+      final AsyncValue<List<TaskItem>> src = switch (_deskView) {
+        0 => mineAsync,
+        1 => teamAsync,
+        _ => doneAsync,
+      };
+      final rows = _deskView < 2 ? (src.valueOrNull ?? const <TaskItem>[]).where((t) => !t.isDone).toList() : (src.valueOrNull ?? const <TaskItem>[]);
+      String due(TaskItem t) => t.dueAt == null ? '' : '${t.dueAt!.year}-${t.dueAt!.month.toString().padLeft(2, '0')}-${t.dueAt!.day.toString().padLeft(2, '0')}';
+      return DesktopTablePage<TaskItem>(
+        title: tr('المهام'),
+        subtitle: tr('أنجزت {0} من {1} اليوم', [doneToday, todayTasks.length]),
+        rows: rows,
+        loading: src.isLoading,
+        error: src.error,
+        onRetry: () => refreshAll(ref),
+        idOf: (t) => t.id,
+        searchText: (t) => '${t.title} ${t.clientName ?? ''} ${t.peopleLabel} ${t.requestNumber ?? ''}',
+        searchHint: tr('بحث في المهام…'),
+        exportName: 'zypro-tasks',
+        emptyText: _deskView < 2 ? tr('لا توجد مهام مفتوحة') : tr('لم تُنجز أي مهمة بعد'),
+        initialSort: 4,
+        chips: [
+          DeskChip(tr('مهامي {0}', [_openCount(mine)]), selected: _deskView == 0, onTap: () => setState(() => _deskView = 0)),
+          DeskChip(tr('أسندتها للفريق {0}', [_openCount(team)]), selected: _deskView == 1, onTap: () => setState(() => _deskView = 1)),
+          DeskChip(tr('المنجزة · مهامي'), selected: _deskView == 2, onTap: () => setState(() {
+                _deskView = 2;
+                _doneByMe = false;
+              })),
+          DeskChip(tr('المنجزة · أسندتها'), selected: _deskView == 3, onTap: () => setState(() {
+                _deskView = 3;
+                _doneByMe = true;
+              })),
+        ],
+        actions: [
+          IconButton(tooltip: tr('تحديث'), onPressed: () => refreshAll(ref), icon: const Icon(Icons.refresh)),
+          FilledButton.icon(
+            onPressed: () => showQuickAdd(context, initial: QuickAddType.task),
+            icon: const Icon(Icons.add),
+            label: Text(tr('مهمة جديدة')),
+          ),
+        ],
+        rowColor: (t) => t.isOverdue ? AppColors.urgentSoft.withValues(alpha: 0.5) : null,
+        columns: [
+          DeskCol(tr('تم'), flex: 5, cell: (t) => _DeskTaskCheck(t)),
+          DeskCol(tr('المهمة'), flex: 34, cell: (t) => AutoText(t.title, maxLines: 1, overflow: TextOverflow.ellipsis), sortKey: (t) => t.title, csv: (t) => t.title),
+          DeskCol(tr('العميل'), flex: 16, cell: (t) => deskText(t.clientName), sortKey: (t) => t.clientName ?? '', csv: (t) => t.clientName),
+          DeskCol(tr('الطلب'), flex: 8, cell: (t) => deskText(t.requestNumber == null ? null : '#${t.requestNumber}'), sortKey: (t) => t.requestNumber ?? 0, csv: (t) => t.requestNumber?.toString()),
+          DeskCol(tr('الموعد'), flex: 12,
+              cell: (t) => deskText(t.dueAt == null ? null : (t.isOverdue ? relativeDay(t.dueAt!) : formatShortDate(t.dueAt!)),
+                  color: t.isOverdue ? AppColors.urgent : AppColors.muted),
+              sortKey: (t) => t.dueAt, csv: due),
+          DeskCol(tr('الأولوية'), flex: 10, cell: (t) => t.priority == Priority.urgent ? Pill.urgent(tr('عاجل')) : deskText(t.priority.label, color: AppColors.muted), sortKey: (t) => t.priority.index, csv: (t) => t.priority.label),
+          DeskCol(tr('الأشخاص'), flex: 15, cell: (t) => deskText(t.peopleLabel), sortKey: (t) => t.peopleLabel, csv: (t) => t.peopleLabel),
+        ],
+        onOpen: (t) => showFormSheet(context, TaskDetailSheet(task: t)),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -388,4 +450,35 @@ class _Tag extends StatelessWidget {
       child: Text(text, style: TextStyle(fontSize: 11, color: AppColors.subtle)),
     );
   }
+}
+
+/// مربع الإنجاز في جدول الكمبيوتر
+class _DeskTaskCheck extends ConsumerWidget {
+  const _DeskTaskCheck(this.t);
+  final TaskItem t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TaskCheck(
+        done: t.isDone,
+        overdue: t.isOverdue,
+        onChanged: (v) async {
+          final repo = ref.read(repositoryProvider);
+          final messenger = ScaffoldMessenger.of(context);
+          final container = ProviderScope.containerOf(context, listen: false);
+          await repo.setTaskDone(t.id, v);
+          refreshAll(ref);
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(v ? tr('نُقلت إلى «المنجزة»') : tr('أُعيدت إلى «مهامي»')),
+              action: SnackBarAction(
+                label: tr('تراجع'),
+                onPressed: () async {
+                  await repo.setTaskDone(t.id, !v);
+                  refreshAllIn(container);
+                },
+              ),
+            ));
+        },
+      );
 }

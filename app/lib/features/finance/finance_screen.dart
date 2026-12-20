@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import '../../core/formatters.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
@@ -41,6 +43,94 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final linked = ref.watch(daftraStateProvider).valueOrNull?.enabled ?? false;
     final canAdd = ref.watch(profileProvider).valueOrNull?.can(Permissions.financeAdd) ?? false;
     final now = DateTime.now();
+    if (isDesktopWidth(context)) {
+      String dd(DateTime? x) => x == null ? '' : '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+      final chips = [
+        DeskChip(tr('الفواتير {0}', [invoices.valueOrNull?.length ?? '']), selected: !_quotes, onTap: () => setState(() => _quotes = false)),
+        DeskChip(tr('عروض الأسعار {0}', [quotes.valueOrNull?.length ?? '']), selected: _quotes, onTap: () => setState(() => _quotes = true)),
+      ];
+      final leading = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AsyncBody<FinanceSummary>(
+          value: summary,
+          onRetry: () => ref.invalidate(financeSummaryProvider),
+          builder: (s) => _SummaryCard(s),
+        ),
+        if (linked) ...[const SizedBox(height: 10), const DaftraSyncLine()],
+      ]);
+      final actions = <Widget>[
+        const AmountsToggle(),
+        if (!linked && canAdd && !_quotes)
+          FilledButton(onPressed: () => _recordPayment(context, ref, invoices.valueOrNull ?? const []), child: Text(tr('تسجيل دفعة'))),
+        if (!linked && canAdd)
+          OutlinedButton(
+            onPressed: () => showFormSheet(context, _NewDocSheet(quote: _quotes)),
+            child: Text(_quotes ? tr('عرض سعر جديد') : tr('فاتورة جديدة')),
+          ),
+      ];
+      return AmountsScope(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: amountsHidden,
+          builder: (context, _, __) => !_quotes
+              ? DesktopTablePage<Invoice>(
+                  key: const ValueKey('inv'),
+                  title: tr('المالية'),
+                  subtitle: DateFormat('MMMM y', L.code).format(now),
+                  leading: leading,
+                  chips: chips,
+                  actions: actions,
+                  rows: invoices.valueOrNull ?? const [],
+                  loading: invoices.isLoading,
+                  error: invoices.error,
+                  onRetry: () => ref.invalidate(invoicesProvider),
+                  idOf: (i) => i.id,
+                  searchText: (i) => '${i.number} ${i.clientName ?? ''}',
+                  searchHint: tr('بحث بالرقم أو العميل'),
+                  exportName: 'zypro-invoices',
+                  emptyText: tr('لا توجد فواتير بعد'),
+                  initialSort: 2,
+                  initialAsc: false,
+                  rowColor: (i) => i.isOverdue ? AppColors.urgentSoft.withValues(alpha: 0.5) : null,
+                  columns: [
+                    DeskCol(tr('الرقم'), flex: 12, cell: (i) => deskText(i.number, weight: FontWeight.w600), sortKey: (i) => i.number, csv: (i) => i.number),
+                    DeskCol(tr('العميل'), flex: 24, cell: (i) => deskText(i.clientName), sortKey: (i) => i.clientName ?? '', csv: (i) => i.clientName),
+                    DeskCol(tr('التاريخ'), flex: 12, cell: (i) => deskText(formatShortDate(i.issueDate), color: AppColors.muted), sortKey: (i) => i.issueDate, csv: (i) => dd(i.issueDate)),
+                    DeskCol(tr('الاستحقاق'), flex: 12, cell: (i) => deskText(formatShortDate(i.dueDate), color: i.isOverdue ? AppColors.urgent : AppColors.muted), sortKey: (i) => i.dueDate, csv: (i) => dd(i.dueDate)),
+                    DeskCol(tr('الإجمالي'), flex: 14, cell: (i) => deskText(_m(i.net)), sortKey: (i) => i.net, csv: (i) => _m(i.net)),
+                    DeskCol(tr('المتبقي'), flex: 14, cell: (i) => deskText(_m(i.remaining), color: i.remaining > 0 ? AppColors.urgent : AppColors.done), sortKey: (i) => i.remaining, csv: (i) => _m(i.remaining)),
+                    DeskCol(tr('الحالة'), flex: 14, cell: (i) => const _InvoiceList([])._pill(i), sortKey: (i) => i.status.index, csv: (i) => i.status.label),
+                  ],
+                  onOpen: (i) => showFormSheet(context, InvoiceSheet(invoiceId: i.id)),
+                )
+              : DesktopTablePage<Quote>(
+                  key: const ValueKey('quo'),
+                  title: tr('المالية'),
+                  subtitle: DateFormat('MMMM y', L.code).format(now),
+                  leading: leading,
+                  chips: chips,
+                  actions: actions,
+                  rows: quotes.valueOrNull ?? const [],
+                  loading: quotes.isLoading,
+                  error: quotes.error,
+                  onRetry: () => ref.invalidate(quotesProvider),
+                  idOf: (q) => q.id,
+                  searchText: (q) => '${q.number} ${q.clientName ?? ''}',
+                  searchHint: tr('بحث بالرقم أو العميل'),
+                  exportName: 'zypro-quotes',
+                  emptyText: tr('لا توجد عروض أسعار بعد'),
+                  initialSort: 2,
+                  initialAsc: false,
+                  columns: [
+                    DeskCol(tr('الرقم'), flex: 14, cell: (q) => deskText(q.number, weight: FontWeight.w600), sortKey: (q) => q.number, csv: (q) => q.number),
+                    DeskCol(tr('العميل'), flex: 30, cell: (q) => deskText(q.clientName), sortKey: (q) => q.clientName ?? '', csv: (q) => q.clientName),
+                    DeskCol(tr('تاريخ الإرسال'), flex: 14, cell: (q) => deskText(q.sentAt == null ? null : formatShortDate(q.sentAt!), color: AppColors.muted), sortKey: (q) => q.sentAt, csv: (q) => dd(q.sentAt)),
+                    DeskCol(tr('الإجمالي'), flex: 16, cell: (q) => deskText(_m(q.total)), sortKey: (q) => q.total, csv: (q) => _m(q.total)),
+                    DeskCol(tr('الحالة'), flex: 14, cell: (q) => const _QuoteList([])._quotePill(q.status), sortKey: (q) => q.status.index, csv: (q) => q.status.label),
+                  ],
+                  onOpen: (q) => showFormSheet(context, QuoteSheet(quote: q)),
+                ),
+        ),
+      );
+    }
 
     return AmountsScope(child: Scaffold(
       appBar: sectionAppBar(

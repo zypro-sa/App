@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import '../../core/i18n.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
@@ -116,6 +118,47 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   Widget build(BuildContext context) {
     final docs = ref.watch(documentsProvider);
     final can = ref.watch(profileProvider).valueOrNull?.can(Permissions.documentsAdd) ?? false;
+    if (isDesktopWidth(context)) {
+      final all = docs.valueOrNull ?? const <Doc>[];
+      final nDraft = all.where((d) => d.isDraft).length;
+      final rows = all.where((d) => d.isDraft != _issued && (_kind == null || d.kind == _kind)).toList();
+      String dd(DateTime x) => '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+      return DesktopTablePage<Doc>(
+        title: tr('المستندات'),
+        rows: rows,
+        loading: docs.isLoading,
+        error: docs.error,
+        onRetry: () => ref.invalidate(documentsProvider),
+        idOf: (d) => d.id ?? '',
+        searchText: (d) => '${d.ref ?? ''} ${d.title} ${d.clientName ?? ''} ${d.signerName ?? ''}',
+        searchHint: tr('بحث بالعنوان أو الرقم أو العميل'),
+        exportName: _issued ? 'zypro-issued-documents' : 'zypro-drafts',
+        emptyText: _issued ? tr('لا توجد مستندات صادرة') : tr('لا توجد مسودات'),
+        initialSort: 4,
+        initialAsc: false,
+        chips: [
+          DeskChip(tr('مسودة ({0})', [nDraft]), selected: !_issued, onTap: () => setState(() => _issued = false)),
+          DeskChip(tr('صادر ({0})', [all.length - nDraft]), selected: _issued, onTap: () => setState(() => _issued = true)),
+          DeskChip(tr('كل الأنواع'), selected: _kind == null, onTap: () => setState(() => _kind = null)),
+          for (final k in DocKind.values) DeskChip(k.label, selected: _kind == k, onTap: () => setState(() => _kind = k)),
+        ],
+        actions: [
+          if (can)
+            FilledButton.icon(onPressed: () => startNewDocument(context, ref), icon: const Icon(Icons.add), label: Text(tr('مستند جديد'))),
+        ],
+        columns: [
+          DeskCol(tr('الرقم'), flex: 14, cell: (d) => deskText(d.ref, weight: FontWeight.w600), sortKey: (d) => d.ref ?? '', csv: (d) => d.ref),
+          DeskCol(tr('العنوان'), flex: 30, cell: (d) => deskText(d.title), sortKey: (d) => d.title, csv: (d) => d.title),
+          DeskCol(tr('النوع'), flex: 10, cell: (d) => deskText(d.kind.label, color: AppColors.muted), sortKey: (d) => d.kind.index, csv: (d) => d.kind.label),
+          DeskCol(tr('العميل'), flex: 18, cell: (d) => deskText(d.clientName), sortKey: (d) => d.clientName ?? '', csv: (d) => d.clientName),
+          DeskCol(tr('التاريخ'), flex: 12, cell: (d) => deskText(docDateText(d.docDate, en: L.isEn), color: AppColors.muted), sortKey: (d) => d.docDate, csv: (d) => dd(d.docDate)),
+          DeskCol(_issued ? tr('بتوقيع') : tr('الحالة'), flex: 16,
+              cell: (d) => _issued ? deskText(d.signerName) : docStatusPill(d.status),
+              sortKey: (d) => _issued ? (d.signerName ?? '') : d.status.index, csv: (d) => _issued ? d.signerName : d.status.label),
+        ],
+        onOpen: (d) => context.go('/more/documents/${d.id}'),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('المستندات'))),
       floatingActionButton: can

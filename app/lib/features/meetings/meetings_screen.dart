@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -50,6 +52,49 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
     final meetings = ref.watch(meetingsProvider(_day));
     final count = meetings.valueOrNull?.length;
     final isToday = _day == dateOnly(DateTime.now());
+
+    if (isDesktopWidth(context)) {
+      final list = meetings.valueOrNull ?? const <Meeting>[];
+      final now = DateTime.now();
+      final next = list.where((m) => m.endAt.isAfter(now) && m.status == MeetingStatus.scheduled).firstOrNull;
+      String hm(DateTime d) => DateFormat('h:mm a', L.code).format(d);
+      return DesktopTablePage<Meeting>(
+        title: tr('الاجتماعات'),
+        subtitle: '${DateFormat('EEEE d MMMM y', L.code).format(_day)}'
+            '${count != null ? ' · $count ${isToday ? tr('اجتماعات اليوم') : tr('اجتماعات')}' : ''}',
+        rows: list,
+        loading: meetings.isLoading,
+        error: meetings.error,
+        onRetry: () => ref.invalidate(meetingsProvider(_day)),
+        idOf: (m) => m.id,
+        searchText: (m) => '${m.ref ?? ''} ${m.title} ${m.clientName ?? ''} ${m.location ?? ''}',
+        searchHint: tr('بحث في اجتماعات اليوم…'),
+        exportName: 'zypro-meetings-${_day.year}-${_day.month}-${_day.day}',
+        emptyText: tr('لا توجد اجتماعات في هذا اليوم'),
+        initialSort: 0,
+        chips: [
+          for (final d in _week)
+            DeskChip(DateFormat('EEE d', L.code).format(d), selected: d == _day, onTap: () => setState(() => _day = d)),
+        ],
+        actions: [
+          IconButton(tooltip: tr('الأسبوع السابق'), onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 7))), icon: const Icon(Icons.arrow_back)),
+          OutlinedButton(onPressed: () => setState(() => _day = dateOnly(DateTime.now())), child: Text(tr('اليوم'))),
+          IconButton(tooltip: tr('الأسبوع التالي'), onPressed: () => setState(() => _day = _day.add(const Duration(days: 7))), icon: const Icon(Icons.arrow_forward)),
+          IconButton(tooltip: tr('اختيار تاريخ'), onPressed: _pickMonthDay, icon: const Icon(Icons.calendar_month_outlined)),
+          OutlinedButton.icon(onPressed: () => context.push('/meetings/past'), icon: const Icon(Icons.history, size: 18), label: Text(tr('الاجتماعات السابقة'))),
+        ],
+        columns: [
+          DeskCol(tr('الوقت'), flex: 14, cell: (m) => deskText('${hm(m.startAt)} – ${hm(m.endAt)}', weight: FontWeight.w600), sortKey: (m) => m.startAt, csv: (m) => '${hm(m.startAt)} - ${hm(m.endAt)}'),
+          DeskCol(tr('الرقم'), flex: 12, cell: (m) => deskText(m.ref, color: AppColors.muted), sortKey: (m) => m.ref ?? '', csv: (m) => m.ref),
+          DeskCol(tr('الاجتماع'), flex: 30, cell: (m) => AutoText(m.title, maxLines: 1, overflow: TextOverflow.ellipsis), sortKey: (m) => m.title, csv: (m) => m.title),
+          DeskCol(tr('العميل'), flex: 18, cell: (m) => deskText(m.clientName), sortKey: (m) => m.clientName ?? '', csv: (m) => m.clientName),
+          DeskCol(tr('المكان / النوع'), flex: 16, cell: (m) => deskText(m.location?.trim().isNotEmpty == true ? m.location : m.type.label, color: AppColors.muted), csv: (m) => m.location ?? m.type.label),
+          DeskCol(tr('الحالة'), flex: 10, cell: (m) => m.id == next?.id ? Pill.info(tr('التالي')) : deskText(m.status.label, color: AppColors.muted), sortKey: (m) => m.status.index, csv: (m) => m.status.label),
+        ],
+        detail: (m) => _TimelineRow(meeting: m, highlighted: m.id == next?.id),
+        detailWidth: 380,
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
