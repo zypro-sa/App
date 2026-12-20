@@ -43,6 +43,7 @@ import '../features/meetings/meetings_screen.dart';
 import '../features/meetings/past_meetings_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/quick_add/quick_add_sheet.dart';
+import '../widgets/desktop_sidebar.dart';
 import '../features/requests/request_detail_screen.dart';
 import '../features/requests/requests_screen.dart';
 import '../features/tasks/tasks_screen.dart';
@@ -258,8 +259,15 @@ class AppShell extends StatelessWidget {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) maybeOfferBio(context);
     });
+    // الكمبيوتر: قائمة جانبية ثابتة بدل الأزرار السفلية
+    final desktop = isDesktopWidth(context);
     return Scaffold(
-      body: DaftraAutoSync(child: shell),
+      body: desktop
+          ? Row(children: [
+              DesktopSidebar(shell: shell, path: path),
+              Expanded(child: DaftraAutoSync(child: shell)),
+            ])
+          : DaftraAutoSync(child: shell),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       // زر + : «الإضافة السريعة» في الشاشة الرئيسية فقط، و«منشور جديد» في التسويق، و«ملاحظة جديدة» في الملاحظات
       floatingActionButton: switch (path) {
@@ -285,7 +293,7 @@ class AppShell extends StatelessWidget {
           }),
         _ => null,
       },
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: desktop ? null : NavigationBar(
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         destinations: [
