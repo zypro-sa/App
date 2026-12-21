@@ -2542,4 +2542,8 @@ const Map<String, String> enStrings = {
   'قبل الاجتماع بـ {0} دقيقة': '{0} minutes before the meeting',
   'حذف المستند الملغى': 'Delete cancelled document',
   'يُحذف المستند الملغى {0} من القائمة نهائيًا، ولا يُعاد استخدام رقمه.': 'The cancelled document {0} is removed from the list permanently; its number is not reused.',
+  'هل تريد تسجيل الخروج من التطبيق؟': 'Sign out of the app?',
+  'تم تأكيد هذا الرابط. افتح رابط التأكيد الآخر المرسل إلى البريد الثاني لإكمال تغيير البريد.': 'This link is confirmed. Open the other confirmation link sent to the second email to finish changing your email.',
+  'تم تغيير البريد الإلكتروني بنجاح. استخدم البريد الجديد عند تسجيل الدخول.': 'Your email was changed. Use the new email to sign in.',
+  'رابط تغيير البريد غير صالح أو منتهي. اطلب التغيير من جديد من صفحة حسابي.': 'The email change link is invalid or expired. Request the change again from My account.',
 };
