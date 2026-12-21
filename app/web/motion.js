@@ -5,6 +5,15 @@
 (function () {
   'use strict';
   var NAVY = '#34343F', GREEN = '#18C894', WARN = '#F2994A', INK = '#141821', SOFT = '#D6D8DE', MINT_TXT = '#7FE5C4';
+  var ACC_RGB = '24,200,148', ACC_LIGHT = '#3BE0AE', ACC_DARK = '#0E9C72';
+  // هوية الفيديو من لوحة التحكم: اللون الأساسي ومشتقاته
+  function setAccent(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return;
+    var n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function mix(t, k) { return '#' + [r, g, b].map(function (c) { return Math.round(c + (t - c) * k).toString(16).padStart(2, '0'); }).join(''); }
+    GREEN = '#' + m[1]; ACC_RGB = r + ',' + g + ',' + b; ACC_LIGHT = mix(255, 0.22); ACC_DARK = mix(0, 0.28); MINT_TXT = mix(255, 0.45);
+  }
   var FONT = '"IBM Plex Sans Arabic", system-ui, sans-serif';
 
   function loadFonts() {
@@ -80,7 +89,7 @@
     }
     function measure(text, size, weight, maxW) { setFont(size, weight); return wrap(ctx, text, maxW); }
     function circleIcon(cx, cy, d, code, t0, t, pulse, warn) {
-      var P = warn ? ['#FFC27A', '#F2994A', '#C96A1E', '242,153,74'] : ['#3BE0AE', GREEN, '#0E9C72', '24,200,148'];
+      var P = warn ? ['#FFC27A', '#F2994A', '#C96A1E', '242,153,74'] : [ACC_LIGHT, GREEN, ACC_DARK, ACC_RGB];
       var k = easeBack((t - t0) / 0.6), a = clamp((t - t0) / 0.3);
       if (a <= 0) return;
       var r = d / 2 * (0.6 + 0.4 * k);
@@ -115,13 +124,13 @@
       c.fillStyle = NAVY; c.fillRect(0, 0, W, glowCache.height);
       var gx = rtl ? W * 0.12 : W * 0.88, gy = MARGIN + H * 1.02;
       var g = c.createRadialGradient(gx, gy, 0, gx, gy, Math.max(W, H) * .65);
-      g.addColorStop(0, 'rgba(24,200,148,0.26)'); g.addColorStop(1, 'rgba(24,200,148,0)');
+      g.addColorStop(0, 'rgba(' + ACC_RGB + ',0.26)'); g.addColorStop(1, 'rgba(' + ACC_RGB + ',0)');
       c.fillStyle = g; c.fillRect(0, 0, W, glowCache.height);
       dotsCache = document.createElement('canvas'); dotsCache.width = Math.ceil(340 * s); dotsCache.height = Math.ceil(310 * s);
       var d = dotsCache.getContext('2d'), gap = 26 * s;
       for (var y = gap; y < 300 * s; y += gap) for (var x = gap; x < 320 * s; x += gap) {
         var fx = rtl ? 1 - x / (320 * s) : x / (320 * s), fade = (fx + (1 - y / (300 * s))) / 2;
-        d.fillStyle = 'rgba(24,200,148,' + (0.28 * fade).toFixed(3) + ')';
+        d.fillStyle = 'rgba(' + ACC_RGB + ',' + (0.28 * fade).toFixed(3) + ')';
         d.beginPath(); d.arc(x, y, 4 * s * (0.4 + fade * .6), 0, Math.PI * 2); d.fill();
       }
     }
@@ -148,7 +157,8 @@
       if (wm) { var h = 60 * s, w = wm.width * h / wm.height; ctx.drawImage(wm, rtl ? W - pad - w : pad, y - h / 2, w, h); }
       setFont(34, 600); ctx.fillStyle = '#D6D8DE'; ctx.direction = 'ltr'; ctx.textBaseline = 'middle';
       ctx.textAlign = rtl ? 'left' : 'right';
-      ctx.fillText('www.zypro.sa  ·  920002001', rtl ? pad : W - pad, y);
+      var B = cfg.brand || {};
+      if (B.contact !== false) ctx.fillText([B.url || 'www.zypro.sa', B.phone || '920002001'].filter(Boolean).join('  ·  '), rtl ? pad : W - pad, y);
       ctx.globalAlpha = 1;
     }
     // ترجمة متحركة كلمة بكلمة (تعمل والصوت مغلق): مقاطع قصيرة من ٢–٣ كلمات تظهر مع التعليق،
@@ -223,7 +233,7 @@
         if (sc.tag) {
           var ta = appear(t, 0.05);
           setFont(32, 600); var tw = ctx.measureText(sc.tag).width + 60 * s;
-          ctx.globalAlpha = ta * A; ctx.fillStyle = 'rgba(24,200,148,0.18)'; roundRect(rtl ? W - pad - tw : pad, y + (1 - ta) * 20 * s, tw, 58 * s, 29 * s); ctx.fill();
+          ctx.globalAlpha = ta * A; ctx.fillStyle = 'rgba(' + ACC_RGB + ',0.18)'; roundRect(rtl ? W - pad - tw : pad, y + (1 - ta) * 20 * s, tw, 58 * s, 29 * s); ctx.fill();
           ctx.fillStyle = MINT_TXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = rtl ? 'rtl' : 'ltr';
           ctx.fillText(sc.tag, (rtl ? W - pad - tw / 2 : pad + tw / 2), y + 29 * s + (1 - ta) * 20 * s);
           y += tagH;
@@ -282,10 +292,10 @@
         cards.forEach(function (c) { c.rows = c.items.map(function (it) { var l = wrap(ctx, it, innerW); return l.length > 2 ? [l[0], l.slice(1).join(' ')] : l; }); c.h = headH + cardPad * 2 + c.rows.reduce(function (a, r) { return a + r.length * rowH; }, 0); });
         var gapB = 36 * s, totB = cards[0].h + cards[1].h + gapB, yb = (H - totB) / 2 - 30 * s;
         cards.forEach(function (c) {
-          var ca = appear(t, c.at, 0.5), col = c.good ? GREEN : WARN, rgb = c.good ? '24,200,148' : '242,153,74';
+          var ca = appear(t, c.at, 0.5), col = c.good ? GREEN : WARN, rgb = c.good ? ACC_RGB : '242,153,74';
           ctx.globalAlpha = A * ca;
           var dy = (1 - ca) * 40 * s;
-          ctx.fillStyle = c.good ? 'rgba(24,200,148,0.12)' : 'rgba(255,255,255,0.05)'; roundRect(pad, yb + dy, maxW, c.h, 26 * s); ctx.fill();
+          ctx.fillStyle = c.good ? 'rgba(' + ACC_RGB + ',0.12)' : 'rgba(255,255,255,0.05)'; roundRect(pad, yb + dy, maxW, c.h, 26 * s); ctx.fill();
           ctx.strokeStyle = 'rgba(' + rgb + ',' + (c.good ? 0.7 : 0.35) + ')'; ctx.lineWidth = 3 * s; ctx.stroke();
           setFont(34, 700); var lw2 = ctx.measureText(c.label).width + 50 * s;
           ctx.fillStyle = col; roundRect(rtl ? W - pad - cardPad - lw2 : pad + cardPad, yb + dy + cardPad, lw2, 52 * s, 26 * s); ctx.fill();
@@ -315,14 +325,14 @@
         setFont(story ? 60 : 54, 700); var cw = ctx.measureText(sc.text).width + 120 * s, ch = (story ? 60 : 54) * s * 2.1;
         var cy3 = y3 + D + 80 * s + ch / 2;
         ctx.save(); ctx.translate(W / 2, cy3); ctx.scale(sc2, sc2); ctx.globalAlpha = A * ac;
-        ctx.fillStyle = 'rgba(24,200,148,0.10)'; roundRect(-cw / 2 - 26 * s, -ch / 2 - 26 * s, cw + 52 * s, ch + 52 * s, 60 * s); ctx.fill();
-        ctx.fillStyle = 'rgba(24,200,148,0.16)'; roundRect(-cw / 2 - 12 * s, -ch / 2 - 12 * s, cw + 24 * s, ch + 24 * s, 46 * s); ctx.fill();
+        ctx.fillStyle = 'rgba(' + ACC_RGB + ',0.10)'; roundRect(-cw / 2 - 26 * s, -ch / 2 - 26 * s, cw + 52 * s, ch + 52 * s, 60 * s); ctx.fill();
+        ctx.fillStyle = 'rgba(' + ACC_RGB + ',0.16)'; roundRect(-cw / 2 - 12 * s, -ch / 2 - 12 * s, cw + 24 * s, ch + 24 * s, 46 * s); ctx.fill();
         ctx.fillStyle = GREEN; roundRect(-cw / 2, -ch / 2, cw, ch, 36 * s); ctx.fill();
         ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = rtl ? 'rtl' : 'ltr';
         ctx.fillText(sc.text, 0, 2 * s); ctx.restore();
         var au = appear(t, 0.8);
         setFont(story ? 52 : 46, 600); ctx.globalAlpha = A * au; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.textBaseline = 'top';
-        ctx.fillText(sc.url || 'www.zypro.sa', W / 2, cy3 + ch / 2 + 50 * s + (1 - au) * 20 * s);
+        ctx.fillText(sc.url || (cfg.brand && cfg.brand.url) || 'www.zypro.sa', W / 2, cy3 + ch / 2 + 50 * s + (1 - au) * 20 * s);
       } else if (sc.k === 'logo') {
         var al = appear(t, 0.2, 0.8);
         if (wm) { var lw = W * (story ? .66 : .5), lh = wm.height * lw / wm.width; ctx.globalAlpha = A * al; ctx.drawImage(wm, (W - lw) / 2, H / 2 - lh / 2 - 40 * s + (1 - al) * 30 * s, lw, lh); }
@@ -444,6 +454,7 @@
      try {
       var cfg; try { cfg = JSON.parse(json); } catch (e) { resolve('error:bad_config'); return; }
       var L = cfg.labels || {};
+      setAccent(cfg.brand && cfg.brand.accent);
       if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { resolve('error:unsupported'); return; }
       var ov = overlay(L), box = ov.querySelector('#zyv-box'), msg = ov.querySelector('#zyv-msg'), btns = ov.querySelector('#zyv-btns');
       var cancelled = false, ac = null, outs = [];

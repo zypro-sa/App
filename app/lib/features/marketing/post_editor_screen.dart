@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+import '../../core/company_info.dart';
 import '../../core/i18n.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
@@ -315,6 +316,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     openDialog();
     try {
       final repo = ref.read(marketingRepoProvider);
+      await CompanyInfo.load();
       final sc = await repo.videoScript(p, template: template);
       // ثلاث بدايات بديلة: يختار المستخدم ما يوقف المشاهد في أول ثانية ونصف
       final hooks = [
@@ -342,10 +344,15 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
           {'k': 'list', 'text': sc['list_title'] ?? '', 'items': c.bullets.take(4).toList(), 'vo': sc['list_vo'] ?? '', 'min': 1.0 + c.bullets.take(4).length * 1.1},
       ];
       final cta = {
-        'k': 'cta', 'text': c.cta.trim().isNotEmpty ? c.cta.trim() : (en ? 'Request the service now' : 'اطلب الخدمة الآن'),
-        'url': 'www.zypro.sa', 'vo': sc['cta_vo'] ?? '', 'icon': Icons.verified_rounded.codePoint, 'min': 3.0,
+        // زر الدعوة وسطر الختام من هوية الفيديو الثابتة (لوحة التحكم)
+        'k': 'cta', 'text': en ? CompanyInfo.videoCtaEn : CompanyInfo.videoCtaAr,
+        'url': CompanyInfo.website, 'vo': sc['cta_vo'] ?? '', 'icon': Icons.verified_rounded.codePoint, 'min': 3.0,
       };
-      final logo = {'k': 'logo', 'sub': sc['outro'] ?? (en ? 'Business Services & Solutions' : 'لخدمات وحلول الأعمال'), 'vo': sc['outro_vo'] ?? '', 'min': 2.6};
+      final fixedOutro = en ? CompanyInfo.videoOutroVoEn : CompanyInfo.videoOutroVoAr;
+      final logo = {
+        'k': 'logo', 'sub': en ? CompanyInfo.videoTaglineEn : CompanyInfo.videoTaglineAr,
+        'vo': fixedOutro.isNotEmpty ? fixedOutro : (sc['outro_vo'] ?? ''), 'min': 2.6,
+      };
       final before = lines('before_items'), after = lines('after_items'), mistakes = lines('mistakes');
       final scenes = <Map<String, dynamic>>[
         hook,
@@ -386,6 +393,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
         'music': music,
         'sfx': sfx,
         'captions': subs,
+        'brand': {'accent': CompanyInfo.videoAccent, 'url': CompanyInfo.website, 'phone': CompanyInfo.phone, 'contact': CompanyInfo.videoShowContact},
         'audio': audio ?? const [],
         'scenes': scenes,
         'wordmark': 'assets/assets/brand/zypro_wordmark_light.png',

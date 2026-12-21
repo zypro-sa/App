@@ -105,6 +105,18 @@ class SettingsScreen extends ConsumerWidget {
                         )),
                 Divider(height: 1, color: AppColors.divider),
                 _row(context,
+                    title: tr('هوية الفيديو'),
+                    subtitle: tr('اللون وزر الدعوة وسطر الختام في فيديوهات التسويق'),
+                    onTap: () => showModalBottomSheet<bool>(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          useSafeArea: true,
+                          backgroundColor: AppColors.surface,
+                          builder: (_) => const VideoBrandSheet(),
+                        )),
+                Divider(height: 1, color: AppColors.divider),
+                _row(context,
                     title: tr('تذكير الاجتماعات'),
                     subtitle: tr('متى يصل تنبيه الاجتماع القريب · الآن: {0}', [meetingReminderLabel()]),
                     onTap: () async {

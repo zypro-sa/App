@@ -15,8 +15,19 @@ class CompanyInfo {
   static String email = 'info@zypro.sa';
   static int meetingReminderMinutes = 120;
 
+  // هوية الفيديو (لوحة التحكم ← هوية الفيديو)
+  static String videoAccent = '#18C894';
+  static String videoCtaAr = 'اطلب الخدمة الآن';
+  static String videoCtaEn = 'Request the service now';
+  static String videoTaglineAr = 'لخدمات وحلول الأعمال';
+  static String videoTaglineEn = 'Business Services & Solutions';
+  static String videoOutroVoAr = '';
+  static String videoOutroVoEn = '';
+  static bool videoShowContact = true;
+
   static const _cols =
-      'company_name_ar, company_name_en, cr_number, vat_number, city_ar, city_en, phone, website, email, meeting_reminder_minutes';
+      'company_name_ar, company_name_en, cr_number, vat_number, city_ar, city_en, phone, website, email, meeting_reminder_minutes, '
+      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact';
 
   /// المدينة وحدها (قبل الشرطة): «الجبيل» / «Jubail»
   static String get cityShortAr => cityAr.split('–').first.trim();
@@ -49,6 +60,14 @@ class CompanyInfo {
     website = _s(m['website'], website);
     email = _s(m['email'], email);
     meetingReminderMinutes = (m['meeting_reminder_minutes'] as num?)?.toInt() ?? meetingReminderMinutes;
+    videoAccent = _s(m['video_accent'], videoAccent);
+    videoCtaAr = _s(m['video_cta_ar'], videoCtaAr);
+    videoCtaEn = _s(m['video_cta_en'], videoCtaEn);
+    videoTaglineAr = _s(m['video_tagline_ar'], videoTaglineAr);
+    videoTaglineEn = _s(m['video_tagline_en'], videoTaglineEn);
+    videoOutroVoAr = (m['video_outro_vo_ar'] as String?)?.trim() ?? videoOutroVoAr;
+    videoOutroVoEn = (m['video_outro_vo_en'] as String?)?.trim() ?? videoOutroVoEn;
+    videoShowContact = m['video_show_contact'] as bool? ?? videoShowContact;
   }
 
   /// يحفظها المالك من لوحة التحكم
