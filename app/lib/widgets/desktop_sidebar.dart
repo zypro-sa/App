@@ -74,10 +74,11 @@ class DesktopSidebar extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-              child: Text('Zypro',
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.start,
-                  style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
+              // القائمة الجانبية داكنة دائمًا: نستخدم الشعار الفاتح
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Image.asset('assets/brand/zypro_wordmark_light.png', height: 34, semanticLabel: 'Zypro'),
+              ),
             ),
             Expanded(
               child: ListView(
