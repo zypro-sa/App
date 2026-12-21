@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/i18n.dart';
 import '../core/permissions.dart';
@@ -118,6 +119,11 @@ class DesktopSidebar extends ConsumerWidget {
                                 style: const TextStyle(color: Color(0xFFC9CBD3), fontSize: 12)),
                         ]),
                       ),
+                      IconButton(
+                        tooltip: tr('تسجيل الخروج'),
+                        icon: const Icon(Icons.logout, color: Color(0xFFC9CBD3), size: 20),
+                        onPressed: () => _confirmSignOut(context),
+                      ),
                     ]),
                   ),
                 ),
@@ -127,6 +133,21 @@ class DesktopSidebar extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _confirmSignOut(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('تسجيل الخروج')),
+      content: Text(tr('هل تريد تسجيل الخروج من التطبيق؟')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('تسجيل الخروج'))),
+      ],
+    ),
+  );
+  if (ok == true) await Supabase.instance.client.auth.signOut();
 }
 
 class _SideTile extends StatelessWidget {
