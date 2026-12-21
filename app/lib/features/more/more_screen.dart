@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../data/repository.dart';
 import '../../widgets/common.dart';
 import '../../core/i18n.dart';
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
 
 /// ٨ · المزيد
 class MoreScreen extends ConsumerWidget {
@@ -65,7 +66,10 @@ class MoreScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             // الجوال: ٣ مربعات في الصف. الشاشة العريضة: مربعات بحجم ثابت (حتى ٢٠٠ بكسل) يزيد عددها مع العرض
-            if (MediaQuery.of(context).size.width > 600)
+            // الكمبيوتر: الأقسام في القائمة الجانبية، فتبقى هنا الإعدادات والحساب فقط
+            if (isDesktopWidth(context))
+              const SizedBox.shrink()
+            else if (MediaQuery.of(context).size.width > 600)
               GridView.extent(
                 maxCrossAxisExtent: 200,
                 shrinkWrap: true,
