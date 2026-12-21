@@ -228,7 +228,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       showSnack(context, tr('إنشاء الفيديو متاح من التطبيق على المتصفح'));
       return;
     }
-    var voice = 'male', music = true, sfx = true, subs = true, story = p.format != PostFormat.square;
+    var voice = 'male', music = true, sfx = true, subs = true, story = p.format != PostFormat.square, template = 'service';
     final go = await showFormSheet<bool>(
       context,
       StatefulBuilder(
@@ -241,6 +241,19 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
           },
           children: [
             Text(p.lang == 'en' ? tr('التعليق: إنجليزي') : tr('التعليق: عربي (لهجة سعودية)'), style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 10),
+            Text(tr('قالب الفيديو'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final t in const ['service', 'problem', 'before_after', 'mistakes'])
+                ChoiceChip(
+                  label: Text(_templateLabel(t)),
+                  selected: template == t,
+                  onSelected: (_) => setSheet(() => template = t),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            Text(_templateHint(template), style: TextStyle(fontSize: 12, color: AppColors.muted)),
             const SizedBox(height: 10),
             SegmentedButton<String>(
               showSelectedIcon: false,
@@ -288,7 +301,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     openDialog();
     try {
       final repo = ref.read(marketingRepoProvider);
-      final sc = await repo.videoScript(p);
+      final sc = await repo.videoScript(p, template: template);
       // ثلاث بدايات بديلة: يختار المستخدم ما يوقف المشاهد في أول ثانية ونصف
       final hooks = [
         for (final k in ['hook_a', 'hook_b', 'hook_c'])
@@ -306,19 +319,46 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       }
       final c = p.content;
       final en = p.lang == 'en';
-      final scenes = <Map<String, dynamic>>[
-        {'k': 'hook', 'tag': c.tag, 'text': sc['hook'] ?? c.headline, 'vo': sc['hook_vo'] ?? '', 'icon': postIcon(c.icon.isEmpty ? null : c.icon).codePoint, 'min': 2.4},
-        {
-          'k': 'title', 'text': c.headline, 'sub': c.subline, 'vo': sc['title_vo'] ?? '',
-          'icon': (c.icons.isNotEmpty ? postIcon(c.icons.first) : Icons.workspace_premium_rounded).codePoint, 'min': 3.2,
-        },
+      List<String> lines(String k) => (sc[k] ?? '').split('\n').map((x) => x.trim()).where((x) => x.isNotEmpty).take(3).toList();
+      final mainIcon = (c.icons.isNotEmpty ? postIcon(c.icons.first) : Icons.workspace_premium_rounded).codePoint;
+      final hook = {'k': 'hook', 'tag': c.tag, 'text': sc['hook'] ?? c.headline, 'vo': sc['hook_vo'] ?? '', 'icon': postIcon(c.icon.isEmpty ? null : c.icon).codePoint, 'min': 2.4};
+      Map<String, dynamic> title(String vo) => {'k': 'title', 'text': c.headline, 'sub': c.subline, 'vo': vo, 'icon': mainIcon, 'min': 3.2};
+      final bullets = <Map<String, dynamic>>[
         if (c.bullets.isNotEmpty)
           {'k': 'list', 'text': sc['list_title'] ?? '', 'items': c.bullets.take(4).toList(), 'vo': sc['list_vo'] ?? '', 'min': 1.0 + c.bullets.take(4).length * 1.1},
-        {
-          'k': 'cta', 'text': c.cta.trim().isNotEmpty ? c.cta.trim() : (en ? 'Request the service now' : 'اطلب الخدمة الآن'),
-          'url': 'www.zypro.sa', 'vo': sc['cta_vo'] ?? '', 'icon': Icons.verified_rounded.codePoint, 'min': 3.0,
+      ];
+      final cta = {
+        'k': 'cta', 'text': c.cta.trim().isNotEmpty ? c.cta.trim() : (en ? 'Request the service now' : 'اطلب الخدمة الآن'),
+        'url': 'www.zypro.sa', 'vo': sc['cta_vo'] ?? '', 'icon': Icons.verified_rounded.codePoint, 'min': 3.0,
+      };
+      final logo = {'k': 'logo', 'sub': sc['outro'] ?? (en ? 'Business Services & Solutions' : 'لخدمات وحلول الأعمال'), 'vo': sc['outro_vo'] ?? '', 'min': 2.6};
+      final before = lines('before_items'), after = lines('after_items'), mistakes = lines('mistakes');
+      final scenes = <Map<String, dynamic>>[
+        hook,
+        ...switch (template) {
+          'problem' when (sc['problem_text'] ?? '').trim().isNotEmpty => [
+              {
+                'k': 'title', 'tone': 'warn', 'text': sc['problem_text']!.trim(), 'sub': sc['problem_sub'] ?? '', 'vo': sc['problem_vo'] ?? '',
+                'icon': Icons.priority_high_rounded.codePoint, 'min': 3.0,
+              },
+              title(sc['solution_vo'] ?? sc['title_vo'] ?? ''),
+              ...bullets,
+            ],
+          'before_after' when before.isNotEmpty && after.isNotEmpty => [
+              title(sc['title_vo'] ?? ''),
+              {
+                'k': 'ba', 'before': before, 'after': after, 'vo': sc['ba_vo'] ?? '', 'min': 4.5,
+                'labels': {'before': en ? 'Before' : 'قبل', 'after': en ? 'After Zypro' : 'بعد Zypro'},
+              },
+            ],
+          'mistakes' when mistakes.isNotEmpty => [
+              {'k': 'list', 'mark': 'x', 'text': sc['mistakes_title'] ?? '', 'items': mistakes, 'vo': sc['mistakes_vo'] ?? '', 'min': 1.0 + mistakes.length * 1.2},
+              title(sc['fix_vo'] ?? sc['title_vo'] ?? ''),
+            ],
+          _ => [title(sc['title_vo'] ?? ''), ...bullets],
         },
-        {'k': 'logo', 'sub': sc['outro'] ?? (en ? 'Business Services & Solutions' : 'لخدمات وحلول الأعمال'), 'vo': sc['outro_vo'] ?? '', 'min': 2.6},
+        cta,
+        logo,
       ];
       status.value = tr('يجهّز التعليق الصوتي…');
       final audio = await repo.voiceover(lang: p.lang, voice: voice, texts: [for (final x in scenes) '${x['vo']}']);
@@ -406,6 +446,20 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     );
     return ok == true ? hooks[sel] : null;
   }
+
+  String _templateLabel(String t) => switch (t) {
+        'problem' => tr('مشكلة ← حل'),
+        'before_after' => tr('قبل وبعد'),
+        'mistakes' => tr('٣ أخطاء شائعة'),
+        _ => tr('عرض خدمة'),
+      };
+
+  String _templateHint(String t) => switch (t) {
+        'problem' => tr('يبدأ بمشكلة يعرفها العميل، ثم يعرض الخدمة كحل.'),
+        'before_after' => tr('مقارنة بين حال المنشأة قبل الخدمة وبعدها.'),
+        'mistakes' => tr('ثلاثة أخطاء شائعة، ثم كيف تتجنبها مع Zypro. مناسب للمحتوى التثقيفي.'),
+        _ => tr('الخدمة ونقاطها ثم الدعوة لطلبها.'),
+      };
 
   String _hookStyleLabel(String s) => switch (s) {
         'question' => tr('سؤال مباشر'),
