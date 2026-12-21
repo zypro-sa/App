@@ -2546,4 +2546,12 @@ const Map<String, String> enStrings = {
   'تم تأكيد هذا الرابط. افتح رابط التأكيد الآخر المرسل إلى البريد الثاني لإكمال تغيير البريد.': 'This link is confirmed. Open the other confirmation link sent to the second email to finish changing your email.',
   'تم تغيير البريد الإلكتروني بنجاح. استخدم البريد الجديد عند تسجيل الدخول.': 'Your email was changed. Use the new email to sign in.',
   'رابط تغيير البريد غير صالح أو منتهي. اطلب التغيير من جديد من صفحة حسابي.': 'The email change link is invalid or expired. Request the change again from My account.',
+  'اختر بداية الفيديو': 'Choose the video opening',
+  'أول ثانية ونصف تحدد هل يكمل المشاهد أو يتجاوز. اختر البداية الأقوى:': 'The first second and a half decides whether viewers keep watching. Pick the strongest opening:',
+  'سؤال مباشر': 'Direct question',
+  'رقم أو حقيقة': 'Number or fact',
+  'مشكلة العميل': 'Customer pain point',
+  'بداية': 'Opening',
+  'ترجمة متحركة كلمة بكلمة': 'Animated word-by-word captions',
+  'أغلب المشاهدين يتصفحون والصوت مغلق': 'Most viewers scroll with the sound off',
 };
