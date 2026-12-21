@@ -38,18 +38,35 @@ Future<void> main() async {
   runApp(const ProviderScope(child: PersonalAssistantApp()));
 }
 
-/// رابط استعادة كلمة المرور بصيغة token_hash (?token_hash=…&type=recovery):
-/// يعمل حتى لو فُتح الرابط في متصفح غير الذي طُلب منه (مثل تطبيق الجوال المثبّت ثم Safari)،
+/// رسالة تظهر أعلى الشاشة بعد فتح رابط من الإيميل (تأكيد تغيير البريد)
+final authLinkNotice = ValueNotifier<String?>(null);
+
+/// روابط الإيميل بصيغة token_hash (?token_hash=…&type=recovery أو type=email_change):
+/// تعمل حتى لو فُتح الرابط في متصفح غير الذي طُلب منه (مثل تطبيق الجوال المثبّت ثم Safari)،
 /// بخلاف رابط ?code= الذي يحتاج نفس المتصفح.
 Future<void> _handleRecoveryLink() async {
   final q = Uri.base.queryParameters;
   final hash = q['token_hash'];
-  if (hash == null || hash.isEmpty || q['type'] != 'recovery') return;
-  try {
-    await Supabase.instance.client.auth.verifyOTP(tokenHash: hash, type: OtpType.recovery);
-    passwordRecovery.value = true;
-  } catch (_) {
-    // رابط مستخدم أو منتهي: تظهر صفحة الدخول ويمكن طلب رابط جديد
+  final type = q['type'];
+  if (hash == null || hash.isEmpty) return;
+  final auth = Supabase.instance.client.auth;
+  if (type == 'recovery') {
+    try {
+      await auth.verifyOTP(tokenHash: hash, type: OtpType.recovery);
+      passwordRecovery.value = true;
+    } catch (_) {
+      // رابط مستخدم أو منتهي: تظهر صفحة الدخول ويمكن طلب رابط جديد
+    }
+  } else if (type == 'email_change') {
+    try {
+      final res = await auth.verifyOTP(tokenHash: hash, type: OtpType.emailChange);
+      // تغيير البريد الآمن يحتاج رابطين (القديم والجديد): الأول لا يُرجع جلسة
+      authLinkNotice.value = res.session == null
+          ? tr('تم تأكيد هذا الرابط. افتح رابط التأكيد الآخر المرسل إلى البريد الثاني لإكمال تغيير البريد.')
+          : tr('تم تغيير البريد الإلكتروني بنجاح. استخدم البريد الجديد عند تسجيل الدخول.');
+    } catch (_) {
+      authLinkNotice.value = tr('رابط تغيير البريد غير صالح أو منتهي. اطلب التغيير من جديد من صفحة حسابي.');
+    }
   }
 }
 
@@ -169,6 +186,31 @@ class _PersonalAssistantAppState extends ConsumerState<PersonalAssistantApp> wit
           children: [
             if (child != null) AbsorbPointer(absorbing: locked, child: ExcludeSemantics(excluding: locked, child: child)),
             if (locked) const Positioned.fill(child: LockScreen()),
+            ValueListenableBuilder<String?>(
+              valueListenable: authLinkNotice,
+              builder: (context, msg, _) => msg == null
+                  ? const SizedBox.shrink()
+                  : Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: SafeArea(
+                        child: Material(
+                          color: AppColors.accent,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 10),
+                            child: Row(children: [
+                              Expanded(child: Text(msg, style: const TextStyle(color: AppColors.onAccent, fontWeight: FontWeight.w600))),
+                              IconButton(
+                                icon: const Icon(Icons.close, color: AppColors.onAccent),
+                                onPressed: () => authLinkNotice.value = null,
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
           ],
         ),
       ),
