@@ -231,6 +231,10 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     }
     var voice = 'male', music = true, sfx = true, subs = true, template = 'service';
     final sizes = <String>{p.format.db};
+    await CompanyInfo.load();
+    if (!mounted) return;
+    final isEn = p.lang == 'en';
+    var dialect = CompanyInfo.videoDialect;
     final go = await showFormSheet<bool>(
       context,
       StatefulBuilder(
@@ -257,7 +261,23 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
             const SizedBox(height: 4),
             Text(_templateHint(template), style: TextStyle(fontSize: 12, color: AppColors.muted)),
             const SizedBox(height: 10),
-            SegmentedButton<String>(
+            if (!isEn) ...[
+              Text(tr('لهجة التعليق الصوتي'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 'saudi', label: Text(tr('سعودية · صوت فهد'))),
+                  ButtonSegment(value: 'msa', label: Text(tr('فصحى'))),
+                ],
+                selected: {dialect},
+                onSelectionChanged: (v) => setSheet(() => dialect = v.first),
+              ),
+              const SizedBox(height: 10),
+            ],
+            // صوت فهد رجالي؛ اختيار رجل/امرأة للفصحى والإنجليزي
+            if (isEn || dialect == 'msa')
+              SegmentedButton<String>(
               showSelectedIcon: false,
               segments: [ButtonSegment(value: 'male', label: Text(tr('صوت رجل'))), ButtonSegment(value: 'female', label: Text(tr('صوت امرأة')))],
               selected: {voice},
@@ -317,7 +337,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     try {
       final repo = ref.read(marketingRepoProvider);
       await CompanyInfo.load();
-      final sc = await repo.videoScript(p, template: template);
+      final sc = await repo.videoScript(p, template: template, dialect: isEn ? 'msa' : dialect);
       // ثلاث بدايات بديلة: يختار المستخدم ما يوقف المشاهد في أول ثانية ونصف
       final hooks = [
         for (final k in ['hook_a', 'hook_b', 'hook_c'])
@@ -382,7 +402,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
         logo,
       ];
       status.value = tr('يجهّز التعليق الصوتي…');
-      final audio = await repo.voiceover(lang: p.lang, voice: voice, texts: [for (final x in scenes) '${x['vo']}']);
+      final audio = await repo.voiceover(lang: p.lang, voice: voice, dialect: isEn ? 'msa' : dialect, texts: [for (final x in scenes) '${x['vo']}']);
       closeDialog();
       if (!mounted) return;
       if (audio == null) showSnack(context, tr('التعليق الصوتي غير مفعّل بعد؛ سيُنتج الفيديو بنص على الشاشة'));

@@ -24,10 +24,11 @@ class CompanyInfo {
   static String videoOutroVoAr = '';
   static String videoOutroVoEn = '';
   static bool videoShowContact = true;
+  static String videoDialect = 'msa'; // msa | saudi
 
   static const _cols =
       'company_name_ar, company_name_en, cr_number, vat_number, city_ar, city_en, phone, website, email, meeting_reminder_minutes, '
-      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact';
+      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact, video_dialect';
 
   /// المدينة وحدها (قبل الشرطة): «الجبيل» / «Jubail»
   static String get cityShortAr => cityAr.split('–').first.trim();
@@ -68,6 +69,7 @@ class CompanyInfo {
     videoOutroVoAr = (m['video_outro_vo_ar'] as String?)?.trim() ?? videoOutroVoAr;
     videoOutroVoEn = (m['video_outro_vo_en'] as String?)?.trim() ?? videoOutroVoEn;
     videoShowContact = m['video_show_contact'] as bool? ?? videoShowContact;
+    videoDialect = m['video_dialect'] == 'saudi' ? 'saudi' : 'msa';
   }
 
   /// يحفظها المالك من لوحة التحكم
