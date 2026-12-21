@@ -2554,4 +2554,13 @@ const Map<String, String> enStrings = {
   'بداية': 'Opening',
   'ترجمة متحركة كلمة بكلمة': 'Animated word-by-word captions',
   'أغلب المشاهدين يتصفحون والصوت مغلق': 'Most viewers scroll with the sound off',
+  'قالب الفيديو': 'Video template',
+  'مشكلة ← حل': 'Problem → solution',
+  'قبل وبعد': 'Before & after',
+  '٣ أخطاء شائعة': '3 common mistakes',
+  'عرض خدمة': 'Service showcase',
+  'يبدأ بمشكلة يعرفها العميل، ثم يعرض الخدمة كحل.': 'Opens with a problem the client knows, then presents the service as the fix.',
+  'مقارنة بين حال المنشأة قبل الخدمة وبعدها.': 'Compares the business before and after the service.',
+  'ثلاثة أخطاء شائعة، ثم كيف تتجنبها مع Zypro. مناسب للمحتوى التثقيفي.': 'Three common mistakes, then how to avoid them with Zypro. Good for educational content.',
+  'الخدمة ونقاطها ثم الدعوة لطلبها.': 'The service and its points, then the call to request it.',
 };

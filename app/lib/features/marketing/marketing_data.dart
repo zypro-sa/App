@@ -244,10 +244,11 @@ class MarketingRepository {
   }
 
   /// سيناريو الفيديو من محتوى المنشور (marketing-ai بوضع video)
-  Future<Map<String, String>> videoScript(MarketingPost p) async {
+  Future<Map<String, String>> videoScript(MarketingPost p, {String template = 'service'}) async {
     try {
       final res = await _db.functions.invoke('marketing-ai', body: {
         'mode': 'video',
+        'template': template,
         'topic': p.content.headline.isNotEmpty ? p.content.headline : p.title,
         'kind': p.kind.db,
         'lang': p.lang,

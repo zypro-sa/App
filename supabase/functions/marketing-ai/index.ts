@@ -4,7 +4,7 @@
 // الأسرار: ANTHROPIC_API_KEY (مطلوب) · MARKETING_MODEL (اختياري، الافتراضي claude-sonnet-5-5)
 //          CHAT_CATALOG_URL (اختياري، نفس دليل الخدمات الذي يستخدمه مساعد المتجر)
 //
-// الطلب: { mode?: post|video, topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
+// الطلب: { mode?: post|video, template?: service|problem|before_after|mistakes, topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
 //   service_ids: يُقرأ اسم الخدمة ووصفها من دفترة مباشرة (DAFTRA_API_KEY, DAFTRA_SUBDOMAIN)
 // الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[], icon, icons[] }
 
@@ -126,6 +126,18 @@ const videoTool = {
       cta_vo: { type: "string", description: "الدعوة بصوت المعلّق، تتضمن «اطلب الخدمة الآن» والموقع" },
       outro: { type: "string", description: "سطر قصير تحت الشعار، مثل: لخدمات وحلول الأعمال" },
       outro_vo: { type: "string", description: "جملة الختام بصوت المعلّق" },
+      // حقول القوالب: تُملأ حسب القالب المطلوب فقط
+      problem_text: { type: "string", description: "قالب مشكلة ← حل: المشكلة على الشاشة (حتى ٧ كلمات)" },
+      problem_sub: { type: "string", description: "قالب مشكلة ← حل: سطر يوضح أثر المشكلة (حتى ١٢ كلمة)" },
+      problem_vo: { type: "string", description: "قالب مشكلة ← حل: المعلّق يصف المشكلة" },
+      solution_vo: { type: "string", description: "قالب مشكلة ← حل: المعلّق يقدم الحل مع Zypro" },
+      before_items: { type: "array", items: { type: "string" }, maxItems: 3, description: "قالب قبل وبعد: ٣ نقاط قصيرة (٢–٤ كلمات) عن الوضع قبل الخدمة" },
+      after_items: { type: "array", items: { type: "string" }, maxItems: 3, description: "قالب قبل وبعد: ٣ نقاط مقابلة بالترتيب عن الوضع بعد الخدمة" },
+      ba_vo: { type: "string", description: "قالب قبل وبعد: المعلّق يقارن بين الحالين في جملة أو جملتين" },
+      mistakes_title: { type: "string", description: "قالب ٣ أخطاء: عنوان المشهد، مثل: ٣ أخطاء تؤخر رخصتك" },
+      mistakes: { type: "array", items: { type: "string" }, maxItems: 3, description: "قالب ٣ أخطاء: ثلاثة أخطاء شائعة حقيقية (٢–٥ كلمات لكل خطأ)" },
+      mistakes_vo: { type: "string", description: "قالب ٣ أخطاء: المعلّق يذكر الأخطاء بالترتيب" },
+      fix_vo: { type: "string", description: "قالب ٣ أخطاء: المعلّق يقول كيف تتجنبها مع Zypro" },
     },
     required: ["hook", "hook_vo", "hooks", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"],
   },
@@ -184,8 +196,16 @@ Deno.serve(async (req) => {
     (current ? (mode === "video" ? `\n\nمحتوى المنشور (ابنِ عليه السيناريو):\n${current}` : `\n\nالنسخة الحالية (حسّنها مع الحفاظ على الفكرة):\n${current}`) : "");
 
   const isVideo = mode === "video";
+  const TEMPLATES: Record<string, string> = {
+    service: "قالب «عرض خدمة»: افتتاحية ← عنوان الخدمة ← النقاط ← الدعوة ← الختام. لا تملأ حقول القوالب الأخرى.",
+    problem: "قالب «مشكلة ← حل»: افتتاحية ← مشهد المشكلة (problem_text, problem_sub, problem_vo) ← الحل مع Zypro بعنوان المنشور (solution_vo) ← النقاط (list_title, list_vo) ← الدعوة ← الختام. المشكلة واقعية ومحددة يعرفها صاحب المنشأة.",
+    before_after: "قالب «قبل وبعد»: افتتاحية ← عنوان الخدمة (title_vo) ← مقارنة قبل/بعد (before_items, after_items, ba_vo) ← الدعوة ← الختام. كل نقطة «بعد» تقابل نقطة «قبل» بنفس الترتيب، بلا وعود غير واقعية.",
+    mistakes: "قالب «٣ أخطاء شائعة»: افتتاحية ← الأخطاء الثلاثة (mistakes_title, mistakes, mistakes_vo) ← كيف تتجنبها مع Zypro بعنوان المنشور (fix_vo) ← الدعوة ← الختام. أخطاء حقيقية شائعة لا تخترع فيها أنظمة أو غرامات.",
+  };
+  const template = TEMPLATES[body.template] ? body.template : "service";
   const vSys = isVideo ? [{ type: "text", text: `اكتب سيناريو تعليق صوتي لمقطع دعائي قصير (١٥–٢٥ ثانية) بهوية Zypro، من محتوى المنشور المرفق.
 ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية واثقة وودودة." : "اكتب بالعربية الفصحى المبسطة بأسلوب المذيع الإعلاني الخليجي: كلمات مألوفة ودافئة، بلا كلمات عامية (لأن القارئ الآلي ينطق العامية بشكل غير طبيعي)، وبلا تراكيب معقدة. جمل قصيرة من ٤ إلى ٩ كلمات، وضع فاصلة حيث يتوقف المذيع للتنفس. اكتب الأرقام والاختصارات كلمات كما تُنطق، وضع التشكيل فقط على الكلمات التي قد يخطئ القارئ الآلي في نطقها."}
+${TEMPLATES[template]}
 جمل قصيرة سهلة النطق، كل مشهد جملة أو جملتان. انطق الموقع في الختام هكذا: ${lang === "en" ? "zypro dot S A" : "زايبرو دوت إس إيه"}.
 أعد النتيجة باستدعاء الأداة video فقط.` }] : [];
   const call = (model: string) => fetch("https://api.anthropic.com/v1/messages", {
@@ -226,8 +246,14 @@ ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية و�
   if (!use) return json({ error: "ai_empty" }, 502);
   const i = use.input ?? {};
   if (isVideo) {
-    const keys = ["hook", "hook_vo", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"];
+    const keys = ["hook", "hook_vo", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo",
+      "problem_text", "problem_sub", "problem_vo", "solution_vo", "ba_vo", "mistakes_title", "mistakes_vo", "fix_vo"];
     const res: Record<string, string> = Object.fromEntries(keys.map((k) => [k, str(i[k], 400)]));
+    // القوائم تُعاد نصًا مفصولًا بسطر جديد
+    for (const k of ["before_items", "after_items", "mistakes"]) {
+      res[k] = (Array.isArray(i[k]) ? i[k] : []).map((x: unknown) => str(x, 60).replace(/\n/g, " ")).filter(Boolean).slice(0, 3).join("\n");
+    }
+    res.template = template;
     // البدايات البديلة كمفاتيح مسطّحة: hook_a / hook_a_vo / hook_a_style ...
     (Array.isArray(i.hooks) ? i.hooks : []).slice(0, 3).forEach((h: { style?: unknown; text?: unknown; vo?: unknown }, n: number) => {
       const k = "hook_" + "abc"[n];
