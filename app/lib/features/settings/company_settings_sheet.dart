@@ -168,3 +168,149 @@ String meetingReminderLabel() => switch (CompanyInfo.meetingReminderMinutes) {
       1440 => tr('قبل يوم'),
       final m => tr('قبل {0} دقيقة', [m]),
     };
+
+/// لوحة التحكم ← هوية الفيديو: ثابتة في كل فيديو موشن (اللون، زر الدعوة، سطر الختام وعبارته، التواصل في التذييل)
+class VideoBrandSheet extends StatefulWidget {
+  const VideoBrandSheet({super.key});
+
+  @override
+  State<VideoBrandSheet> createState() => _VideoBrandSheetState();
+}
+
+class _VideoBrandSheetState extends State<VideoBrandSheet> {
+  static const _palette = ['#18C894', '#0EA5E9', '#2563EB', '#7C3AED', '#E11D48', '#F59E0B'];
+  final _c = <String, TextEditingController>{};
+  String _accent = '#18C894';
+  bool _contact = true, _busy = false, _loading = true;
+
+  static List<(String, String, TextDirection?, String?)> get _fields => [
+        ('video_cta_ar', tr('زر الدعوة بالعربي'), null, null),
+        ('video_cta_en', tr('زر الدعوة بالإنجليزي'), TextDirection.ltr, null),
+        ('video_tagline_ar', tr('سطر الختام تحت الشعار بالعربي'), null, null),
+        ('video_tagline_en', tr('سطر الختام تحت الشعار بالإنجليزي'), TextDirection.ltr, null),
+        ('video_outro_vo_ar', tr('عبارة الختام بصوت المعلّق بالعربي'), null, tr('اتركها فارغة ليكتبها الذكاء الاصطناعي لكل فيديو')),
+        ('video_outro_vo_en', tr('عبارة الختام بصوت المعلّق بالإنجليزي'), TextDirection.ltr, tr('اتركها فارغة ليكتبها الذكاء الاصطناعي لكل فيديو')),
+      ];
+
+  String _current(String k) => switch (k) {
+        'video_cta_ar' => CompanyInfo.videoCtaAr,
+        'video_cta_en' => CompanyInfo.videoCtaEn,
+        'video_tagline_ar' => CompanyInfo.videoTaglineAr,
+        'video_tagline_en' => CompanyInfo.videoTaglineEn,
+        'video_outro_vo_ar' => CompanyInfo.videoOutroVoAr,
+        'video_outro_vo_en' => CompanyInfo.videoOutroVoEn,
+        _ => '',
+      };
+
+  static Color _color(String hex) => Color(int.parse('FF${hex.substring(1)}', radix: 16));
+
+  @override
+  void initState() {
+    super.initState();
+    CompanyInfo.load(force: true).whenComplete(() {
+      if (!mounted) return;
+      setState(() {
+        for (final f in _fields) {
+          _c[f.$1] = TextEditingController(text: _current(f.$1));
+        }
+        _accent = CompanyInfo.videoAccent.toUpperCase();
+        _contact = CompanyInfo.videoShowContact;
+        _loading = false;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final values = <String, dynamic>{for (final e in _c.entries) e.key: e.value.text.trim()};
+    for (final k in ['video_cta_ar', 'video_cta_en', 'video_tagline_ar', 'video_tagline_en']) {
+      if ((values[k] as String).isEmpty) {
+        showSnack(context, tr('زر الدعوة وسطر الختام مطلوبان باللغتين'));
+        return;
+      }
+    }
+    values['video_accent'] = _accent;
+    values['video_show_contact'] = _contact;
+    setState(() => _busy = true);
+    try {
+      await CompanyInfo.save(values);
+      if (!mounted) return;
+      final m = ScaffoldMessenger.of(context);
+      Navigator.pop(context, true);
+      m.showSnackBar(SnackBar(content: Text(tr('حُفظت هوية الفيديو'))));
+    } catch (e) {
+      if (mounted) showSnack(context, tr('تعذّر الحفظ: {0}', [e]));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
+      child: _loading
+          ? const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()))
+          : SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(tr('هوية الفيديو'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(tr('تُطبَّق تلقائيًا على كل فيديو موشن، فلا تحتاج إعدادها كل مرة.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const SizedBox(height: 14),
+                Text(tr('اللون الأساسي'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  for (final hex in _palette)
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => setState(() => _accent = hex),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _color(hex),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _accent == hex ? AppColors.ink : Colors.transparent, width: 3),
+                        ),
+                        child: _accent == hex ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 4),
+                Text(tr('الأخضر هو لون هوية Zypro.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const SizedBox(height: 14),
+                for (final f in _fields) ...[
+                  TextField(
+                    controller: _c[f.$1],
+                    textDirection: f.$3,
+                    maxLines: f.$1.contains('outro_vo') ? 2 : 1,
+                    decoration: InputDecoration(labelText: f.$2, helperText: f.$4),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _contact,
+                  onChanged: (v) => setState(() => _contact = v),
+                  title: Text(tr('إظهار الموقع والهاتف أسفل الفيديو')),
+                  subtitle: Text('${CompanyInfo.website}  ·  ${CompanyInfo.phone}', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                ),
+                const SizedBox(height: 6),
+                FilledButton(
+                  onPressed: _busy ? null : _save,
+                  child: _busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(tr('حفظ')),
+                ),
+              ]),
+            ),
+    );
+  }
+}
