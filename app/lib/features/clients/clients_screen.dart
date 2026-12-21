@@ -60,11 +60,9 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                     Expanded(child: deskText(c.name, weight: FontWeight.w600)),
                   ]),
               sortKey: (c) => c.name, csv: (c) => c.name),
-          DeskCol(tr('القطاع'), flex: 16, cell: (c) => deskText(c.sector), sortKey: (c) => c.sector ?? '', csv: (c) => c.sector),
           DeskCol(tr('المدينة'), flex: 14, cell: (c) => deskText(c.city), sortKey: (c) => c.city ?? '', csv: (c) => c.city),
           DeskCol(tr('السجل التجاري'), flex: 16, cell: (c) => deskText(c.crNumber), sortKey: (c) => c.crNumber ?? '', csv: (c) => c.crNumber),
           DeskCol(tr('الرقم الضريبي'), flex: 18, cell: (c) => deskText(c.vatNumber), sortKey: (c) => c.vatNumber ?? '', csv: (c) => c.vatNumber),
-          DeskCol(tr('المصدر'), flex: 10, cell: (c) => deskText(c.fromDaftra ? tr('دفترة') : tr('التطبيق'), color: AppColors.muted), sortKey: (c) => c.fromDaftra ? 1 : 0, csv: (c) => c.fromDaftra ? 'Daftra' : 'App'),
         ],
         onOpen: (c) => context.go('/more/clients/${c.id}'),
       );
@@ -105,7 +103,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                         leading: Avatar(filtered[i].initial, size: 40, radius: 12),
                         title: Text(filtered[i].name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text(
-                          [filtered[i].sector, filtered[i].city].whereType<String>().join(' · '),
+                          filtered[i].city ?? '',
                           style: TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                         trailing: Icon(AppIcons.forward, color: AppColors.faint),

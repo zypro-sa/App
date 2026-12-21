@@ -339,7 +339,8 @@ class _Box extends StatelessWidget {
             ),
             SizedBox(height: 14 * s),
           ],
-          Expanded(child: child),
+          // المحتوى الأطول من الصندوق يُقصّ داخله بدل أن يتجاوزه فوق الصناديق المجاورة
+          Expanded(child: ClipRect(child: child)),
         ],
       ),
     );

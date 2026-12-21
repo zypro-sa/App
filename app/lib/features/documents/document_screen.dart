@@ -151,7 +151,12 @@ class _BodyState extends ConsumerState<_Body> {
 
   Future<void> _delete() async {
     final ok = await confirmAction(context,
-        title: tr('حذف المسودة'), message: tr('تُحذف هذه المسودة نهائيًا.'), confirmLabel: tr('حذف'), destructive: true);
+        title: d.isDraft ? tr('حذف المسودة') : tr('حذف المستند الملغى'),
+        message: d.isDraft
+            ? tr('تُحذف هذه المسودة نهائيًا.')
+            : tr('يُحذف المستند الملغى {0} من القائمة نهائيًا، ولا يُعاد استخدام رقمه.', [d.ref ?? '']),
+        confirmLabel: tr('حذف'),
+        destructive: true);
     if (!ok || !mounted) return;
     if (await runAction(context, () => ref.read(documentRepositoryProvider).deleteDraft(d.id!))) {
       _refresh();
@@ -305,11 +310,12 @@ class _BodyState extends ConsumerState<_Body> {
               icon: Icon(Icons.block, color: AppColors.danger),
               label: Text(tr('إلغاء المستند'), style: TextStyle(color: AppColors.danger)),
             ),
-          if (d.isDraft && (can(Permissions.documentsDelete) || mine))
+          if ((d.isDraft && (can(Permissions.documentsDelete) || mine)) ||
+              (d.status == DocStatus.cancelled && (can(Permissions.documentsDelete) || isOwner)))
             TextButton.icon(
               onPressed: _delete,
               icon: Icon(Icons.delete_outline, color: AppColors.danger),
-              label: Text(tr('حذف المسودة'), style: TextStyle(color: AppColors.danger)),
+              label: Text(d.isDraft ? tr('حذف المسودة') : tr('حذف المستند الملغى'), style: TextStyle(color: AppColors.danger)),
             ),
         ]),
         if (d.isDraft && canIssue && signBlocked) ...[

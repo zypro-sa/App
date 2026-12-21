@@ -34,7 +34,6 @@ class _FollowupsScreenState extends ConsumerState<FollowupsScreen> {
       String due(FollowUp f) => '${f.dueAt.year}-${f.dueAt.month.toString().padLeft(2, '0')}-${f.dueAt.day.toString().padLeft(2, '0')}';
       return DesktopTablePage<FollowUp>(
         title: tr('المتابعات'),
-        subtitle: tr('حتى لا تضيع أي فرصة أو وعد'),
         rows: items.valueOrNull ?? const [],
         loading: items.isLoading,
         error: items.error,
@@ -66,14 +65,7 @@ class _FollowupsScreenState extends ConsumerState<FollowupsScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(tr('المتابعات'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-            Text(tr('حتى لا تضيع أي فرصة أو وعد'),
-                style: TextStyle(fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.w400)),
-          ],
-        ),
+        title: Text(tr('المتابعات'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
       ),
       body: RefreshIndicator(
         onRefresh: () async => refreshAll(ref),

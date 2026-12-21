@@ -2540,4 +2540,6 @@ const Map<String, String> enStrings = {
   'إعادة تسمية «{0}»': 'Rename “{0}”',
   'السجلات المحفوظة سابقًا تبقى بالاسم القديم': 'Records saved earlier keep the old name',
   'قبل الاجتماع بـ {0} دقيقة': '{0} minutes before the meeting',
+  'حذف المستند الملغى': 'Delete cancelled document',
+  'يُحذف المستند الملغى {0} من القائمة نهائيًا، ولا يُعاد استخدام رقمه.': 'The cancelled document {0} is removed from the list permanently; its number is not reused.',
 };
