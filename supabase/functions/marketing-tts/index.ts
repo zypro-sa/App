@@ -87,7 +87,9 @@ Deno.serve(async (req) => {
   };
 
   const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
-  const eleven = async (t: string, attempt = 0): Promise<string> => {
+  // سرعة صوت فهد قابلة للضبط دون نشر جديد (0.9–1.2)، الافتراضي أسرع قليلًا من الطبيعي
+  const saudiSpeed = Math.min(1.2, Math.max(0.9, parseFloat(Deno.env.get("ELEVENLABS_SAUDI_SPEED") ?? "1.1") || 1.1));
+  const eleven = async (t: string, attempt = 0, i = 0): Promise<string> => {
     const voiceId = saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender];
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
       method: "POST",
@@ -95,29 +97,34 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         text: t,
         model_id: ELEVEN_MODEL,
+        // كل مشهد يُولَّد منفصلًا: نمرّر ما قبله وما بعده ليحافظ على نفس النبرة والإيقاع،
+        // وبذرة ثابتة وثبات أعلى حتى لا تتغير النبرة بين المشاهد (خصوصًا الختام)
+        previous_text: texts.slice(0, i).filter(Boolean).join(" ").slice(-400) || undefined,
+        next_text: texts.slice(i + 1).filter(Boolean).join(" ").slice(0, 400) || undefined,
+        seed: 1234,
         voice_settings: saudi
-          ? { stability: 0.55, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true }
-          : { stability: 0.5, similarity_boost: 0.75, style: 0.2, use_speaker_boost: true },
+          ? { stability: 0.72, similarity_boost: 0.8, style: 0.08, use_speaker_boost: true, speed: saudiSpeed }
+          : { stability: 0.6, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true },
       }),
     });
     // 409: صوت المكتبة يُضاف للحساب أول مرة · 429: طلبات كثيرة معًا → ننتظر ونعيد
     if ((r.status === 409 || r.status === 429) && attempt < 4) {
       await r.body?.cancel();
       await sleep([700, 1500, 3000, 5000][attempt]);
-      return eleven(t, attempt + 1);
+      return eleven(t, attempt + 1, i);
     }
     return r.ok ? b64(await r.arrayBuffer()) : await fail(r, "elevenlabs tts");
   };
 
-  const one = (t: string) => !t ? Promise.resolve("") : provider === "azure" ? azure(t) : eleven(t);
+  const one = (t: string, i = 0) => !t ? Promise.resolve("") : provider === "azure" ? azure(t) : eleven(t, 0, i);
   try {
     let audio: string[];
     if (provider === "elevenlabs") {
       // بالتتابع: الطلب الأول يضيف الصوت للحساب، والطلبات المتزامنة ترفضها ElevenLabs (409/429)
       audio = [];
-      for (const t of texts) audio.push(await one(t));
+      for (let i = 0; i < texts.length; i++) audio.push(await one(texts[i], i));
     } else {
-      audio = await Promise.all(texts.map(one));
+      audio = await Promise.all(texts.map((t) => one(t)));
     }
     return json({ audio, provider, voice: provider === "azure" ? AZURE_VOICES[lang][gender] : saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender] });
   } catch (e) {
