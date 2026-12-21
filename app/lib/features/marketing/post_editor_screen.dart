@@ -337,7 +337,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     try {
       final repo = ref.read(marketingRepoProvider);
       await CompanyInfo.load();
-      final sc = await repo.videoScript(p, template: template, dialect: en ? 'msa' : dialect);
+      final sc = await repo.videoScript(p, template: template, dialect: isEn ? 'msa' : dialect);
       // ثلاث بدايات بديلة: يختار المستخدم ما يوقف المشاهد في أول ثانية ونصف
       final hooks = [
         for (final k in ['hook_a', 'hook_b', 'hook_c'])
@@ -402,7 +402,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
         logo,
       ];
       status.value = tr('يجهّز التعليق الصوتي…');
-      final audio = await repo.voiceover(lang: p.lang, voice: voice, dialect: en ? 'msa' : dialect, texts: [for (final x in scenes) '${x['vo']}']);
+      final audio = await repo.voiceover(lang: p.lang, voice: voice, dialect: isEn ? 'msa' : dialect, texts: [for (final x in scenes) '${x['vo']}']);
       closeDialog();
       if (!mounted) return;
       if (audio == null) showSnack(context, tr('التعليق الصوتي غير مفعّل بعد؛ سيُنتج الفيديو بنص على الشاشة'));
