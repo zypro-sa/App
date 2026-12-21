@@ -244,11 +244,12 @@ class MarketingRepository {
   }
 
   /// سيناريو الفيديو من محتوى المنشور (marketing-ai بوضع video)
-  Future<Map<String, String>> videoScript(MarketingPost p, {String template = 'service'}) async {
+  Future<Map<String, String>> videoScript(MarketingPost p, {String template = 'service', String dialect = 'msa'}) async {
     try {
       final res = await _db.functions.invoke('marketing-ai', body: {
         'mode': 'video',
         'template': template,
+        'dialect': dialect,
         'topic': p.content.headline.isNotEmpty ? p.content.headline : p.title,
         'kind': p.kind.db,
         'lang': p.lang,
@@ -266,9 +267,9 @@ class MarketingRepository {
   }
 
   /// التعليق الصوتي (Azure). يعيد null إن لم تُضف مفاتيح الخدمة بعد.
-  Future<List<String>?> voiceover({required String lang, required String voice, required List<String> texts}) async {
+  Future<List<String>?> voiceover({required String lang, required String voice, required List<String> texts, String dialect = 'msa'}) async {
     try {
-      final res = await _db.functions.invoke('marketing-tts', body: {'lang': lang, 'voice': voice, 'texts': texts});
+      final res = await _db.functions.invoke('marketing-tts', body: {'lang': lang, 'voice': voice, 'dialect': dialect, 'texts': texts});
       final d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
       return ((d['audio'] ?? const []) as List).map((e) => '$e').toList();
     } on FunctionException catch (e) {
@@ -276,6 +277,9 @@ class MarketingRepository {
       final code = det is Map ? '${det['error']}' : '';
       if (code == 'not_configured' || e.status == 404) return null;
       if (code == 'bad_key') throw Exception(tr('مفتاح خدمة الصوت غير صحيح'));
+      if (code == 'saudi_not_configured') {
+        throw Exception(tr('اللهجة السعودية تحتاج ربط ElevenLabs: أضف المفتاح ELEVENLABS_API_KEY في Supabase، أو اختر الفصحى.'));
+      }
       return null; // أي تعذّر آخر: نكمل الفيديو بنص على الشاشة بدل الإيقاف
     } catch (_) {
       return null;

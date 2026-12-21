@@ -2583,4 +2583,10 @@ const Map<String, String> enStrings = {
   'اللون الأساسي': 'Main colour',
   'الأخضر هو لون هوية Zypro.': 'Green is the Zypro brand colour.',
   'إظهار الموقع والهاتف أسفل الفيديو': 'Show website and phone at the bottom of the video',
+  'لهجة التعليق الصوتي': 'Voiceover dialect',
+  'سعودية · صوت فهد': 'Saudi · Fahad voice',
+  'فصحى': 'Standard Arabic',
+  'اللهجة الافتراضية للتعليق العربي': 'Default dialect for Arabic voiceover',
+  'السعودية تحتاج اشتراك ElevenLabs ومفتاحه في Supabase. ويمكن تغييرها لكل فيديو.': 'Saudi needs an ElevenLabs subscription and its key in Supabase. It can be changed per video.',
+  'اللهجة السعودية تحتاج ربط ElevenLabs: أضف المفتاح ELEVENLABS_API_KEY في Supabase، أو اختر الفصحى.': 'The Saudi dialect needs ElevenLabs: add ELEVENLABS_API_KEY in Supabase, or choose Standard Arabic.',
 };

@@ -4,7 +4,7 @@
 // الأسرار: ANTHROPIC_API_KEY (مطلوب) · MARKETING_MODEL (اختياري، الافتراضي claude-sonnet-5-5)
 //          CHAT_CATALOG_URL (اختياري، نفس دليل الخدمات الذي يستخدمه مساعد المتجر)
 //
-// الطلب: { mode?: post|video, template?: service|problem|before_after|mistakes, topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
+// الطلب: { mode?: post|video, dialect?: msa|saudi, template?: service|problem|before_after|mistakes, topic, kind: offer|update|tip|general, lang: ar|en, format: square|story|wide, service_ids?: number[], current? }
 //   service_ids: يُقرأ اسم الخدمة ووصفها من دفترة مباشرة (DAFTRA_API_KEY, DAFTRA_SUBDOMAIN)
 // الرد:  { headline, subline, bullets[], cta, tag, source, caption, hashtags[], icon, icons[] }
 
@@ -203,9 +203,11 @@ Deno.serve(async (req) => {
     mistakes: "قالب «٣ أخطاء شائعة»: افتتاحية ← الأخطاء الثلاثة (mistakes_title, mistakes, mistakes_vo) ← كيف تتجنبها مع Zypro بعنوان المنشور (fix_vo) ← الدعوة ← الختام. أخطاء حقيقية شائعة لا تخترع فيها أنظمة أو غرامات.",
   };
   const template = TEMPLATES[body.template] ? body.template : "service";
+  const saudi = lang === "ar" && body.dialect === "saudi";
   const vSys = isVideo ? [{ type: "text", text: `اكتب سيناريو تعليق صوتي لمقطع دعائي قصير (١٥–٢٥ ثانية) بهوية Zypro، من محتوى المنشور المرفق.
 ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية واثقة وودودة." : "اكتب بالعربية الفصحى المبسطة بأسلوب المذيع الإعلاني الخليجي: كلمات مألوفة ودافئة، بلا كلمات عامية (لأن القارئ الآلي ينطق العامية بشكل غير طبيعي)، وبلا تراكيب معقدة. جمل قصيرة من ٤ إلى ٩ كلمات، وضع فاصلة حيث يتوقف المذيع للتنفس. اكتب الأرقام والاختصارات كلمات كما تُنطق، وضع التشكيل فقط على الكلمات التي قد يخطئ القارئ الآلي في نطقها."}
 ${TEMPLATES[template]}
+${saudi ? `اللهجة: اكتب كل ما يقوله المعلّق (حقول *_vo وحقل vo في hooks) باللهجة السعودية البيضاء، كما يتكلم مذيع إعلانات سعودي شاب وواثق: كلمات سعودية مألوفة مثل «وش»، «ودك»، «تبي»، «علينا»، «خلّها»، «بكل سهولة»، بلا مبالغة في العامية وبلا كلمات خاصة بمنطقة واحدة. هذا يلغي تعليمات الفصحى أعلاه لما يقوله المعلّق فقط. نصوص الشاشة (hook و text و العناوين) تبقى قصيرة وواضحة ويمكن أن تكون بنفس اللهجة الخفيفة.` : ""}
 جمل قصيرة سهلة النطق، كل مشهد جملة أو جملتان. انطق الموقع في الختام هكذا: ${lang === "en" ? "zypro dot S A" : "زايبرو دوت إس إيه"}.
 أعد النتيجة باستدعاء الأداة video فقط.` }] : [];
   const call = (model: string) => fetch("https://api.anthropic.com/v1/messages", {

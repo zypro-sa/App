@@ -182,6 +182,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
   final _c = <String, TextEditingController>{};
   String _accent = '#18C894';
   bool _contact = true, _busy = false, _loading = true;
+  String _dialect = 'msa';
 
   static List<(String, String, TextDirection?, String?)> get _fields => [
         ('video_cta_ar', tr('زر الدعوة بالعربي'), null, null),
@@ -215,6 +216,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
         }
         _accent = CompanyInfo.videoAccent.toUpperCase();
         _contact = CompanyInfo.videoShowContact;
+        _dialect = CompanyInfo.videoDialect;
         _loading = false;
       });
     });
@@ -238,6 +240,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
     }
     values['video_accent'] = _accent;
     values['video_show_contact'] = _contact;
+    values['video_dialect'] = _dialect;
     setState(() => _busy = true);
     try {
       await CompanyInfo.save(values);
@@ -295,6 +298,19 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
                   ),
                   const SizedBox(height: 10),
                 ],
+                Text(tr('اللهجة الافتراضية للتعليق العربي'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: 'saudi', label: Text(tr('سعودية · صوت فهد'))),
+                    ButtonSegment(value: 'msa', label: Text(tr('فصحى'))),
+                  ],
+                  selected: {_dialect},
+                  onSelectionChanged: (v) => setState(() => _dialect = v.first),
+                ),
+                const SizedBox(height: 4),
+                Text(tr('السعودية تحتاج اشتراك ElevenLabs ومفتاحه في Supabase. ويمكن تغييرها لكل فيديو.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _contact,
