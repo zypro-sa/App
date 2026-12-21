@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -29,7 +30,7 @@ class HomeScreen extends ConsumerWidget {
         child: RefreshIndicator(
           onRefresh: () async => refreshSections(ref),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+            padding: isDesktopWidth(context) ? const EdgeInsets.fromLTRB(28, 22, 28, 100) : const EdgeInsets.fromLTRB(20, 16, 20, 100),
             children: [
               _Header(profile: profile),
               const SizedBox(height: 16),
@@ -138,6 +139,54 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = summary;
+    if (isDesktopWidth(context)) {
+      // الكمبيوتر: المؤشرات بالأعلى، ثم عمودان: الاجتماع والمتابعات | مهام اليوم
+      final tasks = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SectionHeader(tr('مهام اليوم'), onSeeAll: () => context.go('/tasks')),
+        if (s.todayTasks.isEmpty)
+          CardBox(child: Text(tr('لا توجد مهام لليوم'), style: TextStyle(color: AppColors.muted)))
+        else
+          CardBox(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Column(children: [
+              for (var i = 0; i < s.todayTasks.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: AppColors.divider),
+                _HomeTaskRow(task: s.todayTasks[i]),
+              ],
+            ]),
+          ),
+      ]);
+      final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (s.nextMeeting != null) ...[_NextMeeting(meeting: s.nextMeeting!), const SizedBox(height: 16)],
+        SectionHeader(tr('متابعات تنتظرك'), onSeeAll: () => context.go('/more/followups')),
+        if (s.followups.isEmpty)
+          CardBox(child: Text(tr('لا توجد متابعات مفتوحة'), style: TextStyle(color: AppColors.muted)))
+        else
+          for (final f in s.followups) ...[_FollowupMini(f: f), const SizedBox(height: 10)],
+      ]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: _Stat(value: s.meetingsToday, label: tr('اجتماعات اليوم'), onTap: () => context.go('/meetings'))),
+          const SizedBox(width: 14),
+          Expanded(child: _Stat(value: s.urgentTasks, label: tr('مهام عاجلة'), onTap: () => context.go('/tasks'))),
+          const SizedBox(width: 14),
+          Expanded(
+            child: _Stat(
+              value: s.overdueRequests,
+              label: tr('طلبات متأخرة'),
+              alert: s.overdueRequests > 0,
+              onTap: () => context.go('/requests'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 20),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 5, child: side),
+          const SizedBox(width: 20),
+          Expanded(flex: 6, child: tasks),
+        ]),
+      ]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'marketing_data.dart';
 import 'post_icons.dart';
+import '../../core/company_info.dart';
 
 /// ألوان الهوية (ثابتة لا تتغير مع المظهر الداكن، لأنها تُصدَّر صورًا)
 class _Brand {
@@ -41,7 +42,7 @@ class PostArt extends StatelessWidget {
 
     final tag = c.tag.trim().isNotEmpty ? c.tag.trim() : (post.kind == PostKind.update ? (rtl ? 'تحديث نظامي' : 'Regulatory update') : '');
     final bullets = c.bullets.where((b) => b.trim().isNotEmpty).take(f == PostFormat.wide ? 2 : 4).toList();
-    final footerText = rtl ? 'www.zypro.sa  ·  920002001' : 'www.zypro.sa  ·  +966 920002001';
+    final footerText = rtl ? '${CompanyInfo.website}  ·  ${CompanyInfo.phone}' : '${CompanyInfo.website}  ·  +966 ${CompanyInfo.phone}';
     final mainIcon = postIcon(c.icon.isNotEmpty ? c.icon : null, fallback: switch (post.kind) {
       PostKind.update => Icons.campaign_rounded,
       PostKind.tip => Icons.lightbulb_rounded,

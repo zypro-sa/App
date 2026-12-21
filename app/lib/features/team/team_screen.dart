@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -25,6 +27,48 @@ class TeamScreen extends ConsumerWidget {
     final canManage = isOwner || (me?.can(Permissions.teamEdit) ?? false) || (me?.can(Permissions.teamDelete) ?? false);
     final list = team.valueOrNull ?? const <TeamMember>[];
     final pendingCount = list.where((m) => m.pending && m.isActive).length;
+
+    if (isDesktopWidth(context)) {
+      final canOpen = canManage || (me?.can(Permissions.teamView) ?? false);
+      String state(TeamMember m) => !m.isActive ? tr('موقوف') : (m.pending ? tr('دعوة معلّقة') : tr('نشط'));
+      return DesktopTablePage<TeamMember>(
+        title: tr('الفريق والصلاحيات'),
+        subtitle: tr('{0} أعضاء{1}', [list.where((m) => !m.pending).length, pendingCount > 0 ? tr(' · {0} دعوة معلّقة', [pendingCount]) : '']),
+        rows: list,
+        loading: team.isLoading,
+        error: team.error,
+        onRetry: () => ref.invalidate(teamMembersProvider),
+        idOf: (m) => m.id,
+        searchText: (m) => '${m.name} ${m.email} ${m.jobTitle ?? ''}',
+        searchHint: tr('بحث في الفريق…'),
+        exportName: 'zypro-team',
+        initialSort: 0,
+        actions: [
+          if (canInvite)
+            FilledButton.icon(
+              onPressed: () => showFormSheet(context, const InviteMemberSheet()),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: Text(tr('إضافة عضو')),
+            ),
+        ],
+        columns: [
+          DeskCol(tr('العضو'), flex: 24,
+              cell: (m) => Row(children: [
+                    Avatar(m.initial, size: 30, radius: 9, imageUrl: m.avatarUrl),
+                    const SizedBox(width: 10),
+                    Expanded(child: deskText(m.id == me?.id ? tr('{0} (أنت)', [m.name]) : m.name, weight: FontWeight.w600)),
+                  ]),
+              sortKey: (m) => m.name, csv: (m) => m.name),
+          DeskCol(tr('البريد'), flex: 24, cell: (m) => Text(m.email, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: TextStyle(color: AppColors.muted)), sortKey: (m) => m.email, csv: (m) => m.email),
+          DeskCol(tr('المسمى الوظيفي'), flex: 16, cell: (m) => deskText(m.jobTitle), sortKey: (m) => m.jobTitle ?? '', csv: (m) => m.jobTitle),
+          DeskCol(tr('الدور'), flex: 10, cell: (m) => deskText(m.role.label), sortKey: (m) => m.role.index, csv: (m) => m.role.label),
+          DeskCol(tr('مهام مفتوحة'), flex: 9, cell: (m) => deskText('${m.openTasks}'), sortKey: (m) => m.openTasks, csv: (m) => '${m.openTasks}'),
+          DeskCol(tr('طلبات مفتوحة'), flex: 9, cell: (m) => deskText('${m.openRequests}'), sortKey: (m) => m.openRequests, csv: (m) => '${m.openRequests}'),
+          DeskCol(tr('الحالة'), flex: 10, cell: (m) => deskText(state(m), color: m.isActive && !m.pending ? AppColors.done : AppColors.muted), sortKey: state, csv: state),
+        ],
+        onOpen: canOpen ? (m) => context.go('/more/team/${m.id}') : null,
+      );
+    }
 
     return Scaffold(
       appBar: sectionAppBar(

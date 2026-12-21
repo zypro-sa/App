@@ -17,6 +17,7 @@ import 'core/theme.dart';
 import 'data/repository.dart';
 import 'data/section_repository.dart';
 import 'features/auth/lock_screen.dart';
+import 'core/company_info.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,7 @@ Future<void> main() async {
     publishableKey: AppConfig.supabaseKey,
   );
   await _handleRecoveryLink();
+  unawaited(CompanyInfo.load());
   await applyStartupSecurity();
   runApp(const ProviderScope(child: PersonalAssistantApp()));
 }

@@ -1,3 +1,5 @@
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +33,42 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
   @override
   Widget build(BuildContext context) {
     final clients = ref.watch(clientsProvider);
+    final canAdd = ref.watch(profileProvider).valueOrNull?.can(Permissions.clientsManage) ?? false;
+    if (isDesktopWidth(context)) {
+      return DesktopTablePage<Client>(
+        title: tr('العملاء'),
+        subtitle: clients.hasValue ? tr('{0} عميل', [clients.value!.length]) : null,
+        rows: clients.valueOrNull ?? const [],
+        loading: clients.isLoading,
+        error: clients.error,
+        onRetry: () => ref.invalidate(clientsProvider),
+        idOf: (c) => c.id,
+        searchText: (c) => '${c.name} ${c.sector ?? ''} ${c.city ?? ''} ${c.crNumber ?? ''} ${c.vatNumber ?? ''}',
+        searchHint: tr('ابحث عن عميل'),
+        exportName: 'zypro-clients',
+        emptyText: tr('لا يوجد عملاء'),
+        initialSort: 0,
+        actions: [
+          if (canAdd)
+            FilledButton.icon(onPressed: _addClient, icon: const Icon(Icons.person_add_alt), label: Text(tr('عميل جديد'))),
+        ],
+        columns: [
+          DeskCol(tr('العميل'), flex: 30,
+              cell: (c) => Row(children: [
+                    Avatar(c.initial, size: 30, radius: 9),
+                    const SizedBox(width: 10),
+                    Expanded(child: deskText(c.name, weight: FontWeight.w600)),
+                  ]),
+              sortKey: (c) => c.name, csv: (c) => c.name),
+          DeskCol(tr('القطاع'), flex: 16, cell: (c) => deskText(c.sector), sortKey: (c) => c.sector ?? '', csv: (c) => c.sector),
+          DeskCol(tr('المدينة'), flex: 14, cell: (c) => deskText(c.city), sortKey: (c) => c.city ?? '', csv: (c) => c.city),
+          DeskCol(tr('السجل التجاري'), flex: 16, cell: (c) => deskText(c.crNumber), sortKey: (c) => c.crNumber ?? '', csv: (c) => c.crNumber),
+          DeskCol(tr('الرقم الضريبي'), flex: 18, cell: (c) => deskText(c.vatNumber), sortKey: (c) => c.vatNumber ?? '', csv: (c) => c.vatNumber),
+          DeskCol(tr('المصدر'), flex: 10, cell: (c) => deskText(c.fromDaftra ? tr('دفترة') : tr('التطبيق'), color: AppColors.muted), sortKey: (c) => c.fromDaftra ? 1 : 0, csv: (c) => c.fromDaftra ? 'Daftra' : 'App'),
+        ],
+        onOpen: (c) => context.go('/more/clients/${c.id}'),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('العملاء')),

@@ -24,5 +24,14 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib || true
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Screenshots of desktop/phone scenarios
+        env:
+          SCREENSHOTS: "1"
+        run: flutter test test/desktop_layout_test.dart --update-goldens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/test/goldens/
+          if-no-files-found: ignore
       - name: Build web (check it compiles)
         run: flutter build web --release

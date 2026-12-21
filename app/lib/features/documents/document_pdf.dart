@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../calculator/calc_report.dart' show PdfFonts, loadPdfFonts, pdfText;
 import 'document_models.dart';
 import 'sign_assets.dart';
+import '../../core/company_info.dart';
 
 export '../calculator/calc_report.dart' show PdfFonts, loadPdfFonts;
 
@@ -34,8 +35,9 @@ final _phFg = PdfColor.fromHex('#7A5A00');
 const _side = 46.0; // هامش المحتوى الجانبي
 const _band = 20.0; // ارتفاع الشريط الكحلي في التذييل
 
-const _companyAr = ('شركة زدايبروا لخدمات وحلول الأعمال', 'سجل تجاري: 7050191373', 'الجبيل – المملكة العربية السعودية');
-const _companyEn = ('Zypro Business Services & Solutions Company', 'C.R. 7050191373', 'Jubail – Kingdom of Saudi Arabia');
+// بيانات الشركة من لوحة التحكم
+(String, String, String) get _companyAr => (CompanyInfo.nameAr, 'سجل تجاري: ${CompanyInfo.cr}', CompanyInfo.cityAr);
+(String, String, String) get _companyEn => (CompanyInfo.nameEn, 'C.R. ${CompanyInfo.cr}', CompanyInfo.cityEn);
 
 const _monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const _monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -75,6 +77,7 @@ Future<Uint8List> buildDocPdf(Doc d, PdfFonts f, [SignMarks m = SignMarks.none])
 /// يحمّل الخطوط وصورتي التوقيع والختم (للمستند الصادر) ثم ينشئ الملف.
 Future<Uint8List> renderDocPdf(Doc d) async {
   final fonts = loadPdfFonts();
+  await CompanyInfo.load();
   SignMarks m = SignMarks.none;
   if (!d.isDraft) {
     final r = await Future.wait([SignAssets.load(d.signerSignature), SignAssets.load(d.stampPath)]);
@@ -200,7 +203,7 @@ class _Frame {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                for (final t in ['920002001', 'www.zypro.sa', 'info@zypro.sa', 'Jubail, KSA'])
+                for (final t in CompanyInfo.footer)
                   pw.Text(t, style: _st(8, color: _navy)),
               ],
             ),

@@ -12,6 +12,7 @@ import '../../widgets/forms.dart';
 import '../../core/i18n.dart';
 import '../../data/models.dart' show UserRole;
 import '../documents/sign_assets.dart';
+import 'company_settings_sheet.dart';
 
 /// ١٧ · لوحة التحكم
 class SettingsScreen extends ConsumerWidget {
@@ -84,6 +85,34 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           if (isOwner) ...[
+            const SizedBox(height: 16),
+            Text(tr('الشركة والتنبيهات'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
+            const SizedBox(height: 8),
+            CardBox(
+              radius: 16,
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                _row(context,
+                    title: tr('بيانات الشركة'),
+                    subtitle: tr('الاسم والسجل والرقم الضريبي والعنوان والهاتف في المستندات والتقارير'),
+                    onTap: () => showModalBottomSheet<bool>(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          useSafeArea: true,
+                          backgroundColor: AppColors.surface,
+                          builder: (_) => const CompanySettingsSheet(),
+                        )),
+                Divider(height: 1, color: AppColors.divider),
+                _row(context,
+                    title: tr('تذكير الاجتماعات'),
+                    subtitle: tr('متى يصل تنبيه الاجتماع القريب · الآن: {0}', [meetingReminderLabel()]),
+                    onTap: () async {
+                      await pickMeetingReminder(context);
+                      if (context.mounted) (context as Element).markNeedsBuild();
+                    }),
+              ]),
+            ),
             const SizedBox(height: 16),
             Text(tr('المستندات'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.subtle)),
             const SizedBox(height: 8),

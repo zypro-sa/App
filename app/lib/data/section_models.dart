@@ -2,6 +2,7 @@
 import '../core/permissions.dart';
 import 'models.dart';
 import '../core/i18n.dart';
+import '../core/company_info.dart';
 
 DateTime? _ts(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 DateTime? _d(dynamic v) => v == null ? null : DateTime.parse(v as String);
@@ -679,7 +680,7 @@ class NotificationItem {
 /// أنواع التذكيرات التي يختارها العضو.
 class NotificationKinds {
   static List<(String, String, String)> get all => [
-    ('meeting_soon', tr('اجتماع قريب'), tr('قبل الاجتماع بساعتين')),
+    ('meeting_soon', tr('اجتماع قريب'), CompanyInfo.meetingReminderMinutes == 120 ? tr('قبل الاجتماع بساعتين') : tr('قبل الاجتماع بـ {0} دقيقة', [CompanyInfo.meetingReminderMinutes])),
     ('task_due', tr('ملخص المهام صباحًا'), tr('كل يوم ٨ ص: مهام اليوم والمتأخرة')),
     ('request_overdue', tr('الطلبات المتأخرة'), tr('كل يوم ٩ ص للطلبات التي تجاوزت موعدها')),
     ('followup_due', tr('المتابعات المستحقة'), tr('عند حلول موعد أي متابعة')),

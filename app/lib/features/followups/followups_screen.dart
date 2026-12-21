@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../widgets/desktop_sidebar.dart' show isDesktopWidth;
+import '../../widgets/desktop_table.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -27,6 +29,39 @@ class _FollowupsScreenState extends ConsumerState<FollowupsScreen> {
     final items = ref.watch(followupsProvider(_direction));
     final promised = ref.watch(followupsProvider(FollowupDirection.promised)).valueOrNull?.length;
     final waiting = ref.watch(followupsProvider(FollowupDirection.waiting)).valueOrNull?.length;
+
+    if (isDesktopWidth(context)) {
+      String due(FollowUp f) => '${f.dueAt.year}-${f.dueAt.month.toString().padLeft(2, '0')}-${f.dueAt.day.toString().padLeft(2, '0')}';
+      return DesktopTablePage<FollowUp>(
+        title: tr('المتابعات'),
+        subtitle: tr('حتى لا تضيع أي فرصة أو وعد'),
+        rows: items.valueOrNull ?? const [],
+        loading: items.isLoading,
+        error: items.error,
+        onRetry: () => ref.invalidate(followupsProvider(_direction)),
+        idOf: (f) => f.id,
+        searchText: (f) => '${f.title} ${f.counterpart ?? ''}',
+        searchHint: tr('بحث في المتابعات…'),
+        exportName: 'zypro-followups',
+        emptyText: tr('لا توجد متابعات مفتوحة'),
+        initialSort: 0,
+        chips: [
+          DeskChip(tr('مطلوب منّا{0}', [promised != null ? ' $promised' : '']),
+              selected: _direction == FollowupDirection.promised, onTap: () => setState(() => _direction = FollowupDirection.promised)),
+          DeskChip(tr('ننتظره من غيرنا{0}', [waiting != null ? ' $waiting' : '']),
+              selected: _direction == FollowupDirection.waiting, onTap: () => setState(() => _direction = FollowupDirection.waiting)),
+        ],
+        actions: [IconButton(tooltip: tr('تحديث'), onPressed: () => refreshAll(ref), icon: const Icon(Icons.refresh))],
+        columns: [
+          DeskCol(tr('الاستحقاق'), flex: 16, cell: (f) => _FollowupCard(f: f, expanded: false)._duePill(), sortKey: (f) => f.dueAt, csv: due),
+          DeskCol(tr('المتابعة'), flex: 44, cell: (f) => AutoText(f.title, maxLines: 1, overflow: TextOverflow.ellipsis), sortKey: (f) => f.title, csv: (f) => f.title),
+          DeskCol(tr('الطرف'), flex: 22, cell: (f) => deskText(f.counterpart), sortKey: (f) => f.counterpart ?? '', csv: (f) => f.counterpart),
+          DeskCol(tr('النوع'), flex: 12, cell: (f) => f.isAuto ? Pill.info(tr('تلقائية')) : deskText(tr('يدوية'), color: AppColors.muted), sortKey: (f) => f.isAuto ? 1 : 0),
+        ],
+        detail: (f) => _FollowupCard(f: f, expanded: true),
+        detailWidth: 360,
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(

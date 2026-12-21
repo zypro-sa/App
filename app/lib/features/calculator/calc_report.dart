@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/i18n.dart';
 import 'engine/rules.dart';
+import '../../core/company_info.dart';
 
 class ReportTable {
   const ReportTable(this.title, this.header, this.rows, {this.pairs = false});
@@ -124,6 +125,7 @@ String pdfText(String s) => s.replaceAllMapped(_tailBeforeSpace, (m) => '${m[1]}
 
 /// ينشئ ملف PDF للتقرير.
 Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async {
+  await CompanyInfo.load();
   final d = now ?? DateTime.now();
   final date = '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
   final dir = L.isEn ? pw.TextDirection.ltr : pw.TextDirection.rtl;
@@ -339,8 +341,8 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
   pw.Widget pad(pw.Widget w) => pw.Padding(padding: const pw.EdgeInsets.symmetric(horizontal: side), child: w);
   final en = L.isEn;
   final company = en
-      ? ('Zypro Business Services & Solutions Company', 'C.R. 7050191373', 'Jubail – Kingdom of Saudi Arabia')
-      : ('شركة زدايبروا لخدمات وحلول الأعمال', 'سجل تجاري: 7050191373', 'الجبيل – المملكة العربية السعودية');
+      ? (CompanyInfo.nameEn, 'C.R. ${CompanyInfo.cr}', CompanyInfo.cityEn)
+      : (CompanyInfo.nameAr, 'سجل تجاري: ${CompanyInfo.cr}', CompanyInfo.cityAr);
 
   // ترويسة Zypro: بيانات الشركة بلغة التقرير والشعار في الجهة المقابلة، ثم شريط كحلي بطرف فيروزي
   pw.Widget letterhead(int page) => pw.Padding(
@@ -387,7 +389,7 @@ Future<Uint8List> buildCalcPdf(CalcReport r, PdfFonts f, {DateTime? now}) async 
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              for (final t in ['920002001', 'www.zypro.sa', 'info@zypro.sa', 'Jubail, KSA'])
+              for (final t in CompanyInfo.footer)
                 pw.Text(t, textDirection: pw.TextDirection.ltr, style: pw.TextStyle(fontSize: 8, color: _navy)),
             ],
           ),
