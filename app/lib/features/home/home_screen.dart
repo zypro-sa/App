@@ -58,7 +58,8 @@ class _Header extends StatelessWidget {
       children: [
         Row(
           children: [
-            Image.asset(AppAssets.wordmark, height: 26, semanticLabel: 'Zypro'),
+            // على الكمبيوتر الشعار في القائمة الجانبية
+            if (!isDesktopWidth(context)) Image.asset(AppAssets.wordmark, height: 26, semanticLabel: 'Zypro'),
             const Spacer(),
             IconButton(
               tooltip: tr('إضافة بالصوت'),
