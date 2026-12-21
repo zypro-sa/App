@@ -228,7 +228,8 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       showSnack(context, tr('إنشاء الفيديو متاح من التطبيق على المتصفح'));
       return;
     }
-    var voice = 'male', music = true, sfx = true, subs = true, story = p.format != PostFormat.square, template = 'service';
+    var voice = 'male', music = true, sfx = true, subs = true, template = 'service';
+    final sizes = <String>{p.format.db};
     final go = await showFormSheet<bool>(
       context,
       StatefulBuilder(
@@ -262,12 +263,25 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
               onSelectionChanged: (v) => setSheet(() => voice = v.first),
             ),
             const SizedBox(height: 10),
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: [ButtonSegment(value: true, label: Text(tr('طولي 9:16'))), ButtonSegment(value: false, label: Text(tr('مربع')))],
-              selected: {story},
-              onSelectionChanged: (v) => setSheet(() => story = v.first),
-            ),
+            Text(tr('المقاسات'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            // يمكن اختيار أكثر من مقاس: تُنتج كلها في نفس الوقت بلا انتظار إضافي
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final f in const ['story', 'square', 'wide'])
+                FilterChip(
+                  label: Text(_sizeLabel(f)),
+                  selected: sizes.contains(f),
+                  onSelected: (on) => setSheet(() {
+                    if (on) {
+                      sizes.add(f);
+                    } else if (sizes.length > 1) {
+                      sizes.remove(f);
+                    }
+                  }),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            Text(tr('اختر أكثر من مقاس لإنتاجها كلها مرة واحدة.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: music, onChanged: (v) => setSheet(() => music = v), title: Text(tr('موسيقى خلفية هادئة'))),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: sfx, onChanged: (v) => setSheet(() => sfx = v), title: Text(tr('مؤثرات صوتية'))),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: subs, onChanged: (v) => setSheet(() => subs = v), title: Text(tr('ترجمة متحركة كلمة بكلمة')), subtitle: Text(tr('أغلب المشاهدين يتصفحون والصوت مغلق'), style: TextStyle(fontSize: 12, color: AppColors.muted))),
@@ -367,7 +381,8 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       if (audio == null) showSnack(context, tr('التعليق الصوتي غير مفعّل بعد؛ سيُنتج الفيديو بنص على الشاشة'));
       final cfg = {
         'lang': p.lang,
-        'format': story ? 'story' : 'square',
+        'format': ['story', 'square', 'wide'].firstWhere(sizes.contains),
+        'formats': [for (final f in const ['story', 'square', 'wide']) if (sizes.contains(f)) f],
         'music': music,
         'sfx': sfx,
         'captions': subs,
@@ -382,6 +397,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
           'ready': tr('الفيديو جاهز'),
           'webmNote': tr('متصفحك يحفظ بصيغة WebM؛ للحصول على MP4 استخدم Safari أو أحدث Chrome'),
           'download': tr('تنزيل'),
+          'formats': {for (final f in const ['story', 'square', 'wide']) f: _sizeShort(f)},
           'share': tr('مشاركة'),
           'close': tr('إغلاق'),
           'cancel': tr('إلغاء'),
@@ -446,6 +462,18 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     );
     return ok == true ? hooks[sel] : null;
   }
+
+  String _sizeLabel(String f) => switch (f) {
+        'square' => tr('مربع 1:1 · منشور'),
+        'wide' => tr('عريض 16:9 · يوتيوب ولينكدإن'),
+        _ => tr('طولي 9:16 · ريلز وتيك توك'),
+      };
+
+  String _sizeShort(String f) => switch (f) {
+        'square' => '1:1',
+        'wide' => '16:9',
+        _ => '9:16',
+      };
 
   String _templateLabel(String t) => switch (t) {
         'problem' => tr('مشكلة ← حل'),

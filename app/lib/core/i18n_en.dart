@@ -2563,4 +2563,9 @@ const Map<String, String> enStrings = {
   'مقارنة بين حال المنشأة قبل الخدمة وبعدها.': 'Compares the business before and after the service.',
   'ثلاثة أخطاء شائعة، ثم كيف تتجنبها مع Zypro. مناسب للمحتوى التثقيفي.': 'Three common mistakes, then how to avoid them with Zypro. Good for educational content.',
   'الخدمة ونقاطها ثم الدعوة لطلبها.': 'The service and its points, then the call to request it.',
+  'المقاسات': 'Sizes',
+  'اختر أكثر من مقاس لإنتاجها كلها مرة واحدة.': 'Pick more than one size to produce them all at once.',
+  'مربع 1:1 · منشور': 'Square 1:1 · post',
+  'عريض 16:9 · يوتيوب ولينكدإن': 'Wide 16:9 · YouTube & LinkedIn',
+  'طولي 9:16 · ريلز وتيك توك': 'Vertical 9:16 · Reels & TikTok',
 };
