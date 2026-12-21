@@ -86,7 +86,8 @@ Deno.serve(async (req) => {
     return r.ok ? b64(await r.arrayBuffer()) : await fail(r, "azure tts");
   };
 
-  const eleven = async (t: string): Promise<string> => {
+  const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+  const eleven = async (t: string, attempt = 0): Promise<string> => {
     const voiceId = saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender];
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
       method: "POST",
@@ -99,12 +100,25 @@ Deno.serve(async (req) => {
           : { stability: 0.5, similarity_boost: 0.75, style: 0.2, use_speaker_boost: true },
       }),
     });
+    // 409: صوت المكتبة يُضاف للحساب أول مرة · 429: طلبات كثيرة معًا → ننتظر ونعيد
+    if ((r.status === 409 || r.status === 429) && attempt < 4) {
+      await r.body?.cancel();
+      await sleep([700, 1500, 3000, 5000][attempt]);
+      return eleven(t, attempt + 1);
+    }
     return r.ok ? b64(await r.arrayBuffer()) : await fail(r, "elevenlabs tts");
   };
 
   const one = (t: string) => !t ? Promise.resolve("") : provider === "azure" ? azure(t) : eleven(t);
   try {
-    const audio = await Promise.all(texts.map(one));
+    let audio: string[];
+    if (provider === "elevenlabs") {
+      // بالتتابع: الطلب الأول يضيف الصوت للحساب، والطلبات المتزامنة ترفضها ElevenLabs (409/429)
+      audio = [];
+      for (const t of texts) audio.push(await one(t));
+    } else {
+      audio = await Promise.all(texts.map(one));
+    }
     return json({ audio, provider, voice: provider === "azure" ? AZURE_VOICES[lang][gender] : saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender] });
   } catch (e) {
     return json({ error: e instanceof BadKey ? "bad_key" : "tts" }, 502);
