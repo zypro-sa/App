@@ -58,7 +58,7 @@
     return lines;
   }
 
-  function Renderer(cfg, canvas, wm, durs) {
+  function Renderer(cfg, canvas, wm, durs, vdur) {
     var W = canvas.width, H = canvas.height, s = W / 1080, ctx = canvas.getContext('2d');
     var rtl = cfg.lang !== 'en', story = H > W;
     var pad = 84 * s;
@@ -148,16 +148,58 @@
       ctx.fillText('www.zypro.sa  ·  920002001', rtl ? pad : W - pad, y);
       ctx.globalAlpha = 1;
     }
-    function caption(text, a) {
+    // ترجمة متحركة كلمة بكلمة (تعمل والصوت مغلق): مقاطع قصيرة من ٢–٣ كلمات تظهر مع التعليق،
+    // والكلمة المنطوقة الآن بالأخضر. التوقيت تقديري حسب طول كل كلمة ووقفات الفواصل داخل مدة صوت المشهد.
+    var capCache = {};
+    function capPlan(text, i) {
+      var key = i + '|' + text;
+      if (capCache[key]) return capCache[key];
+      var clean = String(text).replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+      var words = clean.split(/\s+/).filter(Boolean);
+      var wts = words.map(function (w) { return w.replace(/[^\p{L}\p{N}]/gu, '').length + 2 + (/[،,.؛;:!?؟]$/.test(w) ? 4 : 0); });
+      var sum = wts.reduce(function (a, b) { return a + b; }, 0) || 1;
+      var span = vdur[i] > 0 ? vdur[i] : Math.max(1, durs[i] - 0.6), acc = 0;
+      var times = wts.map(function (w) { var a = acc; acc += w; return [a / sum * span, acc / sum * span]; });
+      var fs = story ? 58 : 50, maxW = W - 2 * pad - 60 * s, chunks = [], cur = [];
+      setFont(fs, 700);
+      words.forEach(function (w, k) {
+        var t = cur.map(function (x) { return words[x]; }).concat(w).join(' ');
+        if (cur.length && (cur.length >= 3 || ctx.measureText(t).width > maxW)) { chunks.push(cur); cur = []; }
+        cur.push(k);
+        if (/[،,.؛;:!?؟]$/.test(w)) { chunks.push(cur); cur = []; }
+      });
+      if (cur.length) chunks.push(cur);
+      return (capCache[key] = { words: words, times: times, chunks: chunks, fs: fs });
+    }
+    var VO_DELAY = 0.15;
+    function caption(text, a, tl, i) {
       if (!cfg.captions || !text || a <= 0) return;
-      text = String(text).replace(/[\u064B-\u0652\u0670]/g, ''); // التشكيل للنطق فقط
-      setFont(30, 600);
-      var lines = wrap(ctx, text, W - 2 * pad - 40 * s).slice(0, 3), lh = 30 * s * 1.5;
-      var bh = lines.length * lh + 30 * s, by = FY - 70 * s - bh;
-      ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(pad, by, W - 2 * pad, bh, 20 * s); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.direction = rtl ? 'rtl' : 'ltr';
-      lines.forEach(function (l, i) { ctx.fillText(l, W / 2, by + 15 * s + i * lh); });
-      ctx.globalAlpha = 1;
+      var P = capPlan(text, i), tv = tl - VO_DELAY;
+      if (tv < 0 || !P.words.length) return;
+      // المقطع الحالي: آخر مقطع بدأت أول كلماته
+      var ci = 0;
+      for (var c = 0; c < P.chunks.length; c++) if (P.times[P.chunks[c][0]][0] <= tv) ci = c;
+      var ch = P.chunks[ci], last = P.times[ch[ch.length - 1]][1];
+      if (ci === P.chunks.length - 1 && tv > last + 0.6) return; // انتهى الكلام في هذا المشهد
+      var since = tv - P.times[ch[0]][0], pop = 0.9 + 0.1 * easeBack(since / 0.22), ca = clamp(since / 0.12);
+      setFont(P.fs, 700);
+      var sp = ctx.measureText(' ').width, ws = ch.map(function (k) { return ctx.measureText(P.words[k]).width; });
+      var lineW = ws.reduce(function (x, y) { return x + y; }, 0) + sp * (ch.length - 1);
+      var fit = Math.min(1, (W - 2 * pad - 40 * s) / lineW);
+      var bh = P.fs * s * 1.7, cy = FY - 90 * s - bh / 2;
+      ctx.save();
+      ctx.globalAlpha = a * ca;
+      ctx.translate(W / 2, cy); ctx.scale(pop * fit, pop * fit);
+      ctx.fillStyle = 'rgba(10,12,18,0.62)'; roundRect(-lineW / 2 - 30 * s, -bh / 2, lineW + 60 * s, bh, 22 * s); ctx.fill();
+      ctx.textBaseline = 'middle'; ctx.direction = rtl ? 'rtl' : 'ltr'; ctx.textAlign = rtl ? 'right' : 'left';
+      var x = rtl ? lineW / 2 : -lineW / 2;
+      ch.forEach(function (k, n) {
+        var on = tv >= P.times[k][0] - 0.02, now = on && tv < P.times[k][1];
+        ctx.fillStyle = now ? GREEN : on ? '#fff' : 'rgba(255,255,255,0.55)';
+        ctx.fillText(P.words[k], x, 2 * s);
+        x += (rtl ? -1 : 1) * (ws[n] + sp);
+      });
+      ctx.restore();
     }
 
     function scene(sc, t, i) {
@@ -246,7 +288,7 @@
         ctx.fillText(sc.sub || '', W / 2, H / 2 + 90 * s);
       }
       ctx.restore();
-      caption(sc.vo, A);
+      caption(sc.vo, A, tl0, i);
     }
 
     this.draw = function (T) {
@@ -407,7 +449,7 @@
         var wm = res[1], bufs = res[2];
         var mins = cfg.scenes.map(function (sc) { return sc.min || 2.5; });
         var durs = cfg.scenes.map(function (sc, i) { var b = bufs[i]; return Math.max(mins[i], b ? b.duration + 0.45 : 0); });
-        var R = new Renderer(cfg, canvas, wm, durs);
+        var R = new Renderer(cfg, canvas, wm, durs, bufs.map(function (b) { return b ? b.duration : 0; }));
         step = 'audio';
         var dest = null; try { dest = ac.createMediaStreamDestination(); } catch (e) { dest = null; }
         var mix = ac.createGain(); mix.gain.value = 1; if (dest) mix.connect(dest);

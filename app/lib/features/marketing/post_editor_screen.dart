@@ -257,7 +257,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
             ),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: music, onChanged: (v) => setSheet(() => music = v), title: Text(tr('موسيقى خلفية هادئة'))),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: sfx, onChanged: (v) => setSheet(() => sfx = v), title: Text(tr('مؤثرات صوتية'))),
-            SwitchListTile(contentPadding: EdgeInsets.zero, value: subs, onChanged: (v) => setSheet(() => subs = v), title: Text(tr('إظهار نص التعليق على الفيديو'))),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: subs, onChanged: (v) => setSheet(() => subs = v), title: Text(tr('ترجمة متحركة كلمة بكلمة')), subtitle: Text(tr('أغلب المشاهدين يتصفحون والصوت مغلق'), style: TextStyle(fontSize: 12, color: AppColors.muted))),
             Text(tr('يستغرق الإنتاج قدر مدة المقطع تقريبًا (١٥–٢٥ ثانية). أبقِ الشاشة مفتوحة حتى يكتمل.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ),
@@ -265,25 +265,45 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     );
     if (go != true || !mounted) return;
     final status = ValueNotifier<String>(tr('يكتب سيناريو الفيديو…'));
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: Row(children: [
-          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
-          const SizedBox(width: 16),
-          Expanded(child: ValueListenableBuilder<String>(valueListenable: status, builder: (_, v, __) => Text(v))),
-        ]),
-      ),
-    );
-    var dialogOpen = true;
+    var dialogOpen = false;
+    void openDialog() {
+      if (dialogOpen || !mounted) return;
+      dialogOpen = true;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          content: Row(children: [
+            const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox(width: 16),
+            Expanded(child: ValueListenableBuilder<String>(valueListenable: status, builder: (_, v, __) => Text(v))),
+          ]),
+        ),
+      );
+    }
     void closeDialog() {
       if (dialogOpen && mounted) Navigator.of(context, rootNavigator: true).pop();
       dialogOpen = false;
     }
+    openDialog();
     try {
       final repo = ref.read(marketingRepoProvider);
       final sc = await repo.videoScript(p);
+      // ثلاث بدايات بديلة: يختار المستخدم ما يوقف المشاهد في أول ثانية ونصف
+      final hooks = [
+        for (final k in ['hook_a', 'hook_b', 'hook_c'])
+          if ((sc[k] ?? '').trim().isNotEmpty) (text: sc[k]!.trim(), vo: (sc['${k}_vo'] ?? '').trim(), style: sc['${k}_style'] ?? ''),
+      ];
+      if (hooks.length >= 2) {
+        closeDialog();
+        if (!mounted) return;
+        final pick = await _pickHook(hooks);
+        if (pick == null || !mounted) return;
+        sc['hook'] = pick.text;
+        sc['hook_vo'] = pick.vo;
+        primeAudio();
+        openDialog();
+      }
       final c = p.content;
       final en = p.lang == 'en';
       final scenes = <Map<String, dynamic>>[
@@ -339,6 +359,60 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       status.dispose();
     }
   }
+
+  Future<({String text, String vo, String style})?> _pickHook(List<({String text, String vo, String style})> hooks) async {
+    var sel = 0;
+    final ok = await showFormSheet<bool>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, setSheet) => SheetBody(
+          title: tr('اختر بداية الفيديو'),
+          submitLabel: tr('إنشاء الفيديو'),
+          onSubmit: () {
+            primeAudio(); // يجب أن تكون مباشرة عند الضغط
+            Navigator.pop(ctx, true);
+          },
+          children: [
+            Text(tr('أول ثانية ونصف تحدد هل يكمل المشاهد أو يتجاوز. اختر البداية الأقوى:'), style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 8),
+            for (var i = 0; i < hooks.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setSheet(() => sel = i),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: sel == i ? AppColors.accent : AppColors.divider, width: sel == i ? 2 : 1),
+                      color: sel == i ? AppColors.primarySoft : null,
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_hookStyleLabel(hooks[i].style), style: TextStyle(fontSize: 12, color: AppColors.accentText, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(hooks[i].text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      if (hooks[i].vo.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text('🔊 ${hooks[i].vo}', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ],
+                    ]),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    return ok == true ? hooks[sel] : null;
+  }
+
+  String _hookStyleLabel(String s) => switch (s) {
+        'question' => tr('سؤال مباشر'),
+        'number' => tr('رقم أو حقيقة'),
+        'pain' => tr('مشكلة العميل'),
+        _ => tr('بداية'),
+      };
 
   Future<bool> _save({PostStatus? status, String? msg}) async {
     _sync();

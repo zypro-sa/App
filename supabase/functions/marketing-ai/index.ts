@@ -105,6 +105,21 @@ const videoTool = {
     properties: {
       hook: { type: "string", description: "سؤال أو جملة افتتاحية قصيرة جدًا تشد الانتباه (٣–٦ كلمات) تظهر على الشاشة" },
       hook_vo: { type: "string", description: "ما يقوله المعلّق في المشهد الأول" },
+      hooks: {
+        type: "array",
+        minItems: 3,
+        maxItems: 3,
+        description: "ثلاث بدايات بديلة للمشهد الأول بأساليب مختلفة، بالترتيب: question (سؤال مباشر للعميل)، number (رقم أو حقيقة لافتة صحيحة وغير مبالغ فيها، أو مدة/خطوات واضحة)، pain (مشكلة يعانيها صاحب المنشأة). كل بداية يجب أن توقف المشاهد في أول ثانية ونصف.",
+        items: {
+          type: "object",
+          properties: {
+            style: { type: "string", enum: ["question", "number", "pain"] },
+            text: { type: "string", description: "النص على الشاشة (٣–٦ كلمات)" },
+            vo: { type: "string", description: "ما يقوله المعلّق (جملة قصيرة)" },
+          },
+          required: ["style", "text", "vo"],
+        },
+      },
       title_vo: { type: "string", description: "ما يقوله المعلّق مع عنوان الخدمة وسطرها الفرعي (جملة أو جملتان)" },
       list_title: { type: "string", description: "عنوان قصير لمشهد النقاط، مثل: نتولّى عنك كل شيء" },
       list_vo: { type: "string", description: "جملة واحدة تذكر النقاط بالترتيب بشكل طبيعي" },
@@ -112,7 +127,7 @@ const videoTool = {
       outro: { type: "string", description: "سطر قصير تحت الشعار، مثل: لخدمات وحلول الأعمال" },
       outro_vo: { type: "string", description: "جملة الختام بصوت المعلّق" },
     },
-    required: ["hook", "hook_vo", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"],
+    required: ["hook", "hook_vo", "hooks", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"],
   },
 };
 
@@ -177,7 +192,7 @@ ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية و�
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model, max_tokens: 1500, system: [...sys, ...vSys], tools: [isVideo ? videoTool : tool],
+      model, max_tokens: 2000, system: [...sys, ...vSys], tools: [isVideo ? videoTool : tool],
       // بعض النماذج الأحدث لا تقبل إجبار أداة بعينها؛ «auto» مع أداة واحدة وتعليمات صريحة يكفي
       tool_choice: { type: "auto" },
       messages: [{ role: "user", content: user }],
@@ -212,7 +227,17 @@ ${lang === "en" ? "اكتب بالإنجليزية بنبرة إعلانية و�
   const i = use.input ?? {};
   if (isVideo) {
     const keys = ["hook", "hook_vo", "title_vo", "list_title", "list_vo", "cta_vo", "outro", "outro_vo"];
-    return json(Object.fromEntries(keys.map((k) => [k, str(i[k], 400)])));
+    const res: Record<string, string> = Object.fromEntries(keys.map((k) => [k, str(i[k], 400)]));
+    // البدايات البديلة كمفاتيح مسطّحة: hook_a / hook_a_vo / hook_a_style ...
+    (Array.isArray(i.hooks) ? i.hooks : []).slice(0, 3).forEach((h: { style?: unknown; text?: unknown; vo?: unknown }, n: number) => {
+      const k = "hook_" + "abc"[n];
+      const text = str(h?.text, 120);
+      if (!text) return;
+      res[k] = text;
+      res[k + "_vo"] = str(h?.vo, 400);
+      res[k + "_style"] = ["question", "number", "pain"].includes(String(h?.style)) ? String(h?.style) : "";
+    });
+    return json(res);
   }
   return json({
     headline: str(i.headline, 120),
