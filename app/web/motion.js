@@ -514,7 +514,11 @@
         var R = outs[0].R;
         step = 'audio';
         var dest = null; try { dest = ac.createMediaStreamDestination(); } catch (e) { dest = null; }
-        var mix = ac.createGain(); mix.gain.value = 1; if (dest) mix.connect(dest);
+        var mix = ac.createGain(); mix.gain.value = 0.9;
+        // محدِّد في نهاية المزيج: يمنع التشويش (clipping) حين يجتمع الصوت والموسيقى والمؤثرات فيحافظ على خامة الصوت
+        var lim = null;
+        try { lim = ac.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12; } catch (e) { lim = null; }
+        if (dest) { if (lim) { mix.connect(lim); lim.connect(dest); } else mix.connect(dest); }
         var snd = new Sound(ac, mix);
         step = 'stream';
         var types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -598,7 +602,7 @@
               if (i === 0) snd.boom(at);
               if (sc.k === 'cta') snd.boom(at + .25);
             }
-            if (bufs[i]) { var src = ac.createBufferSource(); src.buffer = bufs[i]; var g = ac.createGain(); g.gain.value = 1.1; src.connect(g).connect(mix); src.start(at + VO_DELAY); }
+            if (bufs[i]) { var src = ac.createBufferSource(); src.buffer = bufs[i]; var g = ac.createGain(); g.gain.value = 1.0; src.connect(g).connect(mix); src.start(at + VO_DELAY); }
           });
           // بدون تقطيع (timeslice): سفاري يكتب MP4 مقسّمًا فتقرأ برامج المشاركة أول جزء فقط (٣ ثوانٍ)
           try { outs.forEach(function (o) { o.rec.start(); }); }
