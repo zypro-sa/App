@@ -343,15 +343,9 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
         for (final k in ['hook_a', 'hook_b', 'hook_c'])
           if ((sc[k] ?? '').trim().isNotEmpty) (text: sc[k]!.trim(), vo: (sc['${k}_vo'] ?? '').trim(), style: sc['${k}_style'] ?? ''),
       ];
-      if (hooks.length >= 2) {
-        closeDialog();
-        if (!mounted) return;
-        final pick = await _pickHook(hooks);
-        if (pick == null || !mounted) return;
-        sc['hook'] = pick.text;
-        sc['hook_vo'] = pick.vo;
-        primeAudio();
-        openDialog();
+      if (hooks.isNotEmpty) {
+        sc['hook'] = hooks.first.text;
+        sc['hook_vo'] = hooks.first.vo;
       }
       final c = p.content;
       final en = p.lang == 'en';
@@ -401,6 +395,12 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
         cta,
         logo,
       ];
+      // مراجعة السيناريو: اختيار البداية وتعديل كل جملة يقولها المعلّق قبل إنتاج الصوت
+      closeDialog();
+      if (!mounted) return;
+      final ok = await _reviewScript(scenes, hooks);
+      if (ok != true || !mounted) return;
+      openDialog();
       status.value = tr('يجهّز التعليق الصوتي…');
       final audio = await repo.voiceover(lang: p.lang, voice: voice, dialect: isEn ? 'msa' : dialect, texts: [for (final x in scenes) '${x['vo']}']);
       closeDialog();
@@ -444,51 +444,99 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     }
   }
 
-  Future<({String text, String vo, String style})?> _pickHook(List<({String text, String vo, String style})> hooks) async {
+  String _sceneLabel(Map<String, dynamic> sc) => switch (sc['k']) {
+        'hook' => tr('البداية'),
+        'title' => sc['tone'] == 'warn' ? tr('المشكلة') : tr('الخدمة'),
+        'list' => sc['mark'] == 'x' ? tr('الأخطاء الشائعة') : tr('النقاط'),
+        'ba' => tr('قبل وبعد'),
+        'cta' => tr('الدعوة'),
+        'logo' => tr('الختام'),
+        _ => tr('مشهد'),
+      };
+
+  /// مراجعة سيناريو الفيديو قبل إنتاج الصوت: اختيار البداية، وتعديل نص البداية على الشاشة،
+  /// وتعديل ما يقوله المعلّق في كل مشهد. يعدّل [scenes] مباشرة.
+  Future<bool> _reviewScript(List<Map<String, dynamic>> scenes, List<({String text, String vo, String style})> hooks) async {
     var sel = 0;
-    final ok = await showFormSheet<bool>(
-      context,
-      StatefulBuilder(
-        builder: (ctx, setSheet) => SheetBody(
-          title: tr('اختر بداية الفيديو'),
-          submitLabel: tr('إنشاء الفيديو'),
-          onSubmit: () {
-            primeAudio(); // يجب أن تكون مباشرة عند الضغط
-            Navigator.pop(ctx, true);
-          },
-          children: [
-            Text(tr('أول ثانية ونصف تحدد هل يكمل المشاهد أو يتجاوز. اختر البداية الأقوى:'), style: TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 8),
-            for (var i = 0; i < hooks.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => setSheet(() => sel = i),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
+    final hookText = TextEditingController(text: '${scenes.first['text'] ?? ''}');
+    final vo = [for (final sc in scenes) TextEditingController(text: '${sc['vo'] ?? ''}')];
+    try {
+      final ok = await showFormSheet<bool>(
+        context,
+        StatefulBuilder(
+          builder: (ctx, setSheet) => SheetBody(
+            title: tr('مراجعة السيناريو'),
+            submitLabel: tr('إنشاء الفيديو'),
+            onSubmit: () {
+              primeAudio(); // يجب أن تكون مباشرة عند الضغط
+              Navigator.pop(ctx, true);
+            },
+            children: [
+              if (hooks.length >= 2) ...[
+                Text(tr('أول ثانية ونصف تحدد هل يكمل المشاهد أو يتجاوز. اختر البداية الأقوى:'), style: TextStyle(color: AppColors.muted)),
+                for (var i = 0; i < hooks.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: sel == i ? AppColors.accent : AppColors.divider, width: sel == i ? 2 : 1),
-                      color: sel == i ? AppColors.primarySoft : null,
+                      onTap: () => setSheet(() {
+                        sel = i;
+                        hookText.text = hooks[i].text;
+                        vo.first.text = hooks[i].vo;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: sel == i ? AppColors.accent : AppColors.divider, width: sel == i ? 2 : 1),
+                          color: sel == i ? AppColors.primarySoft : null,
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(_hookStyleLabel(hooks[i].style), style: TextStyle(fontSize: 12, color: AppColors.accentText, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 2),
+                          Text(hooks[i].text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
                     ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_hookStyleLabel(hooks[i].style), style: TextStyle(fontSize: 12, color: AppColors.accentText, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
-                      Text(hooks[i].text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                      if (hooks[i].vo.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text('🔊 ${hooks[i].vo}', style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                      ],
-                    ]),
                   ),
-                ),
+                const SizedBox(height: 16),
+              ],
+              Text(tr('نص التعليق الصوتي'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(tr('هذا ما سيقوله المعلّق في كل مشهد. عدّل أي جملة قبل الإنتاج، واترك الحقل فارغًا ليبقى المشهد بلا صوت.'),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: hookText,
+                decoration: InputDecoration(labelText: tr('نص البداية على الشاشة')),
               ),
-          ],
+              const SizedBox(height: 10),
+              for (var i = 0; i < scenes.length; i++) ...[
+                TextField(
+                  controller: vo[i],
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: InputDecoration(labelText: '🔊 ${_sceneLabel(scenes[i])}'),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ),
         ),
-      ),
-    );
-    return ok == true ? hooks[sel] : null;
+      );
+      if (ok != true) return false;
+      final h = hookText.text.trim();
+      if (h.isNotEmpty) scenes.first['text'] = h;
+      for (var i = 0; i < scenes.length; i++) {
+        scenes[i]['vo'] = vo[i].text.trim();
+      }
+      return true;
+    } finally {
+      hookText.dispose();
+      for (final c in vo) {
+        c.dispose();
+      }
+    }
   }
 
   String _sizeLabel(String f) => switch (f) {
