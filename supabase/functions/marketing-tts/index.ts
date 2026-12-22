@@ -5,7 +5,8 @@
 //   Microsoft Azure Speech: AZURE_SPEECH_KEY · AZURE_SPEECH_REGION (مثل uaenorth)
 //   ElevenLabs:             ELEVENLABS_API_KEY · (اختياري) ELEVENLABS_VOICE_MALE · ELEVENLABS_VOICE_FEMALE
 //   اللهجة السعودية: عبر ElevenLabs دائمًا بصوت «فهد» (اللهجة السعودية البيضاء) أو ELEVENLABS_VOICE_SAUDI
-// الطلب: { lang: ar|en, voice: male|female, dialect?: msa|saudi, texts: string[] }   (جملة لكل مشهد، حتى ٨)
+// الطلب: { lang: ar|en, voice: male|female, dialect?: msa|saudi, voice_id?: string, texts: string[] }
+//   voice_id: صوت محدد من حساب ElevenLabs (يُختار في التطبيق) · { action: "list_voices" } يعيد أصوات الحساب   (جملة لكل مشهد، حتى ٨)
 // الرد:  { audio: string[], voice, provider }  — mp3 بترميز base64 لكل جملة (أو "" إن تعذّرت جملة)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -54,6 +55,26 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+
+  // أصوات حساب ElevenLabs (ما أضفته في My Voices أولًا) ليختار منها التطبيق
+  if (body.action === "list_voices") {
+    if (!elKey) return json({ error: "saudi_not_configured" }, 503);
+    const r = await fetch("https://api.elevenlabs.io/v2/voices?page_size=100&include_total_count=false", { headers: { "xi-api-key": elKey } });
+    if (!r.ok) { console.error("elevenlabs voices", r.status, (await r.text()).slice(0, 200)); return json({ error: r.status === 401 ? "bad_key" : "voices" }, 502); }
+    const d = await r.json();
+    // deno-lint-ignore no-explicit-any
+    const voices = (d.voices ?? []).map((v: any) => ({
+      id: String(v.voice_id ?? ""),
+      name: String(v.name ?? "").slice(0, 80),
+      category: String(v.category ?? ""),
+      accent: String(v.labels?.accent ?? v.labels?.language ?? ""),
+      gender: String(v.labels?.gender ?? ""),
+    })).filter((v: { id: string }) => /^[A-Za-z0-9]{10,40}$/.test(v.id))
+      // أصواتك المضافة قبل الأصوات الجاهزة
+      .sort((a: { category: string }, b: { category: string }) => (a.category === "premade" ? 1 : 0) - (b.category === "premade" ? 1 : 0));
+    return json({ voices, default_saudi: ELEVEN_SAUDI });
+  }
+
   const lang = body.lang === "en" ? "en" : "ar";
   const saudi = lang === "ar" && body.dialect === "saudi";
   // اللهجة السعودية لا يقرؤها صوت Azure بشكل طبيعي، فتمر دائمًا عبر ElevenLabs
@@ -61,6 +82,7 @@ Deno.serve(async (req) => {
   const provider = saudi ? "elevenlabs" : azKey && region ? "azure" : elKey ? "elevenlabs" : "";
   if (!provider) return json({ error: "not_configured" }, 503);
   const gender = body.voice === "female" ? "female" : "male";
+  const pickedVoice = /^[A-Za-z0-9]{10,40}$/.test(String(body.voice_id ?? "")) ? String(body.voice_id) : "";
   const texts: string[] = (Array.isArray(body.texts) ? body.texts : []).slice(0, 8).map((t: unknown) => String(t ?? "").trim().slice(0, 600));
   if (!texts.some(Boolean)) return json({ error: "no_text" }, 400);
 
@@ -88,7 +110,7 @@ Deno.serve(async (req) => {
 
   const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
   const eleven = async (t: string, attempt = 0): Promise<string> => {
-    const voiceId = saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender];
+    const voiceId = pickedVoice || (saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender]);
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
       method: "POST",
       headers: { "xi-api-key": elKey!, "Content-Type": "application/json", Accept: "audio/mpeg" },
@@ -119,7 +141,7 @@ Deno.serve(async (req) => {
     } else {
       audio = await Promise.all(texts.map(one));
     }
-    return json({ audio, provider, voice: provider === "azure" ? AZURE_VOICES[lang][gender] : saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender] });
+    return json({ audio, provider, voice: provider === "azure" ? AZURE_VOICES[lang][gender] : pickedVoice || (saudi ? ELEVEN_SAUDI : ELEVEN_VOICES[gender]) });
   } catch (e) {
     return json({ error: e instanceof BadKey ? "bad_key" : "tts" }, 502);
   }

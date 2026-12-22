@@ -25,10 +25,11 @@ class CompanyInfo {
   static String videoOutroVoEn = '';
   static bool videoShowContact = true;
   static String videoDialect = 'msa'; // msa | saudi
+  static String videoVoiceId = ''; // صوت ElevenLabs الافتراضي للتعليق السعودي (فارغ = فهد)
 
   static const _cols =
       'company_name_ar, company_name_en, cr_number, vat_number, city_ar, city_en, phone, website, email, meeting_reminder_minutes, '
-      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact, video_dialect';
+      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact, video_dialect, video_voice_id';
 
   /// المدينة وحدها (قبل الشرطة): «الجبيل» / «Jubail»
   static String get cityShortAr => cityAr.split('–').first.trim();
@@ -70,6 +71,7 @@ class CompanyInfo {
     videoOutroVoEn = (m['video_outro_vo_en'] as String?)?.trim() ?? videoOutroVoEn;
     videoShowContact = m['video_show_contact'] as bool? ?? videoShowContact;
     videoDialect = m['video_dialect'] == 'saudi' ? 'saudi' : 'msa';
+    videoVoiceId = (m['video_voice_id'] as String?) ?? '';
   }
 
   /// يحفظها المالك من لوحة التحكم

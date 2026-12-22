@@ -4,6 +4,7 @@ import '../../core/company_info.dart';
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../marketing/voice_picker.dart';
 
 /// لوحة التحكم ← بيانات الشركة: تظهر في ترويسة المستندات والتقارير وتذييلها وخانة Zypro في العقود ومنشورات التسويق.
 class CompanySettingsSheet extends StatefulWidget {
@@ -182,7 +183,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
   final _c = <String, TextEditingController>{};
   String _accent = '#18C894';
   bool _contact = true, _busy = false, _loading = true;
-  String _dialect = 'msa';
+  String _dialect = 'msa', _voiceId = '';
 
   static List<(String, String, TextDirection?, String?)> get _fields => [
         ('video_cta_ar', tr('زر الدعوة بالعربي'), null, null),
@@ -217,6 +218,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
         _accent = CompanyInfo.videoAccent.toUpperCase();
         _contact = CompanyInfo.videoShowContact;
         _dialect = CompanyInfo.videoDialect;
+        _voiceId = CompanyInfo.videoVoiceId;
         _loading = false;
       });
     });
@@ -241,6 +243,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
     values['video_accent'] = _accent;
     values['video_show_contact'] = _contact;
     values['video_dialect'] = _dialect;
+    values['video_voice_id'] = _voiceId;
     setState(() => _busy = true);
     try {
       await CompanyInfo.save(values);
@@ -303,7 +306,7 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
                 SegmentedButton<String>(
                   showSelectedIcon: false,
                   segments: [
-                    ButtonSegment(value: 'saudi', label: Text(tr('سعودية · صوت فهد'))),
+                    ButtonSegment(value: 'saudi', label: Text(tr('سعودية'))),
                     ButtonSegment(value: 'msa', label: Text(tr('فصحى'))),
                   ],
                   selected: {_dialect},
@@ -311,6 +314,10 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(tr('السعودية تحتاج اشتراك ElevenLabs ومفتاحه في Supabase. ويمكن تغييرها لكل فيديو.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                if (_dialect == 'saudi') ...[
+                  const SizedBox(height: 10),
+                  VoicePicker(value: _voiceId, onChanged: (v) => setState(() => _voiceId = v)),
+                ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _contact,

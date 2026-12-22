@@ -267,9 +267,12 @@ class MarketingRepository {
   }
 
   /// التعليق الصوتي (Azure). يعيد null إن لم تُضف مفاتيح الخدمة بعد.
-  Future<List<String>?> voiceover({required String lang, required String voice, required List<String> texts, String dialect = 'msa'}) async {
+  Future<List<String>?> voiceover({required String lang, required String voice, required List<String> texts, String dialect = 'msa', String voiceId = ''}) async {
     try {
-      final res = await _db.functions.invoke('marketing-tts', body: {'lang': lang, 'voice': voice, 'dialect': dialect, 'texts': texts});
+      final res = await _db.functions.invoke('marketing-tts', body: {
+        'lang': lang, 'voice': voice, 'dialect': dialect, 'texts': texts,
+        if (voiceId.isNotEmpty) 'voice_id': voiceId,
+      });
       final d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
       return ((d['audio'] ?? const []) as List).map((e) => '$e').toList();
     } on FunctionException catch (e) {
@@ -286,6 +289,24 @@ class MarketingRepository {
     }
   }
 
+  /// أصوات حساب ElevenLabs (أصواتك المضافة أولًا). يُحفظ في الذاكرة طوال الجلسة.
+  static ({List<TtsVoice> voices, String defaultSaudi})? _voicesCache;
+  Future<({List<TtsVoice> voices, String defaultSaudi})> ttsVoices({bool force = false}) async {
+    if (!force && _voicesCache != null) return _voicesCache!;
+    try {
+      final res = await _db.functions.invoke('marketing-tts', body: {'action': 'list_voices'});
+      final d = Map<String, dynamic>.from((res.data ?? const {}) as Map);
+      final list = [for (final v in (d['voices'] ?? const []) as List) TtsVoice.fromJson(Map<String, dynamic>.from(v as Map))];
+      return _voicesCache = (voices: list, defaultSaudi: '${d['default_saudi'] ?? ''}');
+    } on FunctionException catch (e) {
+      final det = e.details;
+      final code = det is Map ? '${det['error']}' : '';
+      if (code == 'saudi_not_configured') throw Exception(tr('أضف مفتاح ElevenLabs أولًا'));
+      if (code == 'bad_key') throw Exception(tr('مفتاح خدمة الصوت غير صحيح'));
+      throw Exception(tr('تعذّر جلب الأصوات من ElevenLabs'));
+    }
+  }
+
   String _aiError(String code) => switch (code) {
         'forbidden' => tr('ليست لديك صلاحية إنشاء محتوى التسويق'),
         'not_configured' => tr('مفتاح الذكاء الاصطناعي غير مضاف'),
@@ -295,6 +316,21 @@ class MarketingRepository {
 }
 
 final marketingRepoProvider = Provider((_) => MarketingRepository());
+
+/// صوت من حساب ElevenLabs
+class TtsVoice {
+  const TtsVoice({required this.id, required this.name, this.category = '', this.accent = '', this.gender = ''});
+  final String id, name, category, accent, gender;
+  bool get premade => category == 'premade';
+  String get label => [name, if (accent.isNotEmpty) accent].join(' · ');
+  factory TtsVoice.fromJson(Map<String, dynamic> j) => TtsVoice(
+        id: '${j['id'] ?? ''}',
+        name: '${j['name'] ?? ''}',
+        category: '${j['category'] ?? ''}',
+        accent: '${j['accent'] ?? ''}',
+        gender: '${j['gender'] ?? ''}',
+      );
+}
 final marketingPostsProvider = FutureProvider<List<MarketingPost>>((ref) => ref.watch(marketingRepoProvider).posts());
 
 /// خدمة في شجرة الخدمات (الجهة/القسم › التصنيف الرئيسي › الفرعي)

@@ -2601,4 +2601,12 @@ const Map<String, String> enStrings = {
   'الدعوة': 'Call to action',
   'الختام': 'Closing',
   'مشهد': 'Scene',
+  'صوت المعلّق': 'Narrator voice',
+  'فهد · الافتراضي': 'Fahad · default',
+  'جاهز': 'stock',
+  'تحديث القائمة': 'Refresh list',
+  'لإضافة صوت: افتح Voice Library في ElevenLabs واضغط Add to My Voices، ثم حدّث القائمة.': 'To add a voice: open Voice Library in ElevenLabs, press Add to My Voices, then refresh the list.',
+  'أضف مفتاح ElevenLabs أولًا': 'Add the ElevenLabs key first',
+  'تعذّر جلب الأصوات من ElevenLabs': 'Could not load voices from ElevenLabs',
+  'سعودية': 'Saudi',
 };
