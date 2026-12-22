@@ -17,6 +17,7 @@ import '../../widgets/common.dart';
 import '../../widgets/forms.dart';
 import '../../data/repository.dart' show profileProvider;
 import 'marketing_data.dart';
+import 'voice_picker.dart';
 import 'post_art.dart';
 import 'post_icons.dart';
 import 'service_picker.dart';
@@ -235,6 +236,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
     if (!mounted) return;
     final isEn = p.lang == 'en';
     var dialect = CompanyInfo.videoDialect;
+    var voiceId = CompanyInfo.videoVoiceId;
     final go = await showFormSheet<bool>(
       context,
       StatefulBuilder(
@@ -267,13 +269,17 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
               SegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
-                  ButtonSegment(value: 'saudi', label: Text(tr('سعودية · صوت فهد'))),
+                  ButtonSegment(value: 'saudi', label: Text(tr('سعودية'))),
                   ButtonSegment(value: 'msa', label: Text(tr('فصحى'))),
                 ],
                 selected: {dialect},
                 onSelectionChanged: (v) => setSheet(() => dialect = v.first),
               ),
               const SizedBox(height: 10),
+              if (dialect == 'saudi') ...[
+                VoicePicker(value: voiceId, onChanged: (v) => voiceId = v),
+                const SizedBox(height: 10),
+              ],
             ],
             // صوت فهد رجالي؛ اختيار رجل/امرأة للفصحى والإنجليزي
             if (isEn || dialect == 'msa')
@@ -402,7 +408,7 @@ class _PostEditorScreenState extends ConsumerState<PostEditorScreen> {
       if (ok != true || !mounted) return;
       openDialog();
       status.value = tr('يجهّز التعليق الصوتي…');
-      final audio = await repo.voiceover(lang: p.lang, voice: voice, dialect: isEn ? 'msa' : dialect, texts: [for (final x in scenes) '${x['vo']}']);
+      final audio = await repo.voiceover(lang: p.lang, voice: voice, dialect: isEn ? 'msa' : dialect, voiceId: !isEn && dialect == 'saudi' ? voiceId : '', texts: [for (final x in scenes) '${x['vo']}']);
       closeDialog();
       if (!mounted) return;
       if (audio == null) showSnack(context, tr('التعليق الصوتي غير مفعّل بعد؛ سيُنتج الفيديو بنص على الشاشة'));
