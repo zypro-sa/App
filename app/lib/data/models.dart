@@ -438,6 +438,7 @@ class Client {
     this.vatNumber,
     this.address,
     this.fromDaftra = false,
+    this.locale = 'ar',
   });
 
   final String id;
@@ -449,6 +450,8 @@ class Client {
   final String? vatNumber;
   final String? address;
   final bool fromDaftra;
+  /// لغة التواصل مع العميل (رسائل الجوال والدعوات): ar | en
+  final String locale;
 
   String get initial => name.isEmpty ? tr('؟') : name.characters.first;
 
@@ -462,6 +465,7 @@ class Client {
         vatNumber: m['vat_number'] as String?,
         address: m['address'] as String?,
         fromDaftra: m['daftra_id'] != null,
+        locale: m['locale'] == 'en' ? 'en' : 'ar',
       );
 }
 
