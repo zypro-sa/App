@@ -45,24 +45,37 @@ const riyadhStamp = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOStrin
 const dayFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" });
 // النصوص الافتراضية؛ تُستبدل بما يُحفظ في org_settings.sms_templates من لوحة التحكم.
 // السطر الذي يبقى بعد التعبئة عنوانًا بلا قيمة (مثل «المرجع:») يُحذف.
-const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}", "{DAY}", "{TIME}"];
+// لكل رسالة قالبان: عربي، وإنجليزي بمفتاح ينتهي بـ _en. العميل حسب clients.locale، والفريق حسب profiles.locale.
+const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}"];
+const PLACEHOLDERS_EN = ["{TITLE}", "{DAY}", "{TIME}", "{PLACE}", "{CLIENT}", "{REF}", "{PHONE}"];
 const DEFAULTS: Record<string, string> = {
-  created_client: "عميلنا العزيز، تم تحديد موعد اجتماعكم مع Zypro:\n{العنوان}\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}\nللاستفسار: {هاتف_الشركة}",
+  created_client: "تم تحديد موعد اجتماعكم\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}",
   created_team: "تمت دعوتك لاجتماع: {العنوان} مع {العميل}\nيوم {اليوم} الساعة {الوقت}\n{المكان}",
-  rescheduled_client: "عميلنا العزيز، تم تغيير موعد اجتماعكم مع Zypro إلى:\nيوم {اليوم} الساعة {الوقت}\n{العنوان}\n{المكان}\nالمرجع: {المرجع}\nللاستفسار: {هاتف_الشركة}",
+  rescheduled_client: "تم تغيير موعد اجتماعكم إلى\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}",
   rescheduled_team: "تغيّر موعد اجتماع {العنوان} مع {العميل} إلى يوم {اليوم} الساعة {الوقت}.\n{المكان}",
-  reminder_client: "تذكير: اجتماعكم مع Zypro يوم {اليوم} الساعة {الوقت}.\n{العنوان}\n{المكان}",
+  reminder_client: "تذكير: موعد اجتماعكم يوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}",
   reminder_team: "تذكير: اجتماع {العنوان} مع {العميل} يوم {اليوم} الساعة {الوقت}.\n{المكان}",
-  postponed_client: "عميلنا العزيز، تم تأجيل اجتماعكم مع Zypro ({العنوان}) المقرر يوم {اليوم}، وسنتواصل معكم لتحديد موعد جديد.\nللاستفسار: {هاتف_الشركة}",
+  postponed_client: "نعتذر، تم تأجيل اجتماعكم المقرر يوم {اليوم}، وسنتواصل معكم لتحديد موعد جديد.\nللاستفسار: {هاتف_الشركة}",
   postponed_team: "تأجّل اجتماع {العنوان} مع {العميل} المقرر يوم {اليوم}، وسيُحدَّد موعد جديد.",
-  cancelled_client: "عميلنا العزيز، نعتذر عن تعذّر انعقاد اجتماعكم مع Zypro ({العنوان}) المقرر يوم {اليوم}. سنتواصل معكم قريبًا.\nللاستفسار: {هاتف_الشركة}",
+  cancelled_client: "نعتذر عن تعذّر انعقاد اجتماعكم المقرر يوم {اليوم}، وسنتواصل معكم قريبًا.\nللاستفسار: {هاتف_الشركة}",
   cancelled_team: "تعذّر انعقاد اجتماع {العنوان} مع {العميل} المقرر يوم {اليوم}.",
-  thanks_client: "شكرًا لحضوركم اجتماع اليوم مع Zypro.\nستصلكم تفاصيل المحضر على بريدكم الإلكتروني.\nللاستفسار: {هاتف_الشركة}",
+  thanks_client: "شكرًا لحضوركم اجتماع اليوم.\nستصلكم تفاصيل المحضر على بريدكم الإلكتروني.",
+  created_client_en: "Your meeting has been scheduled\n{DAY} at {TIME}\n{PLACE}\nRef: {REF}",
+  created_team_en: "You are invited to a meeting: {TITLE} with {CLIENT}\n{DAY} at {TIME}\n{PLACE}",
+  rescheduled_client_en: "Your meeting has been rescheduled to\n{DAY} at {TIME}\n{PLACE}\nRef: {REF}",
+  rescheduled_team_en: "Meeting {TITLE} with {CLIENT} moved to {DAY} at {TIME}.\n{PLACE}",
+  reminder_client_en: "Reminder: your meeting is on {DAY} at {TIME}\n{PLACE}\nRef: {REF}",
+  reminder_team_en: "Reminder: {TITLE} with {CLIENT} on {DAY} at {TIME}.\n{PLACE}",
+  postponed_client_en: "We are sorry, your meeting on {DAY} has been postponed. We will contact you to set a new time.\nInquiries: {PHONE}",
+  postponed_team_en: "Meeting {TITLE} with {CLIENT} on {DAY} was postponed.",
+  cancelled_client_en: "We are sorry, your meeting on {DAY} could not take place. We will contact you soon.\nInquiries: {PHONE}",
+  cancelled_team_en: "Meeting {TITLE} with {CLIENT} on {DAY} did not take place.",
+  thanks_client_en: "Thank you for attending today's meeting.\nThe minutes will be sent to your email.",
 };
 function fill(tpl: string, v: Record<string, string>): string {
   // «مع {العميل}» بلا عميل: تُحذف العبارة كلها
   for (const [k, val] of Object.entries(v)) {
-    if (!val) tpl = tpl.split(` مع ${k}`).join("").split(`مع ${k}`).join("");
+    if (!val) tpl = tpl.split(` مع ${k}`).join("").split(`مع ${k}`).join("").split(` with ${k}`).join("");
   }
   return tpl.split("\n").map((line) => {
     let empty = false;
@@ -78,7 +91,7 @@ function fill(tpl: string, v: Record<string, string>): string {
 }
 
 const timeFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", hour12: true });
-// للنصوص ثنائية اللغة: {DAY} = Thu 24 Dec · {TIME} = 2:30 PM
+// القوالب الإنجليزية: {DAY} = Thu 24 Dec · {TIME} = 2:30 PM
 const dayEn = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", weekday: "short", day: "numeric", month: "short" });
 const timeEn = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", hour12: true });
 
@@ -101,7 +114,7 @@ Deno.serve(async (req) => {
   const key = (Deno.env.get("TAQNYAT_API_KEY") ?? "").trim();
   const sender = (Deno.env.get("TAQNYAT_SENDER") ?? "Zypro").trim();
   if (action === "status") return json({ configured: !!key, sender });
-  if (action === "templates") return json({ defaults: DEFAULTS, placeholders: PLACEHOLDERS });
+  if (action === "templates") return json({ defaults: DEFAULTS, placeholders: PLACEHOLDERS, placeholders_en: PLACEHOLDERS_EN });
   if (action !== "event") return json({ error: "bad_action" }, 400);
 
   // الاجتماع بصلاحيات المستخدم: من لا يرى الاجتماع لا يرسل عنه
@@ -113,7 +126,7 @@ Deno.serve(async (req) => {
   const { data: seen } = await userDb.from("meetings").select("id").eq("id", meetingId).maybeSingle();
   if (!seen) return json({ error: "meeting_not_found" }, 404);
   const { data: m } = await admin.from("meetings")
-    .select("id, ref, title, start_at, end_at, type, location, status, client_id, client:clients(name)")
+    .select("id, ref, title, start_at, end_at, type, location, status, client_id, client:clients(name, locale)")
     .eq("id", meetingId).single();
   const { data: cfg } = await admin.from("org_settings")
     .select("sms_enabled, sms_team, sms_thanks, sms_reminder_minutes, sms_templates, phone").eq("id", 1).maybeSingle();
@@ -158,9 +171,12 @@ Deno.serve(async (req) => {
   const client = uniq([main ? normPhone(main.phone) : null, ...withPhone.filter((c) => invitedContacts.has(c.id)).map((c) => normPhone(c.phone))]);
   const teamIds = (att ?? []).map((a) => a.user_id).filter((u) => u && u !== auth.user.id);
   const { data: team } = cfg?.sms_team !== false && teamIds.length
-    ? await admin.from("profiles").select("phone").in("id", teamIds).eq("is_active", true)
+    ? await admin.from("profiles").select("phone, locale").in("id", teamIds).eq("is_active", true)
     : { data: [] };
-  const teamPhones = uniq((team ?? []).map((p) => normPhone(p.phone))).filter((p) => !client.includes(p));
+  const teamOf = (lang: string) => uniq((team ?? []).filter((p) => (p.locale === "en" ? "en" : "ar") === lang).map((p) => normPhone(p.phone))).filter((p) => !client.includes(p));
+  const teamAr = teamOf("ar"), teamEn = teamOf("en");
+  // deno-lint-ignore no-explicit-any
+  const clientLang = (m as any).client?.locale === "en" ? "en" : "ar";
 
   // نص الرسائل: القالب المعدّل من لوحة التحكم أو الافتراضي
   const start = new Date(m.start_at), end = new Date(m.end_at);
@@ -174,11 +190,27 @@ Deno.serve(async (req) => {
     "{العميل}": String((m as any).client?.name ?? "").slice(0, 60),
     "{المرجع}": String(m.ref ?? ""),
     "{هاتف_الشركة}": String(cfg?.phone ?? ""),
+    // القوالب الإنجليزية
+    "{TITLE}": String(m.title ?? "").slice(0, 80),
     "{DAY}": dayEn.format(start),
     "{TIME}": timeEn.format(start),
+    "{PLACE}": m.type === "online" ? (loc ? `Online: ${loc}` : "Online") : m.type === "call" ? "Phone call" : `Location: ${loc || "Zypro office"}`,
+    // deno-lint-ignore no-explicit-any
+    "{CLIENT}": String((m as any).client?.name ?? "").slice(0, 60),
+    "{REF}": String(m.ref ?? ""),
+    "{PHONE}": String(cfg?.phone ?? ""),
   };
   const custom = (cfg?.sms_templates ?? {}) as Record<string, string>;
-  const text = (k: string) => fill(String(custom[k] ?? "").trim() || DEFAULTS[k], vars);
+  const text = (k: string, lang = "ar") => {
+    const key = lang === "en" ? `${k}_en` : k;
+    return fill(String(custom[key] ?? "").trim() || DEFAULTS[key], vars);
+  };
+  // رسالة العميل بلغته، ورسالة الفريق لكل عضو بلغته
+  const toClient = (kind: string, k: string, at?: Date) => send(kind, "client", client, text(k, clientLang), at);
+  const toTeam = async (kind: string, k: string, at?: Date) => {
+    await send(kind, "team", teamAr, text(k, "ar"), at);
+    await send(kind, "team", teamEn, text(k, "en"), at);
+  };
 
   // إلغاء ما جُدول لدى تقنيات (تذكير / شكر) لهذا الاجتماع
   const cancelScheduled = async () => {
@@ -200,8 +232,8 @@ Deno.serve(async (req) => {
     if (!lead) return;
     const at = new Date(start.getTime() - lead * MIN);
     if (at.getTime() < Date.now() + 10 * MIN) return; // الموعد أقرب من وقت التذكير
-    await send("reminder", "client", client, text("reminder_client"), at);
-    await send("reminder", "team", teamPhones, text("reminder_team"), at);
+    await toClient("reminder", "reminder_client", at);
+    await toTeam("reminder", "reminder_team", at);
   };
   const already = async (kind: string) => {
     const { count } = await admin.from("meeting_sms").select("id", { count: "exact", head: true })
@@ -213,35 +245,34 @@ Deno.serve(async (req) => {
   switch (event) {
     case "created":
       if (!upcoming || m.status !== "scheduled" || await already("created")) break;
-      await send("created", "client", client, text("created_client"));
-      await send("created", "team", teamPhones, text("created_team"));
+      await toClient("created", "created_client");
+      await toTeam("created", "created_team");
       await scheduleReminders();
       break;
     case "rescheduled":
       await cancelScheduled();
       if (!upcoming || m.status !== "scheduled") break;
-      await send("rescheduled", "client", client, text("rescheduled_client"));
-      await send("rescheduled", "team", teamPhones, text("rescheduled_team"));
+      await toClient("rescheduled", "rescheduled_client");
+      await toTeam("rescheduled", "rescheduled_team");
       await scheduleReminders();
       break;
     case "postponed":
       await cancelScheduled();
-      await send("postponed", "client", client, text("postponed_client"));
-      await send("postponed", "team", teamPhones, text("postponed_team"));
+      await toClient("postponed", "postponed_client");
+      await toTeam("postponed", "postponed_team");
       break;
     case "cancelled":
       await cancelScheduled();
-      await send("cancelled", "client", client, text("cancelled_client"));
-      await send("cancelled", "team", teamPhones, text("cancelled_team"));
+      await toClient("cancelled", "cancelled_client");
+      await toTeam("cancelled", "cancelled_team");
       break;
     case "done": {
       if (m.status !== "done") break;
       await cancelScheduled(); // لا تذكير بعد انعقاده
       if (cfg?.sms_thanks === false || await already("thanks")) break;
-      const thanks = text("thanks_client");
       const after = new Date(end.getTime() + 5 * MIN);
-      if (after.getTime() > Date.now() + 10 * MIN) await send("thanks", "client", client, thanks, after); // بعد انتهاء مدته
-      else if (Date.now() - end.getTime() < 12 * 3600_000) await send("thanks", "client", client, thanks); // انتهى قبل قليل
+      if (after.getTime() > Date.now() + 10 * MIN) await toClient("thanks", "thanks_client", after); // بعد انتهاء مدته
+      else if (Date.now() - end.getTime() < 12 * 3600_000) await toClient("thanks", "thanks_client"); // انتهى قبل قليل
       break; // سُجّل انعقاده بعد أكثر من ١٢ ساعة: لا شكر متأخر
     }
     case "reopened":
@@ -251,5 +282,5 @@ Deno.serve(async (req) => {
     default:
       return json({ error: "bad_event" }, 400);
   }
-  return json({ ok: true, client: client.length, team: teamPhones.length });
+  return json({ ok: true, client: client.length, team: teamAr.length + teamEn.length, lang: clientLang });
 });

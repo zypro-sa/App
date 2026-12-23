@@ -206,6 +206,36 @@ class _ClientBody extends ConsumerWidget {
             muted: c.vatNumber == null,
             onTap: canEdit ? () => editField('vat_number', tr('الرقم الضريبي'), c.vatNumber) : null,
           ),
+          FormRow(
+            label: tr('لغة التواصل'),
+            value: c.locale == 'en' ? 'English' : 'العربية',
+            onTap: canEdit
+                ? () async {
+                    final v = await showModalBottomSheet<String>(
+                      context: context,
+                      showDragHandle: true,
+                      backgroundColor: AppColors.surface,
+                      builder: (ctx) => SafeArea(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                            child: Text(tr('تصل العميل رسائل الجوال بهذه اللغة'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                          ),
+                          for (final (code, label) in const [('ar', 'العربية'), ('en', 'English')])
+                            ListTile(
+                              title: Text(label),
+                              trailing: c.locale == code ? Icon(Icons.check, color: AppColors.accentText) : null,
+                              onTap: () => Navigator.pop(ctx, code),
+                            ),
+                          const SizedBox(height: 8),
+                        ]),
+                      ),
+                    );
+                    if (v == null || v == c.locale || !context.mounted) return;
+                    if (await runAction(context, () => repo.updateClient(c.id, {'locale': v}), success: tr('حُفظ التعديل'))) refresh();
+                  }
+                : null,
+          ),
         ]),
         if (c.fromDaftra)
           Padding(

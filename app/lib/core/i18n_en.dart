@@ -2681,4 +2681,7 @@ const Map<String, String> enStrings = {
   'التذكير · للفريق': 'Reminder · team',
   'رد العميل على دعوة الاجتماع': 'Client reply to a meeting invitation',
   'عند تأكيد الحضور أو طلب موعد آخر أو الاعتذار': 'When the client confirms, asks for another time or declines',
+  'لغة التواصل': 'Communication language',
+  'تصل العميل رسائل الجوال بهذه اللغة': 'The client receives SMS in this language',
+  'اضغط أي رسالة لتعديل نصها. تصل العميل بلغته المحددة في ملفه، وتصل العضو بلغة حسابه.': 'Tap a message to edit it. Clients get it in the language set in their file; members in their account language.',
 };

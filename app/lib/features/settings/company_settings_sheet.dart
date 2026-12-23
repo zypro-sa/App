@@ -355,6 +355,7 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
   String _sender = 'Zypro';
   Map<String, String> _defaults = const {};
   final Map<String, String> _tpl = {};
+  String _tplLang = 'ar';
 
   @override
   void initState() {
@@ -471,20 +472,28 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
                 const SizedBox(height: 12),
                 Text(tr('نصوص الرسائل'), style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(tr('اضغط أي رسالة لتعديل نصها.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                Text(tr('اضغط أي رسالة لتعديل نصها. تصل العميل بلغته المحددة في ملفه، وتصل العضو بلغة حسابه.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [ButtonSegment(value: 'ar', label: Text('العربية')), ButtonSegment(value: 'en', label: Text('English'))],
+                  selected: {_tplLang},
+                  onSelectionChanged: (v) => setState(() => _tplLang = v.first),
+                ),
                 if (_defaults.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(tr('تعذّر تحميل النصوص الافتراضية · حدّث التطبيق وأعد المحاولة'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   ),
-                for (final k in _smsKeys.keys)
+                for (final k in [for (final b in _smsKeys.keys) _tplLang == 'en' ? '${b}_en' : b])
                   if (_defaults.containsKey(k))
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      title: Text(_smsKeys[k]!(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      title: Text(_smsKeys[k.replaceFirst(RegExp(r'_en$'), '')]!(), style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
                         smsPreview(_tpl[k]?.trim().isNotEmpty == true ? _tpl[k]! : _defaults[k]!),
+                        textDirection: k.endsWith('_en') ? TextDirection.ltr : null,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: AppColors.muted),
@@ -498,7 +507,8 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
                         const Icon(Icons.edit_outlined, size: 18),
                       ]),
                       onTap: () async {
-                        final v = await _editTemplate(context, _smsKeys[k]!(), _tpl[k]?.trim().isNotEmpty == true ? _tpl[k]! : _defaults[k]!, _defaults[k]!);
+                        final v = await _editTemplate(context, _smsKeys[k.replaceFirst(RegExp(r'_en$'), '')]!() + (k.endsWith('_en') ? ' · English' : ''),
+                            _tpl[k]?.trim().isNotEmpty == true ? _tpl[k]! : _defaults[k]!, _defaults[k]!, en: k.endsWith('_en'));
                         if (v != null && mounted) setState(() => _tpl[k] = v);
                       },
                     ),
@@ -532,7 +542,8 @@ Map<String, String Function()> get _smsKeys => {
       'thanks_client': () => tr('الشكر بعد الاجتماع · للعميل'),
     };
 
-const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}', '{DAY}', '{TIME}'];
+const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}'];
+const _smsPlaceholdersEn = ['{TITLE}', '{DAY}', '{TIME}', '{PLACE}', '{CLIENT}', '{REF}', '{PHONE}'];
 
 /// معاينة النص بقيم مثال (نفس قاعدة الخادم: السطر الذي يبقى عنوانًا بلا قيمة يُحذف)
 String smsPreview(String tpl) {
@@ -544,15 +555,20 @@ String smsPreview(String tpl) {
     '{العميل}': 'شركة المثال',
     '{المرجع}': 'MTG-26-12-01',
     '{هاتف_الشركة}': CompanyInfo.phone,
+    '{TITLE}': 'Founding contract review',
     '{DAY}': 'Thu 24 Dec',
     '{TIME}': '2:30 PM',
+    '{PLACE}': 'Location: Zypro office',
+    '{CLIENT}': 'Example Co.',
+    '{REF}': 'MTG-26-12-01',
+    '{PHONE}': CompanyInfo.phone,
   };
   var out = tpl;
   sample.forEach((k, v) => out = out.replaceAll(k, v));
   return out.trim();
 }
 
-Future<String?> _editTemplate(BuildContext context, String title, String current, String fallback) {
+Future<String?> _editTemplate(BuildContext context, String title, String current, String fallback, {bool en = false}) {
   final c = TextEditingController(text: current);
   return showModalBottomSheet<String>(
     context: context,
@@ -572,8 +588,9 @@ Future<String?> _editTemplate(BuildContext context, String title, String current
         }
 
         final preview = smsPreview(c.text);
-        // رسالة عربية واحدة = 70 حرفًا، والرسائل المتصلة 67 حرفًا لكل جزء
-        final parts = preview.length <= 70 ? 1 : (preview.length / 67).ceil();
+        // عربي: 70 حرفًا للرسالة الواحدة و67 لكل جزء · إنجليزي فقط: 160 و153
+        final latin = !RegExp(r'[^\x00-\x7F]').hasMatch(preview);
+        final parts = latin ? (preview.length <= 160 ? 1 : (preview.length / 153).ceil()) : (preview.length <= 70 ? 1 : (preview.length / 67).ceil());
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(ctx).bottom + 24),
           child: SingleChildScrollView(
@@ -584,6 +601,7 @@ Future<String?> _editTemplate(BuildContext context, String title, String current
                 controller: c,
                 minLines: 4,
                 maxLines: 10,
+                textDirection: en ? TextDirection.ltr : null,
                 onChanged: (_) => setS(() {}),
                 decoration: InputDecoration(labelText: tr('نص الرسالة')),
               ),
@@ -591,7 +609,7 @@ Future<String?> _editTemplate(BuildContext context, String title, String current
               Text(tr('اضغط لإدراج بيانات الاجتماع في النص:'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final p in _smsPlaceholders) ActionChip(label: Text(p), onPressed: () => insert(p)),
+                for (final p in en ? _smsPlaceholdersEn : _smsPlaceholders) ActionChip(label: Text(p), onPressed: () => insert(p)),
               ]),
               const SizedBox(height: 14),
               Text(tr('معاينة بمثال'), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -599,7 +617,7 @@ Future<String?> _editTemplate(BuildContext context, String title, String current
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
-                child: Text(preview, style: const TextStyle(height: 1.5)),
+                child: Text(preview, style: const TextStyle(height: 1.5), textDirection: en ? TextDirection.ltr : null),
               ),
               const SizedBox(height: 4),
               Text(tr('{0} حرف تقريبًا · {1} رسالة', [preview.length, parts]), style: TextStyle(fontSize: 12, color: AppColors.muted)),
