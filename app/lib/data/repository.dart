@@ -492,6 +492,8 @@ class Repository {
         if (u != _uid) {'meeting_id': row['id'], 'user_id': u, 'attendance': 'invited'},
     ]);
     _smsEvent(row['id'] as String, 'created');
+    // دعوة بالبريد (بطاقة بهوية Zypro) مع تأكيد الحضور لجهة اتصال العميل
+    _db.functions.invoke('meeting-invite', body: {'action': 'send', 'meeting_id': row['id']}).ignore();
   }
 
   // ---------------- المتابعات ----------------

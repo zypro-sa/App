@@ -17,6 +17,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   static IconData iconFor(String type) => switch (type) {
         'meeting_soon' => Icons.event_outlined,
+        'meeting_rsvp' => Icons.how_to_reg_outlined,
         'task_due' => Icons.check_box_outlined,
         'request_overdue' => Icons.inbox_outlined,
         'followup_due' => Icons.schedule,

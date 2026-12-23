@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zypro · تأكيد حضور الاجتماع</title>
+<link rel="icon" href="favicon.png">
+<style>
+  :root { --navy:#34343F; --green:#18C894; --ink:#1F2430; --muted:#6B7280; --line:#E6E8EC; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#EEF0F3; font-family:Tahoma,'Segoe UI',Arial,sans-serif; color:var(--ink); }
+  .wrap { max-width:520px; margin:0 auto; padding:24px 14px 40px; }
+  .card { background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 6px 24px rgba(20,24,33,.08); }
+  .head { background:var(--navy); padding:22px 26px; display:flex; align-items:center; justify-content:space-between; }
+  .head img { height:32px; display:block; }
+  .pill { background:var(--green); color:#0E1A16; font-size:13px; font-weight:700; padding:6px 14px; border-radius:999px; }
+  .bar { height:5px; background:var(--green); }
+  .body { padding:26px; }
+  h1 { font-size:22px; margin:0 0 14px; line-height:1.4; }
+  .row { display:flex; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  .row b { min-width:70px; color:var(--muted); font-weight:400; font-size:13px; padding-top:2px; }
+  .row a { color:#0E9C72; font-weight:700; text-decoration:none; font-size:13px; }
+  .q { margin:22px 0 10px; font-weight:700; }
+  .choices { display:grid; gap:10px; }
+  button { font:inherit; cursor:pointer; border-radius:12px; padding:13px 16px; font-size:15px; font-weight:700; border:1.5px solid #C9CDD4; background:#fff; color:var(--ink); }
+  button.sel, button.primary { background:var(--green); border-color:var(--green); color:#0E1A16; }
+  button.danger { color:#B42318; border-color:#F1C6C2; }
+  button.danger.sel { background:#FDECEA; color:#B42318; border-color:#B42318; }
+  button:disabled { opacity:.6; cursor:default; }
+  textarea { width:100%; min-height:90px; margin-top:12px; padding:12px; border:1px solid #C9CDD4; border-radius:12px; font:inherit; font-size:15px; resize:vertical; }
+  .done { text-align:center; padding:10px 0 4px; }
+  .done .ic { width:64px; height:64px; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; font-size:32px; background:#E3F8F1; color:#0E9C72; }
+  .done .ic.warn { background:#FFF4E5; color:#B25E09; }
+  .done .ic.no { background:#FDECEA; color:#B42318; }
+  .muted { color:var(--muted); font-size:14px; line-height:1.7; }
+  .foot { text-align:center; color:#9AA0AA; font-size:12px; margin-top:14px; }
+  .err { color:#B42318; font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="head"><img src="zypro_wordmark_light.png" alt="Zypro"><span class="pill">دعوة اجتماع</span></div>
+    <div class="bar"></div>
+    <div class="body" id="app"><p class="muted">جارٍ التحميل…</p></div>
+  </div>
+  <p class="foot">Zypro · لخدمات وحلول الأعمال · www.zypro.sa</p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var FN = 'https://xtnpjkunewcjdqyexjnc.supabase.co/functions/v1/meeting-invite';
+  var q = new URLSearchParams(location.search);
+  var token = q.get('t') || '';
+  var pick = q.get('a') || '';
+  var app = document.getElementById('app');
+  var M = null;
+  var LABEL = { accepted: 'تأكيد الحضور', reschedule: 'طلب موعد آخر', declined: 'الاعتذار عن الحضور' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function call(body) {
+    return fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+  }
+  function summary(m) {
+    return '<h1>' + esc(m.title) + '</h1>' +
+      '<div class="row"><b>التاريخ</b><span>' + esc(m.day) + '</span></div>' +
+      '<div class="row"><b>الوقت</b><span>' + esc(m.time) + '</span></div>' +
+      '<div class="row"><b>المكان</b><span>' + esc(m.place) + (m.link ? '<br><a href="' + esc(m.link) + '" target="_blank" rel="noopener">فتح الرابط ←</a>' : '') + '</span></div>';
+  }
+  function doneView(m) {
+    var r = m.response;
+    var ic = r === 'accepted' ? '<div class="ic">✓</div>' : r === 'reschedule' ? '<div class="ic warn">↻</div>' : '<div class="ic no">✕</div>';
+    var msg = r === 'accepted' ? 'شكرًا لكم، تم تأكيد حضوركم. نتطلع للقائكم.'
+      : r === 'reschedule' ? 'شكرًا لكم، وصلنا طلبكم وسيتواصل معكم فريق Zypro لتحديد موعد مناسب.'
+      : 'شكرًا لإبلاغنا. سيتواصل معكم فريق Zypro إن لزم.';
+    app.innerHTML = summary(m) + '<div class="done" style="margin-top:20px">' + ic + '<p style="font-weight:700;margin:0 0 6px">' + esc(LABEL[r]) + '</p><p class="muted">' + msg + '</p>' +
+      '<p class="muted" style="margin-top:12px"><a href="#" id="change" style="color:#6B7280">تغيير الرد</a></p></div>';
+    document.getElementById('change').onclick = function (e) { e.preventDefault(); askView(m, ''); };
+  }
+  function askView(m, sel) {
+    app.innerHTML = summary(m) + '<p class="q">نرجو تأكيد حضوركم</p><div class="choices">' +
+      '<button data-a="accepted">تأكيد الحضور</button>' +
+      '<button data-a="reschedule">طلب موعد آخر</button>' +
+      '<button data-a="declined" class="danger">الاعتذار عن الحضور</button></div>' +
+      '<div id="more"></div><div class="err" id="err"></div>';
+    var btns = app.querySelectorAll('button[data-a]');
+    function choose(a) {
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('sel', btns[i].getAttribute('data-a') === a);
+      var more = document.getElementById('more');
+      if (a === 'accepted') { more.innerHTML = ''; send('accepted', ''); return; }
+      more.innerHTML = '<textarea id="note" placeholder="' + (a === 'reschedule' ? 'اكتب الموعد المناسب لكم (اختياري)' : 'سبب الاعتذار (اختياري)') + '"></textarea>' +
+        '<button class="primary" id="go" style="width:100%;margin-top:10px">إرسال</button>';
+      document.getElementById('go').onclick = function () { send(a, document.getElementById('note').value); };
+    }
+    for (var i = 0; i < btns.length; i++) btns[i].onclick = function () { choose(this.getAttribute('data-a')); };
+    if (sel) choose(sel);
+  }
+  function send(a, note) {
+    var all = app.querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) all[i].disabled = true;
+    call({ action: 'respond', token: token, answer: a, note: note }).then(function (d) {
+      if (d.ok) { M = d.meeting; doneView(M); return; }
+      for (var j = 0; j < all.length; j++) all[j].disabled = false;
+      document.getElementById('err').textContent = d.error === 'closed'
+        ? 'لم يعد بالإمكان الرد على هذه الدعوة (انتهى موعد الاجتماع أو تغيّرت حالته).'
+        : 'تعذّر إرسال الرد، حاول مرة أخرى.';
+    }).catch(function () {
+      for (var j = 0; j < all.length; j++) all[j].disabled = false;
+      document.getElementById('err').textContent = 'تعذّر الاتصال، تحقق من الإنترنت وحاول مرة أخرى.';
+    });
+  }
+
+  if (!/^[0-9a-f-]{36}$/i.test(token)) { app.innerHTML = '<p class="muted">رابط الدعوة غير صالح.</p>'; return; }
+  call({ action: 'view', token: token }).then(function (d) {
+    if (!d.ok) { app.innerHTML = '<p class="muted">' + (d.error === 'gone' ? 'هذا الاجتماع لم يعد متاحًا.' : 'رابط الدعوة غير صالح أو منتهٍ.') + '</p>'; return; }
+    M = d.meeting;
+    if (M.past || M.status !== 'scheduled') {
+      app.innerHTML = summary(M) + '<p class="muted" style="margin-top:16px">' + (M.past ? 'انتهى موعد هذا الاجتماع.' : 'تغيّرت حالة هذا الاجتماع، وسيتواصل معكم فريق Zypro.') + '</p>';
+      return;
+    }
+    // الضغط على «تأكيد الحضور» في البريد يسجّل الرد مباشرة؛ التأجيل والاعتذار يسمحان بكتابة ملاحظة
+    if (LABEL[pick] && pick !== M.response) { askView(M, pick); return; }
+    if (M.response !== 'pending') { doneView(M); return; }
+    askView(M, '');
+  }).catch(function () { app.innerHTML = '<p class="muted">تعذّر الاتصال، حاول مرة أخرى.</p>'; });
+})();
+</script>
+</body>
+</html>

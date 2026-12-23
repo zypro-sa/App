@@ -2679,4 +2679,6 @@ const Map<String, String> enStrings = {
   'التذكير · للعميل': 'Reminder · client',
   'لم يُعقد · للعميل': 'Not held · client',
   'التذكير · للفريق': 'Reminder · team',
+  'رد العميل على دعوة الاجتماع': 'Client reply to a meeting invitation',
+  'عند تأكيد الحضور أو طلب موعد آخر أو الاعتذار': 'When the client confirms, asks for another time or declines',
 };
