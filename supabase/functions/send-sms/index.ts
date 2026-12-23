@@ -7,6 +7,7 @@
 //
 // الطلب (يستدعيه التطبيق بعد كل حدث على الاجتماع):
 //   { action: "status" }                                  → { configured, sender }
+//   { action: "templates" }                               → { defaults, placeholders } النصوص الافتراضية للتعديل في التطبيق
 //   { action: "event", meeting_id, event }                 event:
 //       created      تحديد موعد  → العميل + المشاركون، ويُجدول التذكير
 //       rescheduled  تغيير الموعد → العميل + المشاركون، ويُعاد جدولة التذكير
@@ -16,7 +17,7 @@
 //       reopened     أُعيد مجدولًا → يُلغى ما جُدول (الشكر) ويُعاد جدولة التذكير
 // التذكيرات ورسالة الشكر تُجدول لدى تقنيات نفسها (scheduledDatetime) وتُلغى عند تغيّر الاجتماع.
 // المحاضر وملخصاتها تُرسل بالإيميل فقط (send-minutes)، لا بالرسائل.
-// الإعدادات من org_settings: sms_enabled · sms_team · sms_thanks · sms_reminder_minutes
+// الإعدادات من org_settings: sms_enabled · sms_team · sms_thanks · sms_reminder_minutes · sms_templates (نصوص معدّلة)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -42,6 +43,40 @@ const uniq = (a: (string | null)[]) => [...new Set(a.filter(Boolean) as string[]
 /** وقت الرياض بصيغة تقنيات للجدولة: YYYY-MM-DDTHH:mm */
 const riyadhStamp = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 16);
 const dayFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" });
+// النصوص الافتراضية؛ تُستبدل بما يُحفظ في org_settings.sms_templates من لوحة التحكم.
+// السطر الذي يبقى بعد التعبئة عنوانًا بلا قيمة (مثل «المرجع:») يُحذف.
+const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}"];
+const DEFAULTS: Record<string, string> = {
+  created_client: "عميلنا العزيز، تم تحديد موعد اجتماعكم مع Zypro:\n{العنوان}\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}\nللاستفسار: {هاتف_الشركة}",
+  created_team: "تمت دعوتك لاجتماع: {العنوان} مع {العميل}\nيوم {اليوم} الساعة {الوقت}\n{المكان}",
+  rescheduled_client: "عميلنا العزيز، تم تغيير موعد اجتماعكم مع Zypro إلى:\nيوم {اليوم} الساعة {الوقت}\n{العنوان}\n{المكان}\nالمرجع: {المرجع}\nللاستفسار: {هاتف_الشركة}",
+  rescheduled_team: "تغيّر موعد اجتماع {العنوان} مع {العميل} إلى يوم {اليوم} الساعة {الوقت}.\n{المكان}",
+  reminder_client: "تذكير: اجتماعكم مع Zypro يوم {اليوم} الساعة {الوقت}.\n{العنوان}\n{المكان}",
+  reminder_team: "تذكير: اجتماع {العنوان} مع {العميل} يوم {اليوم} الساعة {الوقت}.\n{المكان}",
+  postponed_client: "عميلنا العزيز، تم تأجيل اجتماعكم مع Zypro ({العنوان}) المقرر يوم {اليوم}، وسنتواصل معكم لتحديد موعد جديد.\nللاستفسار: {هاتف_الشركة}",
+  postponed_team: "تأجّل اجتماع {العنوان} مع {العميل} المقرر يوم {اليوم}، وسيُحدَّد موعد جديد.",
+  cancelled_client: "عميلنا العزيز، نعتذر عن تعذّر انعقاد اجتماعكم مع Zypro ({العنوان}) المقرر يوم {اليوم}. سنتواصل معكم قريبًا.\nللاستفسار: {هاتف_الشركة}",
+  cancelled_team: "تعذّر انعقاد اجتماع {العنوان} مع {العميل} المقرر يوم {اليوم}.",
+  thanks_client: "شكرًا لحضوركم اجتماع اليوم مع Zypro.\nستصلكم تفاصيل المحضر على بريدكم الإلكتروني.\nللاستفسار: {هاتف_الشركة}",
+};
+function fill(tpl: string, v: Record<string, string>): string {
+  // «مع {العميل}» بلا عميل: تُحذف العبارة كلها
+  for (const [k, val] of Object.entries(v)) {
+    if (!val) tpl = tpl.split(` مع ${k}`).join("").split(`مع ${k}`).join("");
+  }
+  return tpl.split("\n").map((line) => {
+    let empty = false;
+    const out = line.replace(/\{[^{}]+\}/g, (k) => {
+      const val = v[k] ?? k;
+      if (!val) empty = true;
+      return val;
+    });
+    // سطر قيمته فارغة: يُحذف إن بقي عنوانًا فقط، ويُنظَّف من «مع » المعلّقة
+    if (empty && (/[:：]\s*$/.test(out) || !out.trim())) return null;
+    return out.replace(/ {2,}/g, " ");
+  }).filter((l) => l !== null).join("\n").trim();
+}
+
 const timeFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", hour12: true });
 
 Deno.serve(async (req) => {
@@ -63,6 +98,7 @@ Deno.serve(async (req) => {
   const key = (Deno.env.get("TAQNYAT_API_KEY") ?? "").trim();
   const sender = (Deno.env.get("TAQNYAT_SENDER") ?? "Zypro").trim();
   if (action === "status") return json({ configured: !!key, sender });
+  if (action === "templates") return json({ defaults: DEFAULTS, placeholders: PLACEHOLDERS });
   if (action !== "event") return json({ error: "bad_action" }, 400);
 
   // الاجتماع بصلاحيات المستخدم: من لا يرى الاجتماع لا يرسل عنه
@@ -77,7 +113,7 @@ Deno.serve(async (req) => {
     .select("id, ref, title, start_at, end_at, type, location, status, client_id, client:clients(name)")
     .eq("id", meetingId).single();
   const { data: cfg } = await admin.from("org_settings")
-    .select("sms_enabled, sms_team, sms_thanks, sms_reminder_minutes, phone").eq("id", 1).maybeSingle();
+    .select("sms_enabled, sms_team, sms_thanks, sms_reminder_minutes, sms_templates, phone").eq("id", 1).maybeSingle();
   const event = String(body?.event ?? "");
   if (!key || cfg?.sms_enabled === false) return json({ ok: true, skipped: key ? "disabled" : "not_configured" });
 
@@ -123,17 +159,21 @@ Deno.serve(async (req) => {
     : { data: [] };
   const teamPhones = uniq((team ?? []).map((p) => normPhone(p.phone))).filter((p) => !client.includes(p));
 
-  // نص الرسائل
+  // نص الرسائل: القالب المعدّل من لوحة التحكم أو الافتراضي
   const start = new Date(m.start_at), end = new Date(m.end_at);
-  const day = dayFmt.format(start), time = timeFmt.format(start);
-  const title = String(m.title ?? "").slice(0, 80);
   const loc = String(m.location ?? "").trim();
-  const place = m.type === "online" ? (loc ? `عن بُعد: ${loc}` : "عن بُعد") : m.type === "call" ? "مكالمة هاتفية" : `المكان: ${loc || "مكتب Zypro"}`;
-  // deno-lint-ignore no-explicit-any
-  const clientName = String((m as any).client?.name ?? "").slice(0, 60);
-  const ref = m.ref ? `\nالمرجع: ${m.ref}` : "";
-  const contact = cfg?.phone ? `\nللاستفسار: ${cfg.phone}` : "";
-  const withWho = clientName ? ` مع ${clientName}` : "";
+  const vars: Record<string, string> = {
+    "{العنوان}": String(m.title ?? "").slice(0, 80),
+    "{اليوم}": dayFmt.format(start),
+    "{الوقت}": timeFmt.format(start),
+    "{المكان}": m.type === "online" ? (loc ? `عن بُعد: ${loc}` : "عن بُعد") : m.type === "call" ? "مكالمة هاتفية" : `المكان: ${loc || "مكتب Zypro"}`,
+    // deno-lint-ignore no-explicit-any
+    "{العميل}": String((m as any).client?.name ?? "").slice(0, 60),
+    "{المرجع}": String(m.ref ?? ""),
+    "{هاتف_الشركة}": String(cfg?.phone ?? ""),
+  };
+  const custom = (cfg?.sms_templates ?? {}) as Record<string, string>;
+  const text = (k: string) => fill(String(custom[k] ?? "").trim() || DEFAULTS[k], vars);
 
   // إلغاء ما جُدول لدى تقنيات (تذكير / شكر) لهذا الاجتماع
   const cancelScheduled = async () => {
@@ -155,8 +195,8 @@ Deno.serve(async (req) => {
     if (!lead) return;
     const at = new Date(start.getTime() - lead * MIN);
     if (at.getTime() < Date.now() + 10 * MIN) return; // الموعد أقرب من وقت التذكير
-    await send("reminder", "client", client, `تذكير: اجتماعكم مع Zypro يوم ${day} الساعة ${time}.\n${title}\n${place}`, at);
-    await send("reminder", "team", teamPhones, `تذكير: اجتماع ${title}${withWho} يوم ${day} الساعة ${time}.\n${place}`, at);
+    await send("reminder", "client", client, text("reminder_client"), at);
+    await send("reminder", "team", teamPhones, text("reminder_team"), at);
   };
   const already = async (kind: string) => {
     const { count } = await admin.from("meeting_sms").select("id", { count: "exact", head: true })
@@ -168,35 +208,35 @@ Deno.serve(async (req) => {
   switch (event) {
     case "created":
       if (!upcoming || m.status !== "scheduled" || await already("created")) break;
-      await send("created", "client", client, `عميلنا العزيز، تم تحديد موعد اجتماعكم مع Zypro:\n${title}\nيوم ${day} الساعة ${time}\n${place}${ref}${contact}`);
-      await send("created", "team", teamPhones, `تمت دعوتك لاجتماع: ${title}${withWho}\nيوم ${day} الساعة ${time}\n${place}`);
+      await send("created", "client", client, text("created_client"));
+      await send("created", "team", teamPhones, text("created_team"));
       await scheduleReminders();
       break;
     case "rescheduled":
       await cancelScheduled();
       if (!upcoming || m.status !== "scheduled") break;
-      await send("rescheduled", "client", client, `عميلنا العزيز، تم تغيير موعد اجتماعكم مع Zypro إلى:\nيوم ${day} الساعة ${time}\n${title}\n${place}${ref}${contact}`);
-      await send("rescheduled", "team", teamPhones, `تغيّر موعد اجتماع ${title}${withWho} إلى يوم ${day} الساعة ${time}.\n${place}`);
+      await send("rescheduled", "client", client, text("rescheduled_client"));
+      await send("rescheduled", "team", teamPhones, text("rescheduled_team"));
       await scheduleReminders();
       break;
     case "postponed":
       await cancelScheduled();
-      await send("postponed", "client", client, `عميلنا العزيز، تم تأجيل اجتماعكم مع Zypro (${title}) المقرر يوم ${day}، وسنتواصل معكم لتحديد موعد جديد.${contact}`);
-      await send("postponed", "team", teamPhones, `تأجّل اجتماع ${title}${withWho} المقرر يوم ${day}، وسيُحدَّد موعد جديد.`);
+      await send("postponed", "client", client, text("postponed_client"));
+      await send("postponed", "team", teamPhones, text("postponed_team"));
       break;
     case "cancelled":
       await cancelScheduled();
-      await send("cancelled", "client", client, `عميلنا العزيز، نعتذر عن تعذّر انعقاد اجتماعكم مع Zypro (${title}) المقرر يوم ${day}. سنتواصل معكم قريبًا.${contact}`);
-      await send("cancelled", "team", teamPhones, `تعذّر انعقاد اجتماع ${title}${withWho} المقرر يوم ${day}.`);
+      await send("cancelled", "client", client, text("cancelled_client"));
+      await send("cancelled", "team", teamPhones, text("cancelled_team"));
       break;
     case "done": {
       if (m.status !== "done") break;
       await cancelScheduled(); // لا تذكير بعد انعقاده
       if (cfg?.sms_thanks === false || await already("thanks")) break;
-      const text = `شكرًا لحضوركم اجتماع اليوم مع Zypro.\nستصلكم تفاصيل المحضر على بريدكم الإلكتروني.${contact}`;
+      const thanks = text("thanks_client");
       const after = new Date(end.getTime() + 5 * MIN);
-      if (after.getTime() > Date.now() + 10 * MIN) await send("thanks", "client", client, text, after); // بعد انتهاء مدته
-      else if (Date.now() - end.getTime() < 12 * 3600_000) await send("thanks", "client", client, text); // انتهى قبل قليل
+      if (after.getTime() > Date.now() + 10 * MIN) await send("thanks", "client", client, thanks, after); // بعد انتهاء مدته
+      else if (Date.now() - end.getTime() < 12 * 3600_000) await send("thanks", "client", client, thanks); // انتهى قبل قليل
       break; // سُجّل انعقاده بعد أكثر من ١٢ ساعة: لا شكر متأخر
     }
     case "reopened":
