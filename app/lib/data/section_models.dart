@@ -681,6 +681,7 @@ class NotificationItem {
 class NotificationKinds {
   static List<(String, String, String)> get all => [
     ('meeting_soon', tr('اجتماع قريب'), CompanyInfo.meetingReminderMinutes == 120 ? tr('قبل الاجتماع بساعتين') : tr('قبل الاجتماع بـ {0} دقيقة', [CompanyInfo.meetingReminderMinutes])),
+    ('meeting_rsvp', tr('رد العميل على دعوة الاجتماع'), tr('عند تأكيد الحضور أو طلب موعد آخر أو الاعتذار')),
     ('task_due', tr('ملخص المهام صباحًا'), tr('كل يوم ٨ ص: مهام اليوم والمتأخرة')),
     ('request_overdue', tr('الطلبات المتأخرة'), tr('كل يوم ٩ ص للطلبات التي تجاوزت موعدها')),
     ('followup_due', tr('المتابعات المستحقة'), tr('عند حلول موعد أي متابعة')),
