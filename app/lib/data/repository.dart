@@ -348,7 +348,12 @@ class Repository {
 
   Future<void> setMeetingStatus(String id, MeetingStatus status) async {
     await _db.from('meetings').update({'status': status.db}).eq('id', id);
-    if (status == MeetingStatus.cancelled || status == MeetingStatus.postponed) _cancelSmsReminders(id);
+    _smsEvent(id, switch (status) {
+      MeetingStatus.cancelled => 'cancelled',
+      MeetingStatus.postponed => 'postponed',
+      MeetingStatus.done => 'done',
+      _ => 'reopened',
+    });
   }
 
   /// تأجيل لموعد جديد: يبقى «مجدولًا» حتى تصل تذكيراته في الموعد الجديد
@@ -358,7 +363,7 @@ class Repository {
       'end_at': _iso(start.add(Duration(minutes: durationMinutes))),
       'status': 'scheduled',
     }).eq('id', id);
-    _cancelSmsReminders(id);
+    _smsEvent(id, 'rescheduled');
   }
 
   /// أعضاء الفريق المشاركون في الاجتماع
@@ -394,7 +399,7 @@ class Repository {
       'location': (location == null || location.trim().isEmpty) ? null : location.trim(),
       if (moved && (m.status == MeetingStatus.postponed || m.status == MeetingStatus.cancelled)) 'status': 'scheduled',
     }).eq('id', m.id);
-    if (moved) _cancelSmsReminders(m.id);
+    if (moved) _smsEvent(m.id, 'rescheduled');
 
     final current = await meetingAttendeeIds(m.id);
     final remove = current.where((u) => !attendeeIds.contains(u)).toList();
@@ -413,6 +418,7 @@ class Repository {
   Future<void> saveMinutes(String meetingId, String minutes) async {
     await _db.from('meetings').update({'minutes': minutes}).eq('id', meetingId);
     await _db.from('meetings').update({'status': 'done'}).eq('id', meetingId).eq('status', 'scheduled');
+    _smsEvent(meetingId, 'done'); // الشكر بعد انتهاء المدة (مرة واحدة فقط)
   }
 
   /// إيميلات جهات اتصال العميل (لإرسال ملخص المحضر)
@@ -430,43 +436,19 @@ class Repository {
         .toList();
   }
 
-  /// جوالات جهات اتصال العميل (لرسائل SMS)
-  Future<List<Contact>> clientPhoneContacts(String clientId) async {
-    final rows = await _db
-        .from('contacts')
-        .select()
-        .eq('client_id', clientId)
-        .isFilter('deleted_at', null)
-        .not('phone', 'is', null)
-        .order('is_primary', ascending: false);
-    return rows
-        .map((m) => Contact.fromMap(Map<String, dynamic>.from(m)))
-        .where((c) => (c.phone ?? '').replaceAll(RegExp(r'\D'), '').length >= 9)
-        .toList();
+  /// رسائل الجوال التلقائية للاجتماع (دالة send-sms عبر «تقنيات»): تحديد الموعد، تغييره، التأجيل،
+  /// تعذّر الانعقاد، الشكر بعد الانعقاد، والتذكير المجدول. لا توقف الحفظ إن تعذّرت.
+  void _smsEvent(String meetingId, String event) {
+    _db.functions.invoke('send-sms', body: {'action': 'event', 'meeting_id': meetingId, 'event': event}).ignore();
   }
 
-  /// دالة send-sms (تقنيات): status | send | cancel_reminders
-  Future<Map<String, dynamic>> meetingSms(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> smsStatus() async {
     try {
-      final res = await _db.functions.invoke('send-sms', body: body);
+      final res = await _db.functions.invoke('send-sms', body: {'action': 'status'});
       return res.data is Map ? Map<String, dynamic>.from(res.data as Map) : <String, dynamic>{};
-    } on FunctionException catch (e) {
-      final d = e.details;
-      if (d is Map) return Map<String, dynamic>.from(d);
-      return {'error': 'http_${e.status}'};
+    } catch (_) {
+      return const {};
     }
-  }
-
-  /// سجل رسائل SMS للاجتماع (الأحدث أولًا)
-  Future<List<Map<String, dynamic>>> meetingSmsLog(String meetingId) async {
-    final rows = await _db.from('meeting_sms').select().eq('meeting_id', meetingId).order('created_at', ascending: false).limit(20);
-    return [for (final r in rows) Map<String, dynamic>.from(r)];
-  }
-
-  /// عند تأجيل الاجتماع أو إلغائه أو تغيير موعده: يُلغى تذكير SMS المجدول لدى تقنيات
-  /// حتى لا يصل العميل تذكير بموعد قديم. لا يوقف الحفظ إن تعذّر.
-  void _cancelSmsReminders(String meetingId) {
-    _db.functions.invoke('send-sms', body: {'action': 'cancel_reminders', 'meeting_id': meetingId}).ignore();
   }
 
   /// دالة send-minutes: status | draft | send
@@ -509,6 +491,7 @@ class Repository {
       for (final u in attendeeIds.toSet())
         if (u != _uid) {'meeting_id': row['id'], 'user_id': u, 'attendance': 'invited'},
     ]);
+    _smsEvent(row['id'] as String, 'created');
   }
 
   // ---------------- المتابعات ----------------

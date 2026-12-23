@@ -1,16 +1,22 @@
-// رسائل SMS للعملاء عبر «تقنيات» (Taqnyat) — تُنشر باسم: send-sms
+// رسائل الجوال التلقائية للاجتماعات عبر «تقنيات» (Taqnyat) — تُنشر باسم: send-sms
 // مع إيقاف «Verify JWT» (توكنات التطبيق ES256)؛ الدالة تتحقق من المستخدم بنفسها.
 //
 // الأسرار:
 //   TAQNYAT_API_KEY  (مطلوب) Bearer Token من حساب تقنيات ← المطورين ← Application
 //   TAQNYAT_SENDER   (اختياري) اسم المرسل المعتمد، الافتراضي Zypro
 //
-// الطلب:
-//   { action: "status" }                         → { configured, sender }
-//   { action: "send", meeting_id, phones[], body, reminder?: { body, at } }
-//       يرسل الآن، ويجدول التذكير لدى تقنيات في الوقت at (ISO) إن كان بعد ١٠ دقائق على الأقل
-//   { action: "cancel_reminders", meeting_id }   → يلغي التذكيرات المجدولة (عند التأجيل أو الإلغاء)
-// كل رسالة تُسجَّل في جدول meeting_sms.
+// الطلب (يستدعيه التطبيق بعد كل حدث على الاجتماع):
+//   { action: "status" }                                  → { configured, sender }
+//   { action: "event", meeting_id, event }                 event:
+//       created      تحديد موعد  → العميل + المشاركون، ويُجدول التذكير
+//       rescheduled  تغيير الموعد → العميل + المشاركون، ويُعاد جدولة التذكير
+//       postponed    تأجيل دون موعد → العميل + المشاركون، ويُلغى التذكير
+//       cancelled    لم يُعقد      → العميل + المشاركون، ويُلغى التذكير
+//       done         انعقد         → شكر للعميل بعد انتهاء مدة الاجتماع (يُجدول إن لم تنتهِ بعد)
+//       reopened     أُعيد مجدولًا → يُلغى ما جُدول (الشكر) ويُعاد جدولة التذكير
+// التذكيرات ورسالة الشكر تُجدول لدى تقنيات نفسها (scheduledDatetime) وتُلغى عند تغيّر الاجتماع.
+// المحاضر وملخصاتها تُرسل بالإيميل فقط (send-minutes)، لا بالرسائل.
+// الإعدادات من org_settings: sms_enabled · sms_team · sms_thanks · sms_reminder_minutes
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -21,6 +27,7 @@ const cors = {
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const API = "https://api.taqnyat.sa";
+const MIN = 60_000;
 
 /** 05xxxxxxxx · 5xxxxxxxx · +9665… · 009665… → 9665xxxxxxxx؛ الأرقام الدولية الأخرى كما هي */
 function normPhone(raw: unknown): string | null {
@@ -30,21 +37,19 @@ function normPhone(raw: unknown): string | null {
   else if (d.startsWith("5") && d.length === 9) d = "966" + d;
   return /^\d{9,15}$/.test(d) ? d : null;
 }
+const uniq = (a: (string | null)[]) => [...new Set(a.filter(Boolean) as string[])];
 
 /** وقت الرياض بصيغة تقنيات للجدولة: YYYY-MM-DDTHH:mm */
-function riyadh(iso: Date): string {
-  const t = new Date(iso.getTime() + 3 * 3600_000);
-  return t.toISOString().slice(0, 16);
-}
+const riyadhStamp = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 16);
+const dayFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" });
+const timeFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", hour12: true });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
   const authHeader = req.headers.get("Authorization") ?? "";
   const { data: auth, error: authErr } = await admin.auth.getUser(authHeader.replace(/^Bearer\s+/i, ""));
   if (authErr || !auth.user) return json({ error: "unauthorized" }, 401);
@@ -58,7 +63,7 @@ Deno.serve(async (req) => {
   const key = (Deno.env.get("TAQNYAT_API_KEY") ?? "").trim();
   const sender = (Deno.env.get("TAQNYAT_SENDER") ?? "Zypro").trim();
   if (action === "status") return json({ configured: !!key, sender });
-  if (!key) return json({ error: "sms_not_configured" }, 503);
+  if (action !== "event") return json({ error: "bad_action" }, 400);
 
   // الاجتماع بصلاحيات المستخدم: من لا يرى الاجتماع لا يرسل عنه
   const userDb = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -66,90 +71,140 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: authHeader } },
   });
   const meetingId = String(body?.meeting_id ?? "");
-  const { data: m } = await userDb.from("meetings").select("id, start_at").eq("id", meetingId).maybeSingle();
-  if (!m) return json({ error: "meeting_not_found" }, 404);
+  const { data: seen } = await userDb.from("meetings").select("id").eq("id", meetingId).maybeSingle();
+  if (!seen) return json({ error: "meeting_not_found" }, 404);
+  const { data: m } = await admin.from("meetings")
+    .select("id, ref, title, start_at, end_at, type, location, status, client_id, client:clients(name)")
+    .eq("id", meetingId).single();
+  const { data: cfg } = await admin.from("org_settings")
+    .select("sms_enabled, sms_team, sms_thanks, sms_reminder_minutes, phone").eq("id", 1).maybeSingle();
+  const event = String(body?.event ?? "");
+  if (!key || cfg?.sms_enabled === false) return json({ ok: true, skipped: key ? "disabled" : "not_configured" });
 
   const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json; charset=UTF-8", Accept: "application/json" };
-  const sendOne = async (phones: string[], text: string, at?: Date) => {
+  const taqnyat = async (phones: string[], text: string, at?: Date) => {
     const r = await fetch(`${API}/v1/messages`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ recipients: phones, body: text, sender, ...(at ? { scheduledDatetime: riyadh(at) } : {}) }),
+      body: JSON.stringify({ recipients: phones, body: text, sender, ...(at ? { scheduledDatetime: riyadhStamp(at) } : {}) }),
     });
     // deno-lint-ignore no-explicit-any
     let d: any = {};
     try { d = await r.json(); } catch { /* نص غير JSON */ }
     if (!r.ok || (d.statusCode && d.statusCode >= 400)) {
       console.error("taqnyat send", r.status, JSON.stringify(d).slice(0, 300));
-      const msg = String(d.message ?? "");
-      const code = r.status === 401 ? "sms_auth" : /balance|رصيد/i.test(msg) ? "sms_balance" : /sender/i.test(msg) ? "sms_sender" : "sms_failed";
-      return { ok: false as const, code, detail: msg.slice(0, 200) };
+      return { ok: false as const, error: `${r.status} ${String(d.message ?? "").slice(0, 150)}` };
     }
-    return { ok: true as const, id: d.messageId != null ? String(d.messageId) : null, cost: d.cost ?? null };
+    return { ok: true as const, id: d.messageId != null ? String(d.messageId) : null };
+  };
+  const send = async (kind: string, audience: "client" | "team", phones: string[], text: string, at?: Date) => {
+    if (!phones.length || !text) return;
+    const r = await taqnyat(phones, text, at);
+    await admin.from("meeting_sms").insert({
+      meeting_id: m.id, kind, audience, phones, body: text, created_by: auth.user.id,
+      status: r.ok ? (at ? "scheduled" : "sent") : "failed",
+      taqnyat_id: r.ok ? r.id : null, scheduled_at: at?.toISOString() ?? null, error: r.ok ? null : r.error,
+    });
   };
 
-  if (action === "send") {
-    const phones = [...new Set((Array.isArray(body?.phones) ? body.phones : []).map(normPhone).filter(Boolean) as string[])].slice(0, 10);
-    const text = String(body?.body ?? "").trim().slice(0, 600);
-    if (!phones.length) return json({ error: "no_recipients" }, 400);
-    if (!text) return json({ error: "empty_body" }, 400);
+  // المستلمون: جهة اتصال العميل الرئيسية (أو أول جهة لها جوال) + جهات العميل المدعوة،
+  // والمشاركون من الفريق ما عدا من نفّذ الإجراء
+  const { data: contacts } = m.client_id
+    ? await admin.from("contacts").select("id, phone, is_primary").eq("client_id", m.client_id).is("deleted_at", null).not("phone", "is", null)
+    : { data: [] };
+  const { data: att } = await admin.from("meeting_attendees").select("user_id, contact_id").eq("meeting_id", m.id).is("deleted_at", null);
+  const invitedContacts = new Set((att ?? []).map((a) => a.contact_id).filter(Boolean));
+  const withPhone = (contacts ?? []).filter((c) => normPhone(c.phone));
+  const main = withPhone.find((c) => c.is_primary) ?? withPhone[0];
+  const client = uniq([main ? normPhone(main.phone) : null, ...withPhone.filter((c) => invitedContacts.has(c.id)).map((c) => normPhone(c.phone))]);
+  const teamIds = (att ?? []).map((a) => a.user_id).filter((u) => u && u !== auth.user.id);
+  const { data: team } = cfg?.sms_team !== false && teamIds.length
+    ? await admin.from("profiles").select("phone").in("id", teamIds).eq("is_active", true)
+    : { data: [] };
+  const teamPhones = uniq((team ?? []).map((p) => normPhone(p.phone))).filter((p) => !client.includes(p));
 
-    const now = await sendOne(phones, text);
-    const log = (kind: string, status: string, extra: Record<string, unknown>) =>
-      admin.from("meeting_sms").insert({ meeting_id: m.id, kind, phones, body: extra.body ?? text, status, created_by: auth.user.id, ...extra });
-    if (!now.ok) {
-      await log("details", "failed", { error: now.code + (now.detail ? ": " + now.detail : "") });
-      return json({ error: now.code, detail: now.detail }, 502);
-    }
-    await log("details", "sent", { taqnyat_id: now.id });
+  // نص الرسائل
+  const start = new Date(m.start_at), end = new Date(m.end_at);
+  const day = dayFmt.format(start), time = timeFmt.format(start);
+  const title = String(m.title ?? "").slice(0, 80);
+  const loc = String(m.location ?? "").trim();
+  const place = m.type === "online" ? (loc ? `عن بُعد: ${loc}` : "عن بُعد") : m.type === "call" ? "مكالمة هاتفية" : `المكان: ${loc || "مكتب Zypro"}`;
+  // deno-lint-ignore no-explicit-any
+  const clientName = String((m as any).client?.name ?? "").slice(0, 60);
+  const ref = m.ref ? `\nالمرجع: ${m.ref}` : "";
+  const contact = cfg?.phone ? `\nللاستفسار: ${cfg.phone}` : "";
+  const withWho = clientName ? ` مع ${clientName}` : "";
 
-    // التذكير: يُجدول لدى تقنيات نفسها، فلا يحتاج التطبيق أن يكون مفتوحًا
-    let reminder: { scheduled_at: string } | { error: string } | null = null;
-    const rText = String(body?.reminder?.body ?? "").trim().slice(0, 600);
-    const at = body?.reminder?.at ? new Date(String(body.reminder.at)) : null;
-    if (rText && at && !isNaN(at.getTime())) {
-      if (at.getTime() < Date.now() + 10 * 60_000) {
-        reminder = { error: "reminder_too_soon" };
-      } else {
-        // تذكير سابق مجدول لنفس الاجتماع يُلغى حتى لا يصل تذكيران
-        await cancelScheduled(admin, headers, m.id);
-        const r = await sendOne(phones, rText, at);
-        if (r.ok) {
-          await log("reminder", "scheduled", { taqnyat_id: r.id, body: rText, scheduled_at: at.toISOString() });
-          reminder = { scheduled_at: at.toISOString() };
-        } else {
-          await log("reminder", "failed", { body: rText, scheduled_at: at.toISOString(), error: r.code });
-          reminder = { error: r.code };
-        }
+  // إلغاء ما جُدول لدى تقنيات (تذكير / شكر) لهذا الاجتماع
+  const cancelScheduled = async () => {
+    const { data: rows } = await admin.from("meeting_sms").select("id, taqnyat_id")
+      .eq("meeting_id", m.id).eq("status", "scheduled").gt("scheduled_at", new Date().toISOString());
+    for (const row of rows ?? []) {
+      let ok = !row.taqnyat_id;
+      if (row.taqnyat_id) {
+        const r = await fetch(`${API}/v1/messages/delete`, { method: "DELETE", headers, body: JSON.stringify({ deleteId: Number(row.taqnyat_id) }) });
+        ok = r.ok;
+        if (!ok) console.error("taqnyat delete", r.status, (await r.text()).slice(0, 200));
+        else await r.body?.cancel();
       }
+      if (ok) await admin.from("meeting_sms").update({ status: "cancelled" }).eq("id", row.id);
     }
-    return json({ ok: true, sent: phones.length, reminder });
-  }
+  };
+  const scheduleReminders = async () => {
+    const lead = Number(cfg?.sms_reminder_minutes ?? 1440);
+    if (!lead) return;
+    const at = new Date(start.getTime() - lead * MIN);
+    if (at.getTime() < Date.now() + 10 * MIN) return; // الموعد أقرب من وقت التذكير
+    await send("reminder", "client", client, `تذكير: اجتماعكم مع Zypro يوم ${day} الساعة ${time}.\n${title}\n${place}`, at);
+    await send("reminder", "team", teamPhones, `تذكير: اجتماع ${title}${withWho} يوم ${day} الساعة ${time}.\n${place}`, at);
+  };
+  const already = async (kind: string) => {
+    const { count } = await admin.from("meeting_sms").select("id", { count: "exact", head: true })
+      .eq("meeting_id", m.id).eq("kind", kind).in("status", ["sent", "scheduled"]);
+    return (count ?? 0) > 0;
+  };
+  const upcoming = start.getTime() > Date.now();
 
-  if (action === "cancel_reminders") {
-    return json({ ok: true, cancelled: await cancelScheduled(admin, headers, m.id) });
+  switch (event) {
+    case "created":
+      if (!upcoming || m.status !== "scheduled" || await already("created")) break;
+      await send("created", "client", client, `عميلنا العزيز، تم تحديد موعد اجتماعكم مع Zypro:\n${title}\nيوم ${day} الساعة ${time}\n${place}${ref}${contact}`);
+      await send("created", "team", teamPhones, `تمت دعوتك لاجتماع: ${title}${withWho}\nيوم ${day} الساعة ${time}\n${place}`);
+      await scheduleReminders();
+      break;
+    case "rescheduled":
+      await cancelScheduled();
+      if (!upcoming || m.status !== "scheduled") break;
+      await send("rescheduled", "client", client, `عميلنا العزيز، تم تغيير موعد اجتماعكم مع Zypro إلى:\nيوم ${day} الساعة ${time}\n${title}\n${place}${ref}${contact}`);
+      await send("rescheduled", "team", teamPhones, `تغيّر موعد اجتماع ${title}${withWho} إلى يوم ${day} الساعة ${time}.\n${place}`);
+      await scheduleReminders();
+      break;
+    case "postponed":
+      await cancelScheduled();
+      await send("postponed", "client", client, `عميلنا العزيز، تم تأجيل اجتماعكم مع Zypro (${title}) المقرر يوم ${day}، وسنتواصل معكم لتحديد موعد جديد.${contact}`);
+      await send("postponed", "team", teamPhones, `تأجّل اجتماع ${title}${withWho} المقرر يوم ${day}، وسيُحدَّد موعد جديد.`);
+      break;
+    case "cancelled":
+      await cancelScheduled();
+      await send("cancelled", "client", client, `عميلنا العزيز، نعتذر عن تعذّر انعقاد اجتماعكم مع Zypro (${title}) المقرر يوم ${day}. سنتواصل معكم قريبًا.${contact}`);
+      await send("cancelled", "team", teamPhones, `تعذّر انعقاد اجتماع ${title}${withWho} المقرر يوم ${day}.`);
+      break;
+    case "done": {
+      if (m.status !== "done") break;
+      await cancelScheduled(); // لا تذكير بعد انعقاده
+      if (cfg?.sms_thanks === false || await already("thanks")) break;
+      const text = `شكرًا لحضوركم اجتماع اليوم مع Zypro.\nستصلكم تفاصيل المحضر على بريدكم الإلكتروني.${contact}`;
+      const after = new Date(end.getTime() + 5 * MIN);
+      if (after.getTime() > Date.now() + 10 * MIN) await send("thanks", "client", client, text, after); // بعد انتهاء مدته
+      else if (Date.now() - end.getTime() < 12 * 3600_000) await send("thanks", "client", client, text); // انتهى قبل قليل
+      break; // سُجّل انعقاده بعد أكثر من ١٢ ساعة: لا شكر متأخر
+    }
+    case "reopened":
+      await cancelScheduled();
+      if (upcoming && m.status === "scheduled") await scheduleReminders();
+      break;
+    default:
+      return json({ error: "bad_event" }, 400);
   }
-
-  return json({ error: "bad_action" }, 400);
+  return json({ ok: true, client: client.length, team: teamPhones.length });
 });
-
-// deno-lint-ignore no-explicit-any
-async function cancelScheduled(admin: any, headers: Record<string, string>, meetingId: string): Promise<number> {
-  const { data: rows } = await admin.from("meeting_sms").select("id, taqnyat_id")
-    .eq("meeting_id", meetingId).eq("status", "scheduled").gt("scheduled_at", new Date().toISOString());
-  let n = 0;
-  for (const row of rows ?? []) {
-    let ok = !row.taqnyat_id;
-    if (row.taqnyat_id) {
-      const r = await fetch(`${API}/v1/messages/delete`, { method: "DELETE", headers, body: JSON.stringify({ deleteId: Number(row.taqnyat_id) }) });
-      ok = r.ok;
-      if (!ok) console.error("taqnyat delete", r.status, (await r.text()).slice(0, 200));
-      else await r.body?.cancel();
-    }
-    if (ok) {
-      await admin.from("meeting_sms").update({ status: "cancelled" }).eq("id", row.id);
-      n++;
-    }
-  }
-  return n;
-}

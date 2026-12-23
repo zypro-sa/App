@@ -18,7 +18,6 @@ import '../../core/permissions.dart';
 import '../../widgets/people_picker.dart';
 import 'edit_meeting_sheet.dart';
 import 'send_minutes_sheet.dart';
-import 'send_sms_sheet.dart';
 import '../../core/auto_translate.dart';
 
 /// ٤ · الاجتماعات
@@ -90,7 +89,7 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
           DeskCol(tr('الاجتماع'), flex: 30, cell: (m) => AutoText(m.title, maxLines: 1, overflow: TextOverflow.ellipsis), sortKey: (m) => m.title, csv: (m) => m.title),
           DeskCol(tr('العميل'), flex: 18, cell: (m) => deskText(m.clientName), sortKey: (m) => m.clientName ?? '', csv: (m) => m.clientName),
           DeskCol(tr('المكان / النوع'), flex: 16, cell: (m) => deskText(m.location?.trim().isNotEmpty == true ? m.location : m.type.label, color: AppColors.muted), csv: (m) => m.location ?? m.type.label),
-          DeskCol(tr('الحالة'), flex: 10, cell: (m) => m.id == next?.id ? Pill.info(tr('التالي')) : deskText(m.status.label, color: AppColors.muted), sortKey: (m) => m.status.index, csv: (m) => m.status.label),
+          DeskCol(tr('الحالة'), flex: 10, cell: (m) => m.id == next?.id ? Pill.info(tr('الأقرب')) : deskText(m.status.label, color: AppColors.muted), sortKey: (m) => m.status.index, csv: (m) => m.status.label),
         ],
         detail: (m) => _TimelineRow(meeting: m, highlighted: m.id == next?.id),
         detailWidth: 380,
@@ -805,8 +804,6 @@ class MeetingActions extends ConsumerWidget {
             await _openMinutes(context, m);
           case 'edit':
             await editMeeting(context, ref, m);
-          case 'sms':
-            await openSendMeetingSms(context, m);
         }
       },
       itemBuilder: (_) => [
@@ -821,8 +818,6 @@ class MeetingActions extends ConsumerWidget {
         if (m.status != MeetingStatus.scheduled)
           PopupMenuItem(value: 'scheduled', child: _item(Icons.undo, tr('إعادة إلى مجدول'), AppColors.muted)),
         PopupMenuItem(value: 'minutes', child: _item(Icons.edit_note, tr('المحضر'), AppColors.ink)),
-        if (m.status == MeetingStatus.scheduled && m.startAt.isAfter(DateTime.now()))
-          PopupMenuItem(value: 'sms', child: _item(Icons.sms_outlined, tr('إرسال الموعد للعميل (SMS)'), AppColors.ink)),
       ],
     );
   }

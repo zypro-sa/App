@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/company_info.dart';
 import '../../core/i18n.dart';
@@ -331,6 +332,139 @@ class _VideoBrandSheetState extends State<VideoBrandSheet> {
                   child: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : Text(tr('حفظ')),
+                ),
+              ]),
+            ),
+    );
+  }
+}
+
+/// لوحة التحكم ← رسائل الجوال للاجتماعات: ترسل تلقائيًا عبر «تقنيات» عند تحديد الموعد وتغييره
+/// وتأجيله وتعذّر انعقاده، وتذكير قبل الموعد، وشكر للعميل بعد انعقاده. المحاضر بالإيميل فقط.
+class SmsSettingsSheet extends StatefulWidget {
+  const SmsSettingsSheet({super.key});
+
+  @override
+  State<SmsSettingsSheet> createState() => _SmsSettingsSheetState();
+}
+
+class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
+  bool _enabled = true, _team = true, _thanks = true, _busy = false, _loading = true;
+  int _lead = 1440;
+  bool? _configured;
+  String _sender = 'Zypro';
+
+  @override
+  void initState() {
+    super.initState();
+    Future.wait([
+      CompanyInfo.load(force: true),
+      Supabase.instance.client.functions.invoke('send-sms', body: {'action': 'status'}).then((r) {
+        final d = r.data is Map ? r.data as Map : const {};
+        _configured = d['configured'] == true;
+        _sender = '${d['sender'] ?? 'Zypro'}';
+      }).catchError((_) {}),
+    ]).whenComplete(() {
+      if (!mounted) return;
+      setState(() {
+        _enabled = CompanyInfo.smsEnabled;
+        _team = CompanyInfo.smsTeam;
+        _thanks = CompanyInfo.smsThanks;
+        _lead = CompanyInfo.smsReminderMinutes;
+        _loading = false;
+      });
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await CompanyInfo.save({'sms_enabled': _enabled, 'sms_team': _team, 'sms_thanks': _thanks, 'sms_reminder_minutes': _lead});
+      if (!mounted) return;
+      final m = ScaffoldMessenger.of(context);
+      Navigator.pop(context, true);
+      m.showSnackBar(SnackBar(content: Text(tr('حُفظت إعدادات رسائل الجوال'))));
+    } catch (e) {
+      if (mounted) showSnack(context, tr('تعذّر الحفظ: {0}', [e]));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final leads = <(int, String)>[
+      (0, tr('بدون تذكير')),
+      (60, tr('قبل ساعة')),
+      (120, tr('قبل ساعتين')),
+      (180, tr('قبل 3 ساعات')),
+      (1440, tr('قبل يوم')),
+    ];
+    Widget line(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text('• $t', style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5)),
+        );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
+      child: _loading
+          ? const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()))
+          : SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(tr('رسائل الجوال للاجتماعات'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(tr('المرسل: {0} · عبر «تقنيات»', [_sender]), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                if (_configured == false) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: AppColors.danger.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                    child: Text(tr('لم يُضف مفتاح «تقنيات» بعد (TAQNYAT_API_KEY في أسرار Supabase)، فلن تُرسل الرسائل حتى يُضاف.'),
+                        style: const TextStyle(fontSize: 12, height: 1.5)),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _enabled,
+                  onChanged: (v) => setState(() => _enabled = v),
+                  title: Text(tr('إرسال رسائل الجوال تلقائيًا')),
+                ),
+                const SizedBox(height: 4),
+                line(tr('عند تحديد موعد الاجتماع: للعميل والمشاركين')),
+                line(tr('عند تغيير الموعد أو تأجيله: للعميل والمشاركين')),
+                line(tr('عند تسجيل «لم يُعقد»: رسالة بتعذّر الانعقاد')),
+                line(tr('بعد انعقاد الاجتماع وانتهاء مدته: شكر للعميل وتذكيره بمراجعة إيميل المحضر')),
+                line(tr('المحاضر وملخصاتها تُرسل بالإيميل فقط')),
+                const SizedBox(height: 8),
+                Text(tr('تذكير قبل الموعد'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final (v, label) in leads)
+                    ChoiceChip(label: Text(label), selected: _lead == v, onSelected: _enabled ? (_) => setState(() => _lead = v) : null),
+                ]),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _team,
+                  onChanged: _enabled ? (v) => setState(() => _team = v) : null,
+                  title: Text(tr('إرسالها أيضًا لأعضاء الفريق المشاركين')),
+                  subtitle: Text(tr('من رقم الجوال في ملف كل عضو'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _thanks,
+                  onChanged: _enabled ? (v) => setState(() => _thanks = v) : null,
+                  title: Text(tr('رسالة شكر للعميل بعد الاجتماع')),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('تصل رسائل العميل إلى جهة الاتصال الرئيسية في ملفه (أو أول جهة لها جوال).'),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _busy ? null : _save,
+                  child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('حفظ')),
                 ),
               ]),
             ),
