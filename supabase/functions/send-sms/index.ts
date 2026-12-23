@@ -42,34 +42,36 @@ const uniq = (a: (string | null)[]) => [...new Set(a.filter(Boolean) as string[]
 
 /** وقت الرياض بصيغة تقنيات للجدولة: YYYY-MM-DDTHH:mm */
 const riyadhStamp = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 16);
+/** التاريخ بالأرقام بتوقيت الرياض: 24-12-2026 */
+const numDate = (d: Date) => riyadhStamp(d).slice(0, 10).split("-").reverse().join("-");
 const dayFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" });
 // النصوص الافتراضية؛ تُستبدل بما يُحفظ في org_settings.sms_templates من لوحة التحكم.
 // السطر الذي يبقى بعد التعبئة عنوانًا بلا قيمة (مثل «المرجع:») يُحذف.
 // لكل رسالة قالبان: عربي، وإنجليزي بمفتاح ينتهي بـ _en. العميل حسب clients.locale، والفريق حسب profiles.locale.
-const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}"];
-const PLACEHOLDERS_EN = ["{TITLE}", "{DAY}", "{TIME}", "{PLACE}", "{CLIENT}", "{REF}", "{PHONE}"];
+const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{التاريخ}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}"];
+const PLACEHOLDERS_EN = ["{TITLE}", "{DAY}", "{DATE}", "{TIME}", "{PLACE}", "{CLIENT}", "{REF}", "{PHONE}"];
 const DEFAULTS: Record<string, string> = {
   created_client: "تم تحديد موعد اجتماعكم\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}",
-  created_team: "تمت دعوتك لاجتماع مع {العميل}\nيوم {اليوم} {الوقت}",
+  created_team: "تمت دعوتك لاجتماع مع {العميل} في {التاريخ}\nالوقت: {الوقت}",
   rescheduled_client: "نعتذر عن تغيير الموعد، وموعد اجتماعكم الجديد:\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}",
-  rescheduled_team: "تغيّر موعد اجتماعك مع {العميل}\nإلى {اليوم} {الوقت}",
+  rescheduled_team: "تغيّر موعد اجتماعك مع {العميل} إلى {التاريخ}\nالوقت: {الوقت}",
   reminder_client: "تذكير بموعد اجتماعكم\n{اليوم} الساعة {الوقت}\n{المكان}\nللتعديل: {هاتف_الشركة}",
-  reminder_team: "تذكير: اجتماعك مع {العميل}\nيوم {اليوم} {الوقت}",
+  reminder_team: "تذكير: اجتماعك مع {العميل} في {التاريخ}\nالوقت: {الوقت}",
   postponed_client: "نعتذر، تم تأجيل اجتماعكم المقرر يوم {اليوم}، وسنتواصل معكم لتحديد موعد جديد.\nللاستفسار: {هاتف_الشركة}",
-  postponed_team: "تأجّل اجتماعك مع {العميل}\nالمقرر يوم {اليوم}",
+  postponed_team: "تأجّل اجتماعك مع {العميل} المقرر في {التاريخ}",
   cancelled_client: "تعذّر انعقاد اجتماعكم المقرر يوم {اليوم}\nسنتواصل معكم لترتيب موعد آخر\nالمرجع: {المرجع}",
-  cancelled_team: "تعذّر انعقاد اجتماعك مع {العميل}\nيوم {اليوم}",
+  cancelled_team: "تعذّر انعقاد اجتماعك مع {العميل} المقرر في {التاريخ}",
   thanks_client: "سعدنا بلقائكم اليوم، شكرًا لوقتكم\nسيصلكم محضر الاجتماع على بريدكم الإلكتروني\nالمرجع: {المرجع}",
   created_client_en: "Your meeting has been scheduled\n{DAY} at {TIME}\n{PLACE}\nRef: {REF}",
-  created_team_en: "You are invited to a meeting with {CLIENT}\n{DAY} {TIME}",
+  created_team_en: "You are invited to a meeting with {CLIENT} on {DATE}\nTime: {TIME}",
   rescheduled_client_en: "We apologise for the change. Your new meeting time:\n{DAY} at {TIME}\n{PLACE}\nRef: {REF}",
-  rescheduled_team_en: "Your meeting with {CLIENT} moved to\n{DAY} {TIME}",
+  rescheduled_team_en: "Your meeting with {CLIENT} moved to {DATE}\nTime: {TIME}",
   reminder_client_en: "Reminder of your meeting\n{DAY} at {TIME}\n{PLACE}\nTo reschedule: {PHONE}",
-  reminder_team_en: "Reminder: your meeting with {CLIENT}\n{DAY} {TIME}",
+  reminder_team_en: "Reminder: your meeting with {CLIENT} on {DATE}\nTime: {TIME}",
   postponed_client_en: "We are sorry, your meeting on {DAY} has been postponed. We will contact you to set a new time.\nInquiries: {PHONE}",
-  postponed_team_en: "Your meeting with {CLIENT} on {DAY} was postponed",
+  postponed_team_en: "Your meeting with {CLIENT} on {DATE} was postponed",
   cancelled_client_en: "Your meeting on {DAY} could not take place\nWe will contact you to arrange another time\nRef: {REF}",
-  cancelled_team_en: "Your meeting with {CLIENT} on {DAY} did not take place",
+  cancelled_team_en: "Your meeting with {CLIENT} on {DATE} did not take place",
   thanks_client_en: "It was a pleasure meeting you today, thank you for your time\nThe meeting minutes will be sent to your email\nRef: {REF}",
 };
 function fill(tpl: string, v: Record<string, string>): string {
@@ -185,6 +187,7 @@ Deno.serve(async (req) => {
   const vars: Record<string, string> = {
     "{العنوان}": String(m.title ?? "").slice(0, 80),
     "{اليوم}": dayFmt.format(start),
+    "{التاريخ}": numDate(start),
     "{الوقت}": timeFmt.format(start),
     "{المكان}": m.type === "online" ? (loc ? `عن بُعد: ${loc}` : "عن بُعد") : m.type === "call" ? "مكالمة هاتفية" : `المكان: ${loc || "مكتب Zypro"}`,
     // deno-lint-ignore no-explicit-any
@@ -194,6 +197,7 @@ Deno.serve(async (req) => {
     // القوالب الإنجليزية
     "{TITLE}": String(m.title ?? "").slice(0, 80),
     "{DAY}": dayEn.format(start),
+    "{DATE}": numDate(start),
     "{TIME}": timeEn.format(start),
     "{PLACE}": m.type === "online" ? (loc ? `Online: ${loc}` : "Online") : m.type === "call" ? "Phone call" : `Location: ${loc || "Zypro office"}`,
     // deno-lint-ignore no-explicit-any

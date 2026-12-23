@@ -542,8 +542,8 @@ Map<String, String Function()> get _smsKeys => {
       'thanks_client': () => tr('الشكر بعد الاجتماع · للعميل'),
     };
 
-const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}'];
-const _smsPlaceholdersEn = ['{TITLE}', '{DAY}', '{TIME}', '{PLACE}', '{CLIENT}', '{REF}', '{PHONE}'];
+const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{التاريخ}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}'];
+const _smsPlaceholdersEn = ['{TITLE}', '{DAY}', '{DATE}', '{TIME}', '{PLACE}', '{CLIENT}', '{REF}', '{PHONE}'];
 
 /// معاينة النص بقيم مثال (نفس قاعدة الخادم: السطر الذي يبقى عنوانًا بلا قيمة يُحذف)
 String smsPreview(String tpl) {
@@ -557,6 +557,8 @@ String smsPreview(String tpl) {
     '{هاتف_الشركة}': CompanyInfo.phone,
     '{TITLE}': 'Founding contract review',
     '{DAY}': 'Thu 24 Dec',
+    '{DATE}': '24-12-2026',
+    '{التاريخ}': '24-12-2026',
     '{TIME}': '2:30 PM',
     '{PLACE}': 'Location: Zypro office',
     '{CLIENT}': 'Example Co.',
