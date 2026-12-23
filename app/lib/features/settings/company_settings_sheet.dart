@@ -532,7 +532,7 @@ Map<String, String Function()> get _smsKeys => {
       'thanks_client': () => tr('الشكر بعد الاجتماع · للعميل'),
     };
 
-const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}'];
+const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}', '{DAY}', '{TIME}'];
 
 /// معاينة النص بقيم مثال (نفس قاعدة الخادم: السطر الذي يبقى عنوانًا بلا قيمة يُحذف)
 String smsPreview(String tpl) {
@@ -544,6 +544,8 @@ String smsPreview(String tpl) {
     '{العميل}': 'شركة المثال',
     '{المرجع}': 'MTG-26-12-01',
     '{هاتف_الشركة}': CompanyInfo.phone,
+    '{DAY}': 'Thu 24 Dec',
+    '{TIME}': '2:30 PM',
   };
   var out = tpl;
   sample.forEach((k, v) => out = out.replaceAll(k, v));

@@ -45,7 +45,7 @@ const riyadhStamp = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOStrin
 const dayFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" });
 // النصوص الافتراضية؛ تُستبدل بما يُحفظ في org_settings.sms_templates من لوحة التحكم.
 // السطر الذي يبقى بعد التعبئة عنوانًا بلا قيمة (مثل «المرجع:») يُحذف.
-const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}"];
+const PLACEHOLDERS = ["{العنوان}", "{اليوم}", "{الوقت}", "{المكان}", "{العميل}", "{المرجع}", "{هاتف_الشركة}", "{DAY}", "{TIME}"];
 const DEFAULTS: Record<string, string> = {
   created_client: "عميلنا العزيز، تم تحديد موعد اجتماعكم مع Zypro:\n{العنوان}\nيوم {اليوم} الساعة {الوقت}\n{المكان}\nالمرجع: {المرجع}\nللاستفسار: {هاتف_الشركة}",
   created_team: "تمت دعوتك لاجتماع: {العنوان} مع {العميل}\nيوم {اليوم} الساعة {الوقت}\n{المكان}",
@@ -78,6 +78,9 @@ function fill(tpl: string, v: Record<string, string>): string {
 }
 
 const timeFmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", hour12: true });
+// للنصوص ثنائية اللغة: {DAY} = Thu 24 Dec · {TIME} = 2:30 PM
+const dayEn = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", weekday: "short", day: "numeric", month: "short" });
+const timeEn = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", hour12: true });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -171,6 +174,8 @@ Deno.serve(async (req) => {
     "{العميل}": String((m as any).client?.name ?? "").slice(0, 60),
     "{المرجع}": String(m.ref ?? ""),
     "{هاتف_الشركة}": String(cfg?.phone ?? ""),
+    "{DAY}": dayEn.format(start),
+    "{TIME}": timeEn.format(start),
   };
   const custom = (cfg?.sms_templates ?? {}) as Record<string, string>;
   const text = (k: string) => fill(String(custom[k] ?? "").trim() || DEFAULTS[k], vars);
