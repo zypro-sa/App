@@ -105,6 +105,18 @@ class SettingsScreen extends ConsumerWidget {
                         )),
                 Divider(height: 1, color: AppColors.divider),
                 _row(context,
+                    title: tr('رسائل الجوال للاجتماعات'),
+                    subtitle: tr('رسائل تلقائية للعميل والمشاركين عبر «تقنيات»'),
+                    onTap: () => showModalBottomSheet<bool>(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          useSafeArea: true,
+                          backgroundColor: AppColors.surface,
+                          builder: (_) => const SmsSettingsSheet(),
+                        )),
+                Divider(height: 1, color: AppColors.divider),
+                _row(context,
                     title: tr('هوية الفيديو'),
                     subtitle: tr('اللون وزر الدعوة وسطر الختام في فيديوهات التسويق'),
                     onTap: () => showModalBottomSheet<bool>(

@@ -27,9 +27,14 @@ class CompanyInfo {
   static String videoDialect = 'msa'; // msa | saudi
   static String videoVoiceId = ''; // صوت ElevenLabs الافتراضي للتعليق السعودي (فارغ = فهد)
 
+  // رسائل الجوال التلقائية للاجتماعات (تقنيات)
+  static bool smsEnabled = true, smsTeam = true, smsThanks = true;
+  static int smsReminderMinutes = 1440;
+
   static const _cols =
       'company_name_ar, company_name_en, cr_number, vat_number, city_ar, city_en, phone, website, email, meeting_reminder_minutes, '
-      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact, video_dialect, video_voice_id';
+      'video_accent, video_cta_ar, video_cta_en, video_tagline_ar, video_tagline_en, video_outro_vo_ar, video_outro_vo_en, video_show_contact, video_dialect, video_voice_id, '
+      'sms_enabled, sms_team, sms_thanks, sms_reminder_minutes';
 
   /// المدينة وحدها (قبل الشرطة): «الجبيل» / «Jubail»
   static String get cityShortAr => cityAr.split('–').first.trim();
@@ -72,6 +77,10 @@ class CompanyInfo {
     videoShowContact = m['video_show_contact'] as bool? ?? videoShowContact;
     videoDialect = m['video_dialect'] == 'saudi' ? 'saudi' : 'msa';
     videoVoiceId = (m['video_voice_id'] as String?) ?? '';
+    smsEnabled = m['sms_enabled'] as bool? ?? smsEnabled;
+    smsTeam = m['sms_team'] as bool? ?? smsTeam;
+    smsThanks = m['sms_thanks'] as bool? ?? smsThanks;
+    smsReminderMinutes = (m['sms_reminder_minutes'] as num?)?.toInt() ?? smsReminderMinutes;
   }
 
   /// يحفظها المالك من لوحة التحكم
