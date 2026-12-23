@@ -353,12 +353,19 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
   int _lead = 1440;
   bool? _configured;
   String _sender = 'Zypro';
+  Map<String, String> _defaults = const {};
+  final Map<String, String> _tpl = {};
 
   @override
   void initState() {
     super.initState();
     Future.wait([
       CompanyInfo.load(force: true),
+      Supabase.instance.client.functions.invoke('send-sms', body: {'action': 'templates'}).then((r) {
+        final d = r.data is Map ? r.data as Map : const {};
+        final defs = d['defaults'];
+        if (defs is Map) _defaults = {for (final e in defs.entries) '${e.key}': '${e.value}'};
+      }).catchError((_) {}),
       Supabase.instance.client.functions.invoke('send-sms', body: {'action': 'status'}).then((r) {
         final d = r.data is Map ? r.data as Map : const {};
         _configured = d['configured'] == true;
@@ -371,6 +378,7 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
         _team = CompanyInfo.smsTeam;
         _thanks = CompanyInfo.smsThanks;
         _lead = CompanyInfo.smsReminderMinutes;
+        _tpl.addAll(CompanyInfo.smsTemplates);
         _loading = false;
       });
     });
@@ -379,7 +387,11 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
-      await CompanyInfo.save({'sms_enabled': _enabled, 'sms_team': _team, 'sms_thanks': _thanks, 'sms_reminder_minutes': _lead});
+      await CompanyInfo.save({
+        'sms_enabled': _enabled, 'sms_team': _team, 'sms_thanks': _thanks, 'sms_reminder_minutes': _lead,
+        // نحفظ فقط ما اختلف عن الافتراضي
+        'sms_templates': {for (final e in _tpl.entries) if (e.value.trim().isNotEmpty && e.value.trim() != _defaults[e.key]?.trim()) e.key: e.value.trim()},
+      });
       if (!mounted) return;
       final m = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
@@ -456,6 +468,40 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
                   onChanged: _enabled ? (v) => setState(() => _thanks = v) : null,
                   title: Text(tr('رسالة شكر للعميل بعد الاجتماع')),
                 ),
+                const SizedBox(height: 12),
+                Text(tr('نصوص الرسائل'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(tr('اضغط أي رسالة لتعديل نصها.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                if (_defaults.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(tr('تعذّر تحميل النصوص الافتراضية · حدّث التطبيق وأعد المحاولة'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ),
+                for (final k in _smsKeys.keys)
+                  if (_defaults.containsKey(k))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(_smsKeys[k]!(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        smsPreview(_tpl[k]?.trim().isNotEmpty == true ? _tpl[k]! : _defaults[k]!),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (_tpl[k]?.trim().isNotEmpty == true && _tpl[k]!.trim() != _defaults[k]!.trim())
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 4),
+                            child: Text(tr('معدّل'), style: TextStyle(fontSize: 11, color: AppColors.accentText)),
+                          ),
+                        const Icon(Icons.edit_outlined, size: 18),
+                      ]),
+                      onTap: () async {
+                        final v = await _editTemplate(context, _smsKeys[k]!(), _tpl[k]?.trim().isNotEmpty == true ? _tpl[k]! : _defaults[k]!, _defaults[k]!);
+                        if (v != null && mounted) setState(() => _tpl[k] = v);
+                      },
+                    ),
                 const SizedBox(height: 4),
                 Text(
                   tr('تصل رسائل العميل إلى جهة الاتصال الرئيسية في ملفه (أو أول جهة لها جوال).'),
@@ -470,4 +516,109 @@ class _SmsSettingsSheetState extends State<SmsSettingsSheet> {
             ),
     );
   }
+}
+
+Map<String, String Function()> get _smsKeys => {
+      'created_client': () => tr('تحديد الموعد · للعميل'),
+      'created_team': () => tr('تحديد الموعد · للفريق'),
+      'rescheduled_client': () => tr('تغيير الموعد · للعميل'),
+      'rescheduled_team': () => tr('تغيير الموعد · للفريق'),
+      'reminder_client': () => tr('التذكير · للعميل'),
+      'reminder_team': () => tr('التذكير · للفريق'),
+      'postponed_client': () => tr('التأجيل · للعميل'),
+      'postponed_team': () => tr('التأجيل · للفريق'),
+      'cancelled_client': () => tr('لم يُعقد · للعميل'),
+      'cancelled_team': () => tr('لم يُعقد · للفريق'),
+      'thanks_client': () => tr('الشكر بعد الاجتماع · للعميل'),
+    };
+
+const _smsPlaceholders = ['{العنوان}', '{اليوم}', '{الوقت}', '{المكان}', '{العميل}', '{المرجع}', '{هاتف_الشركة}'];
+
+/// معاينة النص بقيم مثال (نفس قاعدة الخادم: السطر الذي يبقى عنوانًا بلا قيمة يُحذف)
+String smsPreview(String tpl) {
+  final sample = {
+    '{العنوان}': 'مراجعة عقد التأسيس',
+    '{اليوم}': 'الخميس، 24 ديسمبر',
+    '{الوقت}': '2:30 م',
+    '{المكان}': 'المكان: مكتب Zypro',
+    '{العميل}': 'شركة المثال',
+    '{المرجع}': 'MTG-26-12-01',
+    '{هاتف_الشركة}': CompanyInfo.phone,
+  };
+  var out = tpl;
+  sample.forEach((k, v) => out = out.replaceAll(k, v));
+  return out.trim();
+}
+
+Future<String?> _editTemplate(BuildContext context, String title, String current, String fallback) {
+  final c = TextEditingController(text: current);
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        void insert(String p) {
+          final sel = c.selection;
+          final at = sel.isValid ? sel.start : c.text.length;
+          final end = sel.isValid ? sel.end : c.text.length;
+          c.text = c.text.replaceRange(at, end, p);
+          c.selection = TextSelection.collapsed(offset: at + p.length);
+          setS(() {});
+        }
+
+        final preview = smsPreview(c.text);
+        // رسالة عربية واحدة = 70 حرفًا، والرسائل المتصلة 67 حرفًا لكل جزء
+        final parts = preview.length <= 70 ? 1 : (preview.length / 67).ceil();
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(ctx).bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: c,
+                minLines: 4,
+                maxLines: 10,
+                onChanged: (_) => setS(() {}),
+                decoration: InputDecoration(labelText: tr('نص الرسالة')),
+              ),
+              const SizedBox(height: 8),
+              Text(tr('اضغط لإدراج بيانات الاجتماع في النص:'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final p in _smsPlaceholders) ActionChip(label: Text(p), onPressed: () => insert(p)),
+              ]),
+              const SizedBox(height: 14),
+              Text(tr('معاينة بمثال'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
+                child: Text(preview, style: const TextStyle(height: 1.5)),
+              ),
+              const SizedBox(height: 4),
+              Text(tr('{0} حرف تقريبًا · {1} رسالة', [preview.length, parts]), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const SizedBox(height: 12),
+              Row(children: [
+                TextButton(
+                  onPressed: () => setS(() => c.text = fallback),
+                  child: Text(tr('استعادة النص الافتراضي')),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: c.text.trim().isEmpty ? null : () => Navigator.pop(ctx, c.text.trim()),
+                  child: Text(tr('تم')),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              Text(tr('اضغط «حفظ» في الإعدادات بعد الانتهاء من التعديل.'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ]),
+          ),
+        );
+      },
+    ),
+  ).whenComplete(() => Future.delayed(const Duration(seconds: 1), c.dispose)); // بعد انتهاء حركة الإغلاق
 }
