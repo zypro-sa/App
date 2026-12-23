@@ -59,7 +59,7 @@ const DEFAULTS: Record<string, string> = {
   postponed_team: "تأجّل اجتماع {العنوان} مع {العميل} المقرر يوم {اليوم}، وسيُحدَّد موعد جديد.",
   cancelled_client: "تعذّر انعقاد اجتماعكم المقرر يوم {اليوم}\nسنتواصل معكم لترتيب موعد آخر\nالمرجع: {المرجع}",
   cancelled_team: "تعذّر انعقاد اجتماع {العنوان} مع {العميل} المقرر يوم {اليوم}.",
-  thanks_client: "شكرًا لحضوركم اجتماع اليوم.\nستصلكم تفاصيل المحضر على بريدكم الإلكتروني.",
+  thanks_client: "سعدنا بلقائكم اليوم، شكرًا لوقتكم\nسيصلكم محضر الاجتماع على بريدكم الإلكتروني\nالمرجع: {المرجع}",
   created_client_en: "Your meeting has been scheduled\n{DAY} at {TIME}\n{PLACE}\nRef: {REF}",
   created_team_en: "You are invited to a meeting: {TITLE} with {CLIENT}\n{DAY} at {TIME}\n{PLACE}",
   rescheduled_client_en: "We apologise for the change. Your new meeting time:\n{DAY} at {TIME}\n{PLACE}\nRef: {REF}",
@@ -70,7 +70,7 @@ const DEFAULTS: Record<string, string> = {
   postponed_team_en: "Meeting {TITLE} with {CLIENT} on {DAY} was postponed.",
   cancelled_client_en: "Your meeting on {DAY} could not take place\nWe will contact you to arrange another time\nRef: {REF}",
   cancelled_team_en: "Meeting {TITLE} with {CLIENT} on {DAY} did not take place.",
-  thanks_client_en: "Thank you for attending today's meeting.\nThe minutes will be sent to your email.",
+  thanks_client_en: "It was a pleasure meeting you today, thank you for your time\nThe meeting minutes will be sent to your email\nRef: {REF}",
 };
 function fill(tpl: string, v: Record<string, string>): string {
   // «مع {العميل}» بلا عميل: تُحذف العبارة كلها
