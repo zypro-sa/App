@@ -160,7 +160,7 @@ Deno.serve(async (req) => {
   };
 
   // المستلمون: جهة اتصال العميل الرئيسية (أو أول جهة لها جوال) + جهات العميل المدعوة،
-  // والمشاركون من الفريق ما عدا من نفّذ الإجراء
+  // والمشاركون من الفريق
   const { data: contacts } = m.client_id
     ? await admin.from("contacts").select("id, phone, is_primary").eq("client_id", m.client_id).is("deleted_at", null).not("phone", "is", null)
     : { data: [] };
@@ -169,7 +169,8 @@ Deno.serve(async (req) => {
   const withPhone = (contacts ?? []).filter((c) => normPhone(c.phone));
   const main = withPhone.find((c) => c.is_primary) ?? withPhone[0];
   const client = uniq([main ? normPhone(main.phone) : null, ...withPhone.filter((c) => invitedContacts.has(c.id)).map((c) => normPhone(c.phone))]);
-  const teamIds = (att ?? []).map((a) => a.user_id).filter((u) => u && u !== auth.user.id);
+  // كل أعضاء الفريق المشاركين في الاجتماع، ومنهم من نفّذ الإجراء إن كان مشاركًا
+  const teamIds = (att ?? []).map((a) => a.user_id).filter(Boolean);
   const { data: team } = cfg?.sms_team !== false && teamIds.length
     ? await admin.from("profiles").select("phone, locale").in("id", teamIds).eq("is_active", true)
     : { data: [] };
