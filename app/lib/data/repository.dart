@@ -346,15 +346,20 @@ class Repository {
     }
   }
 
-  Future<void> setMeetingStatus(String id, MeetingStatus status) =>
-      _db.from('meetings').update({'status': status.db}).eq('id', id);
+  Future<void> setMeetingStatus(String id, MeetingStatus status) async {
+    await _db.from('meetings').update({'status': status.db}).eq('id', id);
+    if (status == MeetingStatus.cancelled || status == MeetingStatus.postponed) _cancelSmsReminders(id);
+  }
 
   /// تأجيل لموعد جديد: يبقى «مجدولًا» حتى تصل تذكيراته في الموعد الجديد
-  Future<void> rescheduleMeeting(String id, DateTime start, int durationMinutes) => _db.from('meetings').update({
-        'start_at': _iso(start),
-        'end_at': _iso(start.add(Duration(minutes: durationMinutes))),
-        'status': 'scheduled',
-      }).eq('id', id);
+  Future<void> rescheduleMeeting(String id, DateTime start, int durationMinutes) async {
+    await _db.from('meetings').update({
+      'start_at': _iso(start),
+      'end_at': _iso(start.add(Duration(minutes: durationMinutes))),
+      'status': 'scheduled',
+    }).eq('id', id);
+    _cancelSmsReminders(id);
+  }
 
   /// أعضاء الفريق المشاركون في الاجتماع
   Future<List<String>> meetingAttendeeIds(String meetingId) async {
@@ -389,6 +394,7 @@ class Repository {
       'location': (location == null || location.trim().isEmpty) ? null : location.trim(),
       if (moved && (m.status == MeetingStatus.postponed || m.status == MeetingStatus.cancelled)) 'status': 'scheduled',
     }).eq('id', m.id);
+    if (moved) _cancelSmsReminders(m.id);
 
     final current = await meetingAttendeeIds(m.id);
     final remove = current.where((u) => !attendeeIds.contains(u)).toList();
@@ -422,6 +428,45 @@ class Repository {
         .map((m) => Contact.fromMap(Map<String, dynamic>.from(m)))
         .where((c) => (c.email ?? '').contains('@'))
         .toList();
+  }
+
+  /// جوالات جهات اتصال العميل (لرسائل SMS)
+  Future<List<Contact>> clientPhoneContacts(String clientId) async {
+    final rows = await _db
+        .from('contacts')
+        .select()
+        .eq('client_id', clientId)
+        .isFilter('deleted_at', null)
+        .not('phone', 'is', null)
+        .order('is_primary', ascending: false);
+    return rows
+        .map((m) => Contact.fromMap(Map<String, dynamic>.from(m)))
+        .where((c) => (c.phone ?? '').replaceAll(RegExp(r'\D'), '').length >= 9)
+        .toList();
+  }
+
+  /// دالة send-sms (تقنيات): status | send | cancel_reminders
+  Future<Map<String, dynamic>> meetingSms(Map<String, dynamic> body) async {
+    try {
+      final res = await _db.functions.invoke('send-sms', body: body);
+      return res.data is Map ? Map<String, dynamic>.from(res.data as Map) : <String, dynamic>{};
+    } on FunctionException catch (e) {
+      final d = e.details;
+      if (d is Map) return Map<String, dynamic>.from(d);
+      return {'error': 'http_${e.status}'};
+    }
+  }
+
+  /// سجل رسائل SMS للاجتماع (الأحدث أولًا)
+  Future<List<Map<String, dynamic>>> meetingSmsLog(String meetingId) async {
+    final rows = await _db.from('meeting_sms').select().eq('meeting_id', meetingId).order('created_at', ascending: false).limit(20);
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
+  }
+
+  /// عند تأجيل الاجتماع أو إلغائه أو تغيير موعده: يُلغى تذكير SMS المجدول لدى تقنيات
+  /// حتى لا يصل العميل تذكير بموعد قديم. لا يوقف الحفظ إن تعذّر.
+  void _cancelSmsReminders(String meetingId) {
+    _db.functions.invoke('send-sms', body: {'action': 'cancel_reminders', 'meeting_id': meetingId}).ignore();
   }
 
   /// دالة send-minutes: status | draft | send

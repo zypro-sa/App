@@ -18,6 +18,7 @@ import '../../core/permissions.dart';
 import '../../widgets/people_picker.dart';
 import 'edit_meeting_sheet.dart';
 import 'send_minutes_sheet.dart';
+import 'send_sms_sheet.dart';
 import '../../core/auto_translate.dart';
 
 /// ٤ · الاجتماعات
@@ -804,6 +805,8 @@ class MeetingActions extends ConsumerWidget {
             await _openMinutes(context, m);
           case 'edit':
             await editMeeting(context, ref, m);
+          case 'sms':
+            await openSendMeetingSms(context, m);
         }
       },
       itemBuilder: (_) => [
@@ -818,6 +821,8 @@ class MeetingActions extends ConsumerWidget {
         if (m.status != MeetingStatus.scheduled)
           PopupMenuItem(value: 'scheduled', child: _item(Icons.undo, tr('إعادة إلى مجدول'), AppColors.muted)),
         PopupMenuItem(value: 'minutes', child: _item(Icons.edit_note, tr('المحضر'), AppColors.ink)),
+        if (m.status == MeetingStatus.scheduled && m.startAt.isAfter(DateTime.now()))
+          PopupMenuItem(value: 'sms', child: _item(Icons.sms_outlined, tr('إرسال الموعد للعميل (SMS)'), AppColors.ink)),
       ],
     );
   }
