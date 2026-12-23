@@ -7,7 +7,7 @@ class CompanyInfo {
   static String nameAr = 'شركة زدايبروا لخدمات وحلول الأعمال';
   static String nameEn = 'Zypro Business Services & Solutions Company';
   static String cr = '7050191373';
-  static String vat = '311086877500003';
+  static String vat = '315041812700003'; // شهادة ضريبة القيمة المضافة المحدّثة (نافذة من 2026/12/01)
   static String cityAr = 'الجبيل – المملكة العربية السعودية';
   static String cityEn = 'Jubail – Kingdom of Saudi Arabia';
   static String phone = '920002001';
